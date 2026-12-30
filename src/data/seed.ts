@@ -3,7 +3,7 @@ import { DINKES_UNITS, PUSKESMAS_UNITS, UNITS } from './units';
 
 // Exact paths returned by generate_image in Phase 1
 export const ASSETS = {
-  heroKupang: '/src/assets/images/hero_kupang_health_1798615101541.jpg',
+  heroKupang: '/assets/aistudio/image_acd63e35.png',
   galleryPuskesmas: '/src/assets/images/gallery_puskesmas_service_1798615102630.jpg',
   galleryRakor: '/src/assets/images/gallery_rakor_sdmk_1798615101833.jpg',
   galleryLabkesda: '/src/assets/images/gallery_labkesda_1798615103370.jpg',
@@ -629,7 +629,7 @@ PUSKESMAS_UNITS.forEach((pkm, idx) => {
     const nip =
       statusKepegawaian === 'Non-ASN'
         ? `N-${String(idx + 1).padStart(2, '0')}${j + 1}`
-        : `${birthYear}${birthMonth}${birthDay}${clampedTmtYear}03${isFemale ? '2' : '1'}${String((idx * 3 + j) % 90 + 10)}`;
+        : `${birthYear}${birthMonth}${birthDay}${clampedTmtYear}03${isFemale ? '2' : '1'}${String((idx * 3 + j) % 900 + 10).padStart(3, '0')}`;
 
     SEED_EMPLOYEES.push({
       id: `emp-pkm-${idx}-${j}`,
@@ -1040,9 +1040,9 @@ export function createSeedState(): AppState {
         id: 'usr-1',
         username: 'superadmin',
         password: '123',
-        nama: 'Melkisedek M. Timate, S.Kom',
+        nama: 'Maryati',
         nip: '199011032019031009',
-        jabatan: 'Pranata Komputer / Super Admin',
+        jabatan: 'Super Admin Kepegawaian',
         role: 'super_admin',
         aktif: true,
       },
@@ -1099,7 +1099,7 @@ export function createSeedState(): AppState {
       {
         id: 'log-3',
         waktu: '2026-12-22T10:05:00',
-        pengguna: 'Melkisedek M. Timate, S.Kom',
+        pengguna: 'Maryati',
         role: 'super_admin',
         modul: 'Peta Jabatan & ABK',
         aksi: 'Analisis Redistribusi',

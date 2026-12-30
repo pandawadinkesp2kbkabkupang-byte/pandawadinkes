@@ -21,9 +21,16 @@ import { loadState, resetToSeedState, saveState } from './utils/storage';
 import {
   buildEarlyWarnings,
   getNextGolongan,
+  normalizeJabatan,
   PANGKAT_BY_GOLONGAN,
   SpptRecommendation,
 } from './utils/calculations';
+import {
+  canAccessSection,
+  canDeleteAllEmployees,
+  canDeleteEmployees,
+  canEditAbk,
+} from './utils/rbac';
 import { PublicPortal } from './components/public/PublicPortal';
 import { LoginModal } from './components/public/LoginModal';
 import { WorkspaceShell } from './components/workspace/WorkspaceShell';
@@ -71,7 +78,7 @@ export default function App() {
         aksi,
         detail,
       };
-      return [entry, ...prev.activityLogs].slice(0, 120);
+      return [entry, ...prev.activityLogs].slice(0, 500);
     },
     [currentUser]
   );
@@ -83,12 +90,16 @@ export default function App() {
     [state.employees, state.cutiRecords, state.mutasiRecords, cutOffDate]
   );
 
-  // Cross-module navigation helper
+  // Cross-module navigation helper with strict RBAC enforcement
   const handleNavigate = (
     section: WorkspaceSection,
     subTab?: ServiceSubTab,
     searchQuery?: string
   ) => {
+    if (currentUser && !canAccessSection(currentUser.role, section)) {
+      showToast('Akses menu ini dibatasi sesuai peran akun Anda.');
+      return;
+    }
     setActiveSection(section);
     if (subTab) setServiceSubTab(subTab);
     if (section === 'pegawai' && searchQuery) setPegawaiInitialSearch(searchQuery);
@@ -123,6 +134,10 @@ export default function App() {
   };
 
   const handleDeleteEmployees = (ids: string[]) => {
+    if (!currentUser || !canDeleteEmployees(currentUser.role)) {
+      showToast('Hanya Super Admin (Maryati) yang diizinkan menghapus data pegawai.');
+      return;
+    }
     const idSet = new Set(ids);
     setState((prev) => ({
       ...prev,
@@ -132,6 +147,24 @@ export default function App() {
       activityLogs: appendLog(prev, 'Master Pegawai', 'Hapus Data', `${ids.length} entri pegawai dihapus.`),
     }));
     showToast(`${ids.length} data pegawai berhasil dihapus.`);
+  };
+
+  const handleDeleteAllEmployees = () => {
+    if (!currentUser || !canDeleteAllEmployees(currentUser.role)) {
+      showToast('Akses ditolak: hanya Super Admin yang dapat mengosongkan seluruh data pegawai.');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      employees: [],
+      activityLogs: appendLog(
+        prev,
+        'Master Pegawai',
+        'Hapus Semua Data',
+        `Seluruh ${prev.employees.length} data pegawai dikosongkan oleh Super Admin.`
+      ),
+    }));
+    showToast('Seluruh data Master Pegawai berhasil dikosongkan.');
   };
 
   const handleBulkSppt = (ids: string[], unitTujuan: string, tanggal: string) => {
@@ -192,9 +225,30 @@ export default function App() {
 
   // === ABK & Renbut Mutations ===
   const handleUpdateAbk = (id: string, patch: Partial<AbkPosition>) => {
+    if (!currentUser || !canEditAbk(currentUser.role)) {
+      showToast('Akses ditolak: peran Anda hanya memiliki izin baca pada Peta Jabatan & ABK.');
+      return;
+    }
     setState((prev) => ({
       ...prev,
       abkPositions: prev.abkPositions.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+  };
+
+  const handleImportAbk = (positions: AbkPosition[], sheetName: string) => {
+    if (!currentUser || !canEditAbk(currentUser.role)) {
+      showToast('Akses ditolak: peran Anda tidak diizinkan mengimpor data ABK.');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      abkPositions: positions,
+      activityLogs: appendLog(
+        prev,
+        'Peta Jabatan & ABK',
+        'Impor Excel 6 Kolom',
+        `Mengimpor ${positions.length} formasi dari sheet "${sheetName}".`
+      ),
     }));
   };
 
@@ -202,13 +256,19 @@ export default function App() {
     const candidate = state.employees.find(
       (e) =>
         e.tempatBertugas === rec.dariUnit &&
-        e.jabatan.toLowerCase() === rec.jabatan.toLowerCase() &&
+        normalizeJabatan(e.jabatan) === normalizeJabatan(rec.jabatan) &&
         !e.tubelMulai
     );
     if (!candidate) {
       showToast('Tidak ditemukan kandidat aktif di unit asal.');
       return;
     }
+    const baseDt = new Date(`${cutOffDate}T00:00:00Z`);
+    const nextMonthDt = Number.isNaN(baseDt.getTime())
+      ? new Date()
+      : new Date(Date.UTC(baseDt.getUTCFullYear(), baseDt.getUTCMonth() + 1, 1));
+    const draftYear = nextMonthDt.getUTCFullYear();
+    const draftTmt = nextMonthDt.toISOString().slice(0, 10);
     const draft: MutasiRecord = {
       id: `mut-rec-${Date.now()}`,
       employeeId: candidate.id,
@@ -218,8 +278,8 @@ export default function App() {
       unitAsal: rec.dariUnit,
       unitTujuan: rec.keUnit,
       jabatanBaru: rec.jabatan,
-      nomorSk: `800.1.3.1/USULAN-ABK/2027`,
-      tmtSk: '2027-02-01',
+      nomorSk: `800.1.3.1/USULAN-ABK/${draftYear}`,
+      tmtSk: draftTmt,
       status: 'Menunggu Persetujuan',
       catatan: 'Rekomendasi otomatis Mesin Redistribusi SPPT (ABK)',
     };
@@ -412,18 +472,55 @@ export default function App() {
   };
 
   const handleToggleUser = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      users: prev.users.map((u) => (u.id === id ? { ...u, aktif: !u.aktif } : u)),
-    }));
+    if (currentUser && id === currentUser.id) {
+      showToast('Tidak dapat menonaktifkan akun yang sedang Anda gunakan.');
+      return;
+    }
+    setState((prev) => {
+      const target = prev.users.find((u) => u.id === id);
+      if (!target) return prev;
+      const activeSuperAdmins = prev.users.filter((u) => u.role === 'super_admin' && u.aktif);
+      if (target.role === 'super_admin' && target.aktif && activeSuperAdmins.length <= 1) {
+        showToast('Minimal harus ada 1 akun Super Admin yang tetap aktif.');
+        return prev;
+      }
+      return {
+        ...prev,
+        users: prev.users.map((u) => (u.id === id ? { ...u, aktif: !u.aktif } : u)),
+        activityLogs: appendLog(
+          prev,
+          'Manajemen Akun',
+          target.aktif ? 'Nonaktifkan Akun' : 'Aktifkan Akun',
+          `${target.username} (${target.role})`
+        ),
+      };
+    });
   };
 
   const handleDeleteUser = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      users: prev.users.filter((u) => u.id !== id),
-    }));
-    showToast('Akun pengguna dihapus.');
+    if (currentUser && id === currentUser.id) {
+      showToast('Tidak dapat menghapus akun yang sedang aktif digunakan.');
+      return;
+    }
+    setState((prev) => {
+      const target = prev.users.find((u) => u.id === id);
+      const superAdmins = prev.users.filter((u) => u.role === 'super_admin');
+      if (target?.role === 'super_admin' && superAdmins.length <= 1) {
+        showToast('Minimal harus tersisa 1 akun Super Admin.');
+        return prev;
+      }
+      return {
+        ...prev,
+        users: prev.users.filter((u) => u.id !== id),
+        activityLogs: appendLog(
+          prev,
+          'Manajemen Akun',
+          'Hapus Akun',
+          `${target?.username || id} dihapus dari sistem.`
+        ),
+      };
+    });
+    showToast('Akun pengguna diperbarui.');
   };
 
   const handleAddArticle = (art: ArticleItem) => {
@@ -487,8 +584,7 @@ export default function App() {
           currentUser={currentUser}
           activeSection={activeSection}
           onSelectSection={(sec) => {
-            setActiveSection(sec);
-            if (sec !== 'pegawai') setPegawaiInitialSearch('');
+            handleNavigate(sec);
           }}
           onLogout={() => {
             setCurrentUser(null);
@@ -499,37 +595,42 @@ export default function App() {
           {activeSection === 'dashboard' && (
             <DashboardView
               state={state}
+              userRole={currentUser.role}
               cutOffDate={cutOffDate}
               onChangeCutOff={setCutOffDate}
               onNavigate={handleNavigate}
             />
           )}
-          {activeSection === 'pegawai' && (
+          {activeSection === 'pegawai' && canAccessSection(currentUser.role, 'pegawai') && (
             <MasterPegawaiView
               key={pegawaiInitialSearch}
               employees={state.employees}
               settings={state.settings}
               cutOffDate={cutOffDate}
+              userRole={currentUser.role}
               initialSearch={pegawaiInitialSearch}
               onAddEmployee={handleAddEmployee}
               onUpdateEmployee={handleUpdateEmployee}
               onDeleteEmployees={handleDeleteEmployees}
+              onDeleteAllEmployees={handleDeleteAllEmployees}
               onBulkSppt={handleBulkSppt}
               onImportEmployees={handleImportEmployees}
               onToast={showToast}
             />
           )}
-          {activeSection === 'abk' && (
+          {activeSection === 'abk' && canAccessSection(currentUser.role, 'abk') && (
             <AbkRenbutView
               abkPositions={state.abkPositions}
               employees={state.employees}
               cutOffDate={cutOffDate}
+              readOnly={!canEditAbk(currentUser.role)}
               onUpdateAbk={handleUpdateAbk}
+              onImportAbk={handleImportAbk}
               onProposeSppt={handleProposeSppt}
               onToast={showToast}
             />
           )}
-          {activeSection === 'layanan' && (
+          {activeSection === 'layanan' && canAccessSection(currentUser.role, 'layanan') && (
             <LayananAsnView
               employees={state.employees}
               cutiRecords={state.cutiRecords}
@@ -546,7 +647,7 @@ export default function App() {
               onPublishMutasiSk={handlePublishMutasiSk}
             />
           )}
-          {activeSection === 'keuangan' && (
+          {activeSection === 'keuangan' && canAccessSection(currentUser.role, 'keuangan') && (
             <KeuanganView
               employees={state.employees}
               kgbRecords={state.kgbRecords}
@@ -555,7 +656,7 @@ export default function App() {
               onSyncKgbStatus={handleSyncKgbStatus}
             />
           )}
-          {activeSection === 'pengaturan' && (
+          {activeSection === 'pengaturan' && canAccessSection(currentUser.role, 'pengaturan') && (
             <PengaturanCmsView
               state={state}
               currentUser={currentUser}

@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ArrowUpDown,
   Check,
   Download,
@@ -14,8 +15,10 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { AppSettings, ClusterType, Employee, EmployeeStatus } from '../../types';
+import { AppSettings, ClusterType, Employee, EmployeeStatus, UserRole } from '../../types';
 import { UNITS } from '../../data/units';
+import { JABATAN_CATALOG } from '../../data/jabatanCatalog';
+import { canDeleteAllEmployees, canDeleteEmployees } from '../../utils/rbac';
 import {
   calculateDataCompleteness,
   findDuplicateEmployeeIds,
@@ -38,10 +41,12 @@ interface MasterPegawaiViewProps {
   employees: Employee[];
   settings: AppSettings;
   cutOffDate: string;
+  userRole: UserRole;
   initialSearch?: string;
   onAddEmployee: (emp: Employee) => void;
   onUpdateEmployee: (id: string, patch: Partial<Employee>, note?: string) => void;
   onDeleteEmployees: (ids: string[]) => void;
+  onDeleteAllEmployees: () => void;
   onBulkSppt: (ids: string[], unitTujuan: string, tanggal: string) => void;
   onImportEmployees: (list: Employee[], sheetName: string) => void;
   onToast: (msg: string) => void;
@@ -80,19 +85,27 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
   employees,
   settings,
   cutOffDate,
+  userRole,
   initialSearch = '',
   onAddEmployee,
   onUpdateEmployee,
   onDeleteEmployees,
+  onDeleteAllEmployees,
   onBulkSppt,
   onImportEmployees,
   onToast,
 }) => {
+  const allowDelete = canDeleteEmployees(userRole);
+  const allowDeleteAll = canDeleteAllEmployees(userRole);
+  const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
+  const [deleteAllConfirmText, setDeleteAllConfirmText] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [search, setSearch] = useState(initialSearch);
   const [filterCluster, setFilterCluster] = useState<'ALL' | ClusterType>('ALL');
   const [filterUnit, setFilterUnit] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState<'ALL' | EmployeeStatus>('ALL');
+  const [filterJabatan, setFilterJabatan] = useState('ALL');
+  const [importError, setImportError] = useState<string | null>(null);
   const [pageSize, setPageSize] = useState<number>(25);
   const [page, setPage] = useState(1);
   const [sortKey, setSortKey] = useState<SortKey>('no');
@@ -127,12 +140,21 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
     return { asn, nonAsn, s1Plus, tubel, sppt, avgComplete };
   }, [employees, cutOffDate]);
 
+  const jabatanOptions = useMemo(() => {
+    const merged = new Set<string>(JABATAN_CATALOG);
+    employees.forEach((e) => {
+      if (e.jabatan?.trim()) merged.add(e.jabatan.trim());
+    });
+    return Array.from(merged).sort((a, b) => a.localeCompare(b));
+  }, [employees]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = employees.filter((e) => {
       if (filterCluster !== 'ALL' && getEmployeeCluster(e.tempatBertugas) !== filterCluster) return false;
       if (filterUnit !== 'ALL' && e.tempatBertugas !== filterUnit) return false;
       if (filterStatus !== 'ALL' && e.statusKepegawaian !== filterStatus) return false;
+      if (filterJabatan !== 'ALL' && e.jabatan.trim().toLowerCase() !== filterJabatan.toLowerCase()) return false;
       if (!q) return true;
       return (
         e.nama.toLowerCase().includes(q) ||
@@ -150,7 +172,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
       return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
     });
     return list;
-  }, [employees, search, filterCluster, filterUnit, filterStatus, sortKey, sortAsc]);
+  }, [employees, search, filterCluster, filterUnit, filterStatus, filterJabatan, sortKey, sortAsc]);
 
   const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -202,16 +224,23 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setImportError(null);
     try {
       const res = await importEmployeesFromExcel(file, employees.length + 1);
       if (res.employees.length === 0) {
+        setImportError('Tidak ada baris pegawai valid ditemukan dalam berkas Excel. Pastikan data dimulai di baris ke-2 di bawah header standar 16 kolom.');
         onToast('Tidak ada baris pegawai valid ditemukan dalam berkas Excel.');
       } else {
         onImportEmployees(res.employees, res.sheetName);
         onToast(`Berhasil mengimpor ${res.employees.length} pegawai dari sheet "${res.sheetName}" (${res.skipped} dilewati).`);
       }
-    } catch {
-      onToast('Gagal membaca berkas Excel. Pastikan format .xlsx/.xls/.csv valid.');
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Gagal membaca berkas Excel. Pastikan format .xlsx/.xls/.csv sesuai Template 16 Kolom resmi.';
+      setImportError(msg);
+      onToast('Impor ditolak: format kolom tidak sesuai template resmi.');
     } finally {
       e.target.value = '';
     }
@@ -307,7 +336,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-teal-700 text-teal-800 text-xs font-semibold hover:bg-teal-50"
             >
               <Upload className="w-3.5 h-3.5" />
-              Impor Excel Universal
+              Impor Excel (16 Kolom)
             </button>
             <button
               type="button"
@@ -333,24 +362,72 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
               onClick={downloadExcelTemplate}
               className="text-xs font-medium text-teal-700 hover:underline px-2"
             >
-              Unduh Template
+              Unduh Template 16 Kolom
             </button>
           </div>
 
-          {duplicateIds.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                onDeleteEmployees(duplicateIds);
-                onToast(`Pembersih duplikat menghapus ${duplicateIds.length} entri ganda.`);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Bersihkan {duplicateIds.length} Duplikat
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {duplicateIds.length > 0 && allowDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteEmployees(duplicateIds);
+                  onToast(`Pembersih duplikat menghapus ${duplicateIds.length} entri ganda.`);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Bersihkan {duplicateIds.length} Duplikat
+              </button>
+            )}
+            {allowDeleteAll && employees.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteAllConfirmText('');
+                  setShowDeleteAllModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-300 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Hapus Semua Data
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Strict Excel Import Error Banner */}
+        {importError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900"
+          >
+            <div className="flex items-start gap-2.5 flex-1 min-w-[240px]">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold">Validasi Impor Excel Ditolak</p>
+                <p className="text-red-800 leading-relaxed">{importError}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={downloadExcelTemplate}
+                className="px-3 py-1.5 rounded-md bg-white border border-red-300 text-red-800 font-semibold hover:bg-red-100"
+              >
+                Unduh Template 16 Kolom
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportError(null)}
+                aria-label="Tutup pesan kesalahan impor"
+                className="p-1 rounded text-red-500 hover:text-red-800 hover:bg-red-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
@@ -412,6 +489,20 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
             <option value="Non-ASN">Non-ASN</option>
           </select>
           <select
+            aria-label="Filter jabatan"
+            value={filterJabatan}
+            onChange={(e) => {
+              setFilterJabatan(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white max-w-[230px]"
+          >
+            <option value="ALL">Semua Jabatan ({jabatanOptions.length})</option>
+            {jabatanOptions.map((jab) => (
+              <option key={jab} value={jab}>{jab}</option>
+            ))}
+          </select>
+          <select
             aria-label="Baris per halaman"
             value={pageSize}
             onChange={(e) => {
@@ -441,16 +532,18 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
               >
                 SPPT Massal
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onDeleteEmployees(selectedIds);
-                  setSelectedIds([]);
-                }}
-                className="px-3 py-1 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700"
-              >
-                Hapus Terpilih
-              </button>
+              {allowDelete && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteEmployees(selectedIds);
+                    setSelectedIds([]);
+                  }}
+                  className="px-3 py-1 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700"
+                >
+                  Hapus Terpilih
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedIds([])}
@@ -567,9 +660,10 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                       {isEditing ? (
                         <input
                           type="text"
+                          list="jabatan-catalog-list"
                           value={inlineDraft.jabatan || ''}
                           onChange={(e) => setInlineDraft((d) => ({ ...d, jabatan: e.target.value }))}
-                          className="w-44 px-1.5 py-0.5 border border-teal-600 rounded text-xs"
+                          className="w-48 px-1.5 py-0.5 border border-teal-600 rounded text-xs"
                         />
                       ) : (
                         emp.jabatan
@@ -670,14 +764,16 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                           >
                             <Printer className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteEmployees([emp.id])}
-                            className="p-1.5 rounded text-slate-400 hover:text-red-700 hover:bg-red-50"
-                            aria-label={`Hapus ${emp.nama}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {allowDelete && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteEmployees([emp.id])}
+                              className="p-1.5 rounded text-slate-400 hover:text-red-700 hover:bg-red-50"
+                              aria-label={`Hapus ${emp.nama}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>
@@ -895,6 +991,8 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                 <label className="block font-medium text-slate-700 mb-1">Jabatan</label>
                 <input
                   type="text"
+                  list="jabatan-catalog-list"
+                  placeholder="Pilih dari katalog atau ketik..."
                   value={addForm.jabatan || ''}
                   onChange={(e) => setAddForm((f) => ({ ...f, jabatan: e.target.value }))}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg"
@@ -1010,6 +1108,99 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
           </div>
         </div>
       )}
+
+      {showDeleteAllModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-all-title"
+        >
+          <div className="bg-white max-w-md w-full rounded-2xl border border-red-200 shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 bg-red-50 border-b border-red-200 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                <div>
+                  <h3 id="delete-all-title" className="text-sm font-bold text-red-900">
+                    Hapus Semua Data Master Pegawai
+                  </h3>
+                  <p className="text-[11px] text-red-700 mt-0.5">
+                    Tindakan permanen · Khusus Super Admin
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDeleteAllModal(false)}
+                className="p-1 rounded text-red-400 hover:text-red-700"
+                aria-label="Tutup dialog hapus semua"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4 text-xs text-slate-700">
+              <p className="leading-relaxed">
+                Anda akan menghapus seluruh <strong className="text-red-700 tabular-nums">{employees.length}</strong> data
+                pegawai dari Dinas Kesehatan Induk, UPTD Labkesda, hingga seluruh Puskesmas dan Pustu.
+                Perhitungan ABK, radar peringatan dini, dan daftar KGB akan menjadi kosong sampai Anda mengimpor data baru.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  exportEmployeesRoundTrip(employees);
+                  onToast('Cadangan Excel 16 kolom berhasil diunduh.');
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-teal-700 text-teal-800 font-semibold hover:bg-teal-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Unduh Backup Excel 16 Kolom Dulu
+              </button>
+              <div>
+                <label htmlFor="confirm-delete-all" className="block font-semibold text-slate-800 mb-1.5">
+                  Ketik <span className="font-mono text-red-700">HAPUS SEMUA</span> untuk konfirmasi:
+                </label>
+                <input
+                  id="confirm-delete-all"
+                  type="text"
+                  autoComplete="off"
+                  placeholder="HAPUS SEMUA"
+                  value={deleteAllConfirmText}
+                  onChange={(e) => setDeleteAllConfirmText(e.target.value)}
+                  className="w-full px-3 py-2 border border-red-300 rounded-lg font-mono text-xs focus:outline-none focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
+                />
+              </div>
+            </div>
+            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteAllModal(false)}
+                className="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-200/70"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleteAllConfirmText.trim().toUpperCase() !== 'HAPUS SEMUA'}
+                onClick={() => {
+                  onDeleteAllEmployees();
+                  setSelectedIds([]);
+                  setDeleteAllConfirmText('');
+                  setShowDeleteAllModal(false);
+                }}
+                className="px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Kosongkan Seluruh Data
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <datalist id="jabatan-catalog-list">
+        {jabatanOptions.map((jab) => (
+          <option key={jab} value={jab} />
+        ))}
+      </datalist>
 
       {printTarget && (
         <PrintDocumentModal

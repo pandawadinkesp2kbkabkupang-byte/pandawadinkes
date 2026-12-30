@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Eye, EyeOff, Lock, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { UserAccount, UserRole } from '../../types';
 import { PandawaLogo } from '../common/BrandLogos';
+import { ROLE_ACCESS_SUMMARY } from '../../utils/rbac';
 
 interface LoginModalProps {
   users: UserAccount[];
@@ -92,12 +93,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
       <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 bg-teal-900 text-white">
           <div className="flex items-center gap-3">
-            <PandawaLogo className="w-8 h-8 shrink-0" />
+            <PandawaLogo onDark className="w-9 h-9 shrink-0" />
             <div>
               <h2 id="login-dialog-title" className="text-sm font-bold leading-tight">
                 Akses Ruang Kerja
               </h2>
-              <p className="text-[11px] text-teal-100">PANDAWA-DINKESP2KB Kabupaten Kupang</p>
+              <p className="text-[11px] text-teal-100">PANDAWA · DinkesP2KB Kabupaten Kupang</p>
             </div>
           </div>
           <button
@@ -130,10 +131,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
               ))}
             </div>
             {defaultUserForRole && (
-              <p className="text-[11px] text-slate-500 mt-2">
-                Akun demo: <span className="font-mono text-slate-700">{defaultUserForRole.username}</span> · sandi:{' '}
-                <span className="font-mono text-slate-700">{defaultUserForRole.password}</span>
-              </p>
+              <div className="mt-2 space-y-1 text-[11px] text-slate-500">
+                <p>
+                  Akun demo: <strong className="text-slate-800">{defaultUserForRole.nama}</strong> ·{' '}
+                  <span className="font-mono text-slate-700">{defaultUserForRole.username}</span> · sandi:{' '}
+                  <span className="font-mono text-slate-700">{defaultUserForRole.password}</span>
+                </p>
+                <p className="text-teal-800 font-medium leading-snug">
+                  {ROLE_ACCESS_SUMMARY[selectedRole]}
+                </p>
+              </div>
             )}
           </div>
 

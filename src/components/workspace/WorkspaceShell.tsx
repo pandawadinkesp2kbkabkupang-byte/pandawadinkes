@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { UserAccount, UserRole, WorkspaceSection } from '../../types';
 import { KupangCrestLogo, PandawaLogo } from '../common/BrandLogos';
+import { canAccessSection } from '../../utils/rbac';
 
 interface WorkspaceShellProps {
   currentUser: UserAccount;
@@ -80,133 +81,156 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const meta = SECTION_TITLES[activeSection];
-
-  const renderSidebarContent = () => (
-    <div className="flex flex-col h-full">
-      <div className="px-5 py-5 border-b border-slate-800 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <PandawaLogo className="w-8 h-8 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-white tracking-tight truncate">PANDAWA</p>
-            <p className="text-[11px] text-teal-300 truncate">DinkesP2KB Kupang</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          className="lg:hidden p-1 text-slate-400 hover:text-white"
-          aria-label="Tutup menu samping"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Menu Ruang Kerja">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                onSelectSection(item.id);
-                setMobileOpen(false);
-              }}
-              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                active
-                  ? 'bg-teal-700 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 truncate">
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {item.id === 'dashboard' && warningCount > 0 && (
-                <span className="font-mono text-[11px] tabular-nums text-amber-300">
-                  {warningCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="p-4 border-t border-slate-800 space-y-3">
-        <div className="flex items-center gap-2.5">
-          <KupangCrestLogo className="w-8 h-8 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-white truncate">{currentUser.nama}</p>
-            <p className="text-[11px] text-slate-400 truncate">{ROLE_DISPLAY[currentUser.role]}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 py-2 rounded-lg border border-slate-700 text-slate-200 text-xs font-medium hover:bg-slate-800 transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          Keluar ke Portal Publik
-        </button>
-      </div>
-    </div>
-  );
+  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessSection(currentUser.role, item.id));
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-slate-900 text-white z-30">
-        {renderSidebarContent()}
-      </aside>
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      {/* Precision Sticky Top Header — Deep Emerald/Teal matching Public Front Page */}
+      <header className="no-print sticky top-0 z-30 shadow-sm">
+        {/* Top Brand & User Bar */}
+        <div className="bg-teal-950 text-white border-b border-teal-800/80">
+          <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileOpen((v) => !v)}
+                className="lg:hidden p-1.5 -ml-1.5 rounded-lg text-teal-100 hover:bg-teal-900 hover:text-white"
+                aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              >
+                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+              <KupangCrestLogo className="w-8 h-8 shrink-0" />
+              <PandawaLogo onDark className="w-8 h-8 shrink-0" />
+              <div className="min-w-0 leading-tight">
+                <p className="text-sm font-extrabold tracking-tight text-white truncate">
+                  PANDAWA-DINKESP2KB
+                </p>
+                <p className="text-[11px] text-teal-200/90 hidden sm:block truncate">
+                  Pangkalan Data Pegawai · Sub Bag Umum &amp; Kepegawaian Kab. Kupang
+                </p>
+              </div>
+            </div>
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-slate-900/60" onClick={() => setMobileOpen(false)} />
-          <aside className="relative w-64 max-w-[82vw] bg-slate-900 text-white h-full shadow-2xl">
-            {renderSidebarContent()}
-          </aside>
-        </div>
-      )}
-
-      {/* Main Content Area */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        <header className="no-print sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100"
-              aria-label="Buka menu navigasi"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">{meta.title}</h1>
-              <p className="text-[11px] text-slate-500 hidden sm:block truncate">{meta.subtitle}</p>
+            <div className="flex items-center gap-3 shrink-0 text-xs">
+              <div className="hidden md:flex items-center gap-2 text-right leading-tight">
+                <div>
+                  <p className="font-semibold text-white truncate max-w-[200px]">
+                    {currentUser.nama}
+                  </p>
+                  <p className="text-[11px] text-amber-300 font-medium">
+                    {ROLE_DISPLAY[currentUser.role]} · {currentUser.username}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-900 border border-teal-700 text-teal-50 font-semibold hover:bg-teal-800 hover:text-white transition-colors whitespace-nowrap shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Keluar ke Portal</span>
+                <span className="sm:hidden">Keluar</span>
+              </button>
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center gap-3 shrink-0 text-xs">
-            <span className="hidden md:inline text-slate-500">
-              {ROLE_DISPLAY[currentUser.role]} ·{' '}
-              <strong className="text-slate-800">{currentUser.username}</strong>
+        {/* Desktop Precision Horizontal Navigation Bar */}
+        <nav
+          className="hidden lg:block bg-teal-900 border-b border-teal-800"
+          aria-label="Menu Utama Ruang Kerja"
+        >
+          <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-1 h-full overflow-x-auto">
+              {visibleNavItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectSection(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`h-full inline-flex items-center gap-2 px-3.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'border-amber-400 text-white bg-teal-800/70'
+                        : 'border-transparent text-teal-100/90 hover:text-white hover:bg-teal-800/40'
+                    }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-amber-400' : 'text-teal-300'}`} />
+                    <span>{item.label}</span>
+                    {item.id === 'dashboard' && warningCount > 0 && (
+                      <span className="font-mono text-[11px] tabular-nums text-amber-300 font-bold">
+                        ({warningCount})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-[11px] font-medium text-teal-200/80 whitespace-nowrap shrink-0">
+              36 Unit Kerja · Kabupaten Kupang, NTT
             </span>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-medium hover:bg-slate-50 whitespace-nowrap shrink-0"
-            >
-              Keluar
-            </button>
           </div>
-        </header>
+        </nav>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          {children}
-        </main>
-      </div>
+        {/* Mobile / Tablet Collapsible Menu */}
+        {mobileOpen && (
+          <nav
+            className="lg:hidden bg-teal-900 border-b border-teal-800 px-4 py-2.5 space-y-1 shadow-lg"
+            aria-label="Menu Ruang Kerja Mobile"
+          >
+            {visibleNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectSection(item.id);
+                    setMobileOpen(false);
+                  }}
+                  aria-current={active ? 'page' : undefined}
+                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-teal-700 text-white'
+                      : 'text-teal-100 hover:bg-teal-800/70 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-amber-300' : 'text-teal-300'}`} />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.id === 'dashboard' && warningCount > 0 && (
+                    <span className="font-mono text-[11px] tabular-nums text-amber-300">
+                      {warningCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <div className="pt-2 mt-2 border-t border-teal-800 px-1 flex items-center justify-between text-[11px] text-teal-200">
+              <span className="truncate font-medium">{currentUser.nama}</span>
+              <span className="text-amber-300 shrink-0 ml-2">{ROLE_DISPLAY[currentUser.role]}</span>
+            </div>
+          </nav>
+        )}
+      </header>
+
+      {/* Spacious Full-Width Main Workspace */}
+      <main className="flex-1 w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+        <div className="no-print pb-3 border-b border-slate-200/80 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+              {meta.title}
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">{meta.subtitle}</p>
+          </div>
+        </div>
+
+        {children}
+      </main>
     </div>
   );
 };

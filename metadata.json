@@ -1,6 +1,6 @@
 {
   "name": "PANDAWA-DINKESP2KB",
-  "description": "Sistem Informasi, Pemetaan, Analisis, Data & Wawasan Kepegawaian Dinas Kesehatan, Pengendalian Penduduk dan Keluarga Berencana Kabupaten Kupang, Nusa Tenggara Timur.",
+  "description": "Pandawa: Pangkalan Data Pegawai - Dinas Kesehatan, Pengendalian Penduduk dan Keluarga Berencana Kabupaten Kupang, NTT (Sub Bagian Umum dan Kepegawaian).",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

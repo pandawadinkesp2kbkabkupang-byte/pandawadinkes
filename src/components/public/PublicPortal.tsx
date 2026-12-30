@@ -1,14 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
+  Award,
+  Building2,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
-  FileSpreadsheet,
+  Database,
+  FlaskConical,
+  GraduationCap,
+  Hospital,
+  Landmark,
   Lock,
   MapPin,
-  Network,
-  Wallet,
+  Scale,
+  ShieldCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { ChartConfiguration } from 'chart.js';
@@ -39,6 +46,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   const [sliderPaused, setSliderPaused] = useState(false);
   const [selectedArticle, setSelectedArticle] = useState<ArticleItem | null>(null);
   const [selectedGallery, setSelectedGallery] = useState<GalleryItem | null>(null);
+  const [glassTab, setGlassTab] = useState<'ALL' | 'DINKES' | 'UPTD'>('ALL');
+  const [statFilter, setStatFilter] = useState<'ALL' | 'DINKES' | 'UPTD'>('ALL');
 
   // Automatic 5-second article slider
   useEffect(() => {
@@ -58,6 +67,46 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     return { total: employees.length, pns, pppk, nonAsn, dinkes, nonDinkes };
   }, [employees]);
 
+  const filteredStatEmployees = useMemo(() => {
+    if (statFilter === 'ALL') return employees;
+    if (statFilter === 'DINKES') {
+      return employees.filter((e) => getEmployeeCluster(e.tempatBertugas) === 'DINKES');
+    }
+    return employees.filter((e) => getEmployeeCluster(e.tempatBertugas) !== 'DINKES');
+  }, [employees, statFilter]);
+
+  const analyticsSummary = useMemo(() => {
+    const list = filteredStatEmployees;
+    const total = list.length;
+    const pns = list.filter((e) => e.statusKepegawaian === 'PNS' || e.statusKepegawaian === 'CPNS').length;
+    const pppk = list.filter((e) => e.statusKepegawaian === 'PPPK').length;
+    const nonAsn = list.filter((e) => e.statusKepegawaian === 'Non-ASN').length;
+    const male = list.filter((e) => e.jenisKelamin === 'L').length;
+    const female = list.filter((e) => e.jenisKelamin === 'P').length;
+    const highEd = list.filter((e) => {
+      const p = e.pendidikan.toUpperCase();
+      return p.includes('S1') || p.includes('D4') || p.includes('PROFESI') || p.includes('SP') || p.includes('S2') || p.includes('S3');
+    }).length;
+
+    const currentYear = new Date().getFullYear();
+    const ages = list
+      .map((e) => {
+        const y = parseInt((e.tanggalLahir || '').slice(0, 4), 10);
+        if (!Number.isFinite(y) || y < 1945 || y > currentYear) return null;
+        return currentYear - y;
+      })
+      .filter((a): a is number => a !== null);
+
+    const avgAge = ages.length > 0 ? Math.round((ages.reduce((a, b) => a + b, 0) / ages.length) * 10) / 10 : 0;
+    const asnPct = total > 0 ? Math.round(((pns + pppk) / total) * 1000) / 10 : 0;
+    const highEdPct = total > 0 ? Math.round((highEd / total) * 1000) / 10 : 0;
+    const femaleTenths = total > 0 ? Math.round((female / total) * 1000) : 0;
+    const femalePct = femaleTenths / 10;
+    const malePct = total > 0 ? (1000 - femaleTenths) / 10 : 0;
+
+    return { total, pns, pppk, nonAsn, male, female, malePct, femalePct, asnPct, highEdPct, avgAge };
+  }, [filteredStatEmployees]);
+
   const countByUnit = useMemo(() => {
     const m = new Map<string, number>();
     for (const e of employees) {
@@ -73,69 +122,313 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         labels: ['PNS & CPNS', 'PPPK', 'Non-ASN'],
         datasets: [
           {
-            data: [stats.pns, stats.pppk, stats.nonAsn],
+            data: [analyticsSummary.pns, analyticsSummary.pppk, analyticsSummary.nonAsn],
             backgroundColor: ['#0F766E', '#F59E0B', '#94A3B8'],
-            borderWidth: 2,
+            hoverBackgroundColor: ['#0D9488', '#D97706', '#64748B'],
+            borderWidth: 3,
             borderColor: '#FFFFFF',
-            hoverOffset: 6,
+            hoverOffset: 8,
+            borderRadius: 6,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '64%',
+        cutout: '76%',
         plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              boxWidth: 12,
-              padding: 16,
-              font: { family: 'Plus Jakarta Sans', size: 12, weight: 500 },
-              color: '#334155',
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#042F2E',
+            titleColor: '#FDE68A',
+            bodyColor: '#F8FAFC',
+            padding: 12,
+            cornerRadius: 10,
+            displayColors: true,
+            titleFont: { family: 'Plus Jakarta Sans', size: 12, weight: 700 },
+            bodyFont: { family: 'Plus Jakarta Sans', size: 12 },
+            callbacks: {
+              label: (ctx) => {
+                const v = Number(ctx.raw || 0);
+                const pct = analyticsSummary.total > 0 ? ((v / analyticsSummary.total) * 100).toFixed(1) : '0.0';
+                return ` ${ctx.label}: ${v} pegawai (${pct}%)`;
+              },
             },
           },
         },
       },
     }),
-    [stats]
+    [analyticsSummary]
   );
 
-  const educationChartConfig = useMemo<ChartConfiguration>(() => {
-    const buckets: Record<string, number> = { 'D3': 0, 'D4/S1': 0, 'Profesi/Sp': 0, 'S2/S3': 0, 'Lainnya': 0 };
-    for (const e of employees) {
-      const p = e.pendidikan.toUpperCase();
-      if (p.includes('D3')) buckets['D3']++;
-      else if (p.includes('PROFESI') || p.includes('SP')) buckets['Profesi/Sp']++;
-      else if (p.includes('S2') || p.includes('S3')) buckets['S2/S3']++;
-      else if (p.includes('S1') || p.includes('D4')) buckets['D4/S1']++;
-      else buckets['Lainnya']++;
+  const ageSplineChartConfig = useMemo<ChartConfiguration>(() => {
+    const labels = ['< 30 Thn', '30–39 Thn', '40–49 Thn', '50–55 Thn', '≥ 56 Thn'];
+    const maleBins = [0, 0, 0, 0, 0];
+    const femaleBins = [0, 0, 0, 0, 0];
+    const currentYear = new Date().getFullYear();
+
+    for (const e of filteredStatEmployees) {
+      const y = parseInt((e.tanggalLahir || '').slice(0, 4), 10);
+      if (!Number.isFinite(y) || y < 1945 || y > currentYear) continue;
+      const age = currentYear - y;
+      const idx = age < 30 ? 0 : age < 40 ? 1 : age < 50 ? 2 : age < 56 ? 3 : 4;
+      if (e.jenisKelamin === 'L') maleBins[idx]++;
+      else femaleBins[idx]++;
     }
+
     return {
-      type: 'bar',
+      type: 'line',
       data: {
-        labels: Object.keys(buckets),
+        labels,
         datasets: [
           {
-            label: 'Jumlah Pegawai',
-            data: Object.values(buckets),
-            backgroundColor: '#0F766E',
-            borderRadius: 6,
-            maxBarThickness: 44,
+            label: 'Perempuan (P)',
+            data: femaleBins,
+            borderColor: '#0F766E',
+            backgroundColor: 'rgba(15, 118, 110, 0.16)',
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.4,
+            cubicInterpolationMode: 'monotone',
+            pointBackgroundColor: '#0F766E',
+            pointBorderColor: '#FFFFFF',
+            pointBorderWidth: 2,
+            pointRadius: 4.5,
+            pointHoverRadius: 7,
+          },
+          {
+            label: 'Laki-laki (L)',
+            data: maleBins,
+            borderColor: '#F59E0B',
+            backgroundColor: 'rgba(245, 158, 11, 0.14)',
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.4,
+            cubicInterpolationMode: 'monotone',
+            pointBackgroundColor: '#F59E0B',
+            pointBorderColor: '#FFFFFF',
+            pointBorderWidth: 2,
+            pointRadius: 4.5,
+            pointHoverRadius: 7,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'top',
+            align: 'end',
+            labels: {
+              usePointStyle: true,
+              pointStyle: 'circle',
+              boxWidth: 8,
+              boxHeight: 8,
+              padding: 16,
+              color: '#334155',
+              font: { family: 'Plus Jakarta Sans', size: 12, weight: 600 },
+            },
+          },
+          tooltip: {
+            backgroundColor: '#042F2E',
+            titleColor: '#FDE68A',
+            bodyColor: '#F8FAFC',
+            padding: 12,
+            cornerRadius: 10,
+            titleFont: { family: 'Plus Jakarta Sans', size: 12, weight: 700 },
+            bodyFont: { family: 'Plus Jakarta Sans', size: 12 },
+          },
+        },
         scales: {
-          y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { color: '#64748B', font: { size: 11 } } },
-          x: { grid: { display: false }, ticks: { color: '#334155', font: { family: 'Plus Jakarta Sans', size: 11, weight: 500 } } },
+          y: {
+            beginAtZero: true,
+            border: { display: false },
+            grid: { color: '#E2E8F0' },
+            ticks: { precision: 0, color: '#64748B', font: { family: 'JetBrains Mono', size: 11 } },
+          },
+          x: {
+            border: { display: false },
+            grid: { display: false },
+            ticks: { color: '#334155', font: { family: 'Plus Jakarta Sans', size: 12, weight: 600 } },
+          },
         },
       },
     };
-  }, [employees]);
+  }, [filteredStatEmployees]);
+
+  const educationChartConfig = useMemo<ChartConfiguration>(() => {
+    const keys = ['D3', 'D4/S1', 'Profesi/Sp', 'S2/S3', 'Lainnya'] as const;
+    const dinkesMap: Record<string, number> = { D3: 0, 'D4/S1': 0, 'Profesi/Sp': 0, 'S2/S3': 0, Lainnya: 0 };
+    const labMap: Record<string, number> = { D3: 0, 'D4/S1': 0, 'Profesi/Sp': 0, 'S2/S3': 0, Lainnya: 0 };
+    const pkmMap: Record<string, number> = { D3: 0, 'D4/S1': 0, 'Profesi/Sp': 0, 'S2/S3': 0, Lainnya: 0 };
+
+    for (const e of filteredStatEmployees) {
+      const p = e.pendidikan.toUpperCase();
+      const bucket = p.includes('D3')
+        ? 'D3'
+        : p.includes('PROFESI') || p.includes('SP')
+          ? 'Profesi/Sp'
+          : p.includes('S2') || p.includes('S3')
+            ? 'S2/S3'
+            : p.includes('S1') || p.includes('D4')
+              ? 'D4/S1'
+              : 'Lainnya';
+      const cl = getEmployeeCluster(e.tempatBertugas);
+      if (cl === 'DINKES') dinkesMap[bucket]++;
+      else if (cl === 'LABKESDA') labMap[bucket]++;
+      else pkmMap[bucket]++;
+    }
+
+    return {
+      type: 'bar',
+      data: {
+        labels: [...keys],
+        datasets: [
+          {
+            label: 'Dinkes Induk',
+            data: keys.map((k) => dinkesMap[k]),
+            backgroundColor: '#0F766E',
+            borderRadius: 5,
+            maxBarThickness: 40,
+          },
+          {
+            label: 'UPTD Labkesda',
+            data: keys.map((k) => labMap[k]),
+            backgroundColor: '#F59E0B',
+            borderRadius: 5,
+            maxBarThickness: 40,
+          },
+          {
+            label: '26 Puskesmas',
+            data: keys.map((k) => pkmMap[k]),
+            backgroundColor: '#14B8A6',
+            borderRadius: 5,
+            maxBarThickness: 40,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'top',
+            align: 'end',
+            labels: {
+              usePointStyle: true,
+              pointStyle: 'rectRounded',
+              boxWidth: 10,
+              boxHeight: 10,
+              padding: 14,
+              color: '#334155',
+              font: { family: 'Plus Jakarta Sans', size: 11.5, weight: 600 },
+            },
+          },
+          tooltip: {
+            backgroundColor: '#042F2E',
+            titleColor: '#FDE68A',
+            bodyColor: '#F8FAFC',
+            padding: 12,
+            cornerRadius: 10,
+            titleFont: { family: 'Plus Jakarta Sans', size: 12, weight: 700 },
+            bodyFont: { family: 'Plus Jakarta Sans', size: 12 },
+          },
+        },
+        scales: {
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            border: { display: false },
+            grid: { color: '#E2E8F0' },
+            ticks: { precision: 0, color: '#64748B', font: { family: 'JetBrains Mono', size: 11 } },
+          },
+          x: {
+            stacked: true,
+            border: { display: false },
+            grid: { display: false },
+            ticks: { color: '#334155', font: { family: 'Plus Jakarta Sans', size: 12, weight: 600 } },
+          },
+        },
+      },
+    };
+  }, [filteredStatEmployees]);
+
+  const rankChartConfig = useMemo<ChartConfiguration>(() => {
+    const bins: Record<string, number> = {
+      'Gol. IV (Pembina)': 0,
+      'Gol. III (Penata)': 0,
+      'Gol. II (Pengatur)': 0,
+      'Gol. I (Juru)': 0,
+      'PPPK (Gol. IX–X)': 0,
+      'Non-ASN / Lainnya': 0,
+    };
+
+    for (const e of filteredStatEmployees) {
+      const g = (e.golRuang || '').trim().toUpperCase();
+      if (e.statusKepegawaian === 'PPPK') bins['PPPK (Gol. IX–X)']++;
+      else if (e.statusKepegawaian === 'Non-ASN') bins['Non-ASN / Lainnya']++;
+      else if (g.startsWith('IV')) bins['Gol. IV (Pembina)']++;
+      else if (g.startsWith('III')) bins['Gol. III (Penata)']++;
+      else if (g.startsWith('II')) bins['Gol. II (Pengatur)']++;
+      else if (g.startsWith('I')) bins['Gol. I (Juru)']++;
+      else bins['Non-ASN / Lainnya']++;
+    }
+
+    const total = filteredStatEmployees.length;
+    return {
+      type: 'bar',
+      data: {
+        labels: Object.keys(bins),
+        datasets: [
+          {
+            label: 'Pegawai',
+            data: Object.values(bins),
+            backgroundColor: ['#042F2E', '#0F766E', '#14B8A6', '#5EEAD4', '#F59E0B', '#94A3B8'],
+            borderRadius: 6,
+            maxBarThickness: 26,
+          },
+        ],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#042F2E',
+            titleColor: '#FDE68A',
+            bodyColor: '#F8FAFC',
+            padding: 12,
+            cornerRadius: 10,
+            callbacks: {
+              label: (ctx) => {
+                const v = Number(ctx.raw || 0);
+                const pct = total > 0 ? ((v / total) * 100).toFixed(1) : '0.0';
+                return ` ${v} pegawai (${pct}%)`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            border: { display: false },
+            grid: { color: '#E2E8F0' },
+            ticks: { precision: 0, color: '#64748B', font: { family: 'JetBrains Mono', size: 11 } },
+          },
+          y: {
+            border: { display: false },
+            grid: { display: false },
+            ticks: { color: '#1E293B', font: { family: 'Plus Jakarta Sans', size: 11.5, weight: 600 } },
+          },
+        },
+      },
+    };
+  }, [filteredStatEmployees]);
 
   const currentArticle = articles[slideIdx] || articles[0];
 
@@ -143,15 +436,17 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Official Header: Kupang Crest Left | Nav Center | PANDAWA Logo & Login Right */}
       <header className="sticky top-0 z-40 glass-panel border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
-          <a href="#beranda" className="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
-            <KupangCrestLogo className="w-9 h-9 shrink-0" />
-            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
-              Kabupaten Kupang
-            </span>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 sm:gap-5">
+          <a href="#beranda" className="flex items-center gap-2.5 min-w-0 shrink">
+            <KupangCrestLogo className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
+            <div className="min-w-0 leading-tight">
+              <p className="text-[11px] sm:text-xs font-bold tracking-normal text-slate-900 leading-[1.25] line-clamp-2 max-w-[280px] sm:max-w-[330px]">
+                Dinas Kesehatan, Pengendalian Penduduk dan Keluarga Berencana Kabupaten Kupang
+              </p>
+            </div>
           </a>
 
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600" aria-label="Navigasi Portal Publik">
+          <nav className="hidden lg:flex items-center gap-5 text-[13px] font-medium text-slate-600 shrink-0" aria-label="Navigasi Portal Publik">
             <a href="#layanan" className="hover:text-teal-800 transition-colors whitespace-nowrap shrink-0">Alur Layanan</a>
             <a href="#sebaran" className="hover:text-teal-800 transition-colors whitespace-nowrap shrink-0">36 Unit Kerja</a>
             <a href="#statistik" className="hover:text-teal-800 transition-colors whitespace-nowrap shrink-0">Statistik</a>
@@ -160,7 +455,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
-            <PandawaLogo className="w-8 h-8 hidden sm:block shrink-0" />
+            <PandawaLogo className="w-9 h-9 hidden sm:block shrink-0" />
             <button
               type="button"
               onClick={onOpenLogin}
@@ -208,8 +503,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 PANDAWA-DINKESP2KB: Satu Data Kepegawaian Real-Time
               </h1>
               <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-xl">
-                Pemetaan, Analisis, Data &amp; Wawasan Kepegawaian terpadu bagi 9 unit Dinas Kesehatan Induk,
-                UPTD Labkesda, dan 26 UPTD Puskesmas se-Kabupaten Kupang.
+                Pangkalan Data Pegawai — Dinas Kesehatan, Pengendalian Penduduk dan Keluarga Berencana
+                Kabupaten Kupang, Terintegrasi.
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
@@ -262,200 +557,569 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           </div>
         </section>
 
-        {/* Alur Layanan Digital Kepegawaian */}
+        {/* Alur Layanan Digital Kepegawaian (Tata Bahasa Birokratif & Desain Elegan) */}
         <section id="layanan" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
-          <div className="max-w-2xl mb-10">
-            <p className="text-xs font-semibold text-teal-700">Alur Layanan Digital</p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5 headline-balance">
-              Dari Pengumpulan Data Excel ke Keputusan Eksekutif
+          <div className="max-w-3xl mb-10">
+            <p className="text-xs font-semibold tracking-wider uppercase text-teal-700">
+              Tata Laksana &amp; Alur Layanan Kepegawaian
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 headline-balance tracking-tight">
+              Standar Pengelolaan Administrasi Kepegawaian Terpadu Berbasis Data Resmi
             </h2>
+            <p className="text-sm text-slate-600 mt-2.5 leading-relaxed max-w-2xl">
+              Rangkaian mekanisme pembinaan, pengendalian, dan pelaporan administrasi ASN maupun Non-ASN
+              secara tertib, akuntabel, dan terdokumentasi di lingkungan Dinas Kesehatan, Pengendalian Penduduk
+              dan Keluarga Berencana Kabupaten Kupang.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               {
                 num: '01',
-                icon: FileSpreadsheet,
-                title: 'Integrasi 16 Kolom',
-                desc: 'Impor universal Excel tahan segala format tanggal dan header dari 36 unit kerja tanpa input ulang manual.',
+                stage: 'TAHAP PENGHIMPUNAN',
+                icon: Database,
+                title: 'Konsolidasi & Validasi Data 16 Kolom',
+                desc: 'Penghimpunan, penyesuaian standar format, serta verifikasi struktur data kepegawaian dari seluruh satuan kerja secara terintegrasi guna mewujudkan satu data yang valid dan mutakhir.',
               },
               {
                 num: '02',
-                icon: ClipboardCheck,
-                title: 'Radar Peringatan Dini',
-                desc: 'Pemantauan otomatis jatuh tempo KGB 2 tahunan, KP 4 tahunan, STR Nakes, kontrak PPPK, dan pensiun BUP.',
+                stage: 'TAHAP PENGENDALIAN',
+                icon: ShieldCheck,
+                title: 'Pemantauan Dini Hak & Masa Berlaku',
+                desc: 'Pengawasan berkala terhadap jatuh tempo Kenaikan Gaji Berkala (KGB), Kenaikan Pangkat (KP), masa berlaku STR Tenaga Kesehatan, kontrak PPPK, dan proyeksi Batas Usia Pensiun.',
               },
               {
                 num: '03',
-                icon: Network,
-                title: 'ABK & Redistribusi SPPT',
-                desc: 'Pengecualian otomatis pegawai Tugas Belajar dari angka eksisting serta rekomendasi mutasi surplus ke minus.',
+                stage: 'TAHAP PERENCANAAN',
+                icon: Scale,
+                title: 'Analisis Beban Kerja & Penataan SDMK',
+                desc: 'Penghitungan kebutuhan riil pegawai berbasis ABK dan Renbut dengan pengecualian status Tugas Belajar sebagai dasar perumusan kebijakan redistribusi dan pemerataan tenaga.',
               },
               {
                 num: '04',
-                icon: Wallet,
-                title: 'Sinkronisasi Keuangan',
-                desc: 'Nota pengantar KGB lengkap perbandingan gaji lama vs baru terhubung langsung untuk bendahara gaji.',
+                stage: 'TAHAP PELAPORAN',
+                icon: Landmark,
+                title: 'Sinergi Administrasi & Sub Bagian Keuangan',
+                desc: 'Penerbitan nota pengantar penetapan KGB beserta rincian perbandingan gaji pokok yang terhubung langsung guna mendukung ketepatan pencairan hak pegawai oleh bendahara gaji.',
               },
             ].map((step) => {
               const Icon = step.icon;
               return (
-                <div key={step.num} className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col">
-                  <div className="flex items-center justify-between mb-5">
-                    <div className="w-10 h-10 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
-                      <Icon className="w-5 h-5" />
+                <article
+                  key={step.num}
+                  className="group relative bg-white border border-slate-200/90 hover:border-teal-600/45 rounded-2xl p-6 flex flex-col shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden"
+                >
+                  {/* Elegant top accent hairline */}
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-900 via-teal-600 to-amber-500 opacity-85 group-hover:opacity-100 transition-opacity" />
+
+                  <div className="flex items-start justify-between gap-3 mb-6 pt-1">
+                    {/* Architectural double-framed icon box */}
+                    <div className="p-1 rounded-xl bg-gradient-to-br from-teal-100/90 via-white to-amber-100/80 border border-teal-200/60 shadow-xs">
+                      <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-teal-900 via-teal-800 to-teal-700 text-amber-300 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform duration-300">
+                        <Icon className="w-5 h-5 stroke-[1.9]" />
+                      </div>
                     </div>
-                    <span className="font-mono text-xs font-semibold text-slate-400 tabular-nums">{step.num}</span>
+                    <span className="font-mono text-2xl font-extrabold text-slate-200 group-hover:text-teal-700/35 tabular-nums tracking-tight transition-colors select-none">
+                      {step.num}
+                    </span>
                   </div>
-                  <h3 className="text-base font-bold text-slate-900">{step.title}</h3>
-                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">{step.desc}</p>
-                </div>
+
+                  <p className="text-[10px] font-bold tracking-[0.12em] text-teal-700 uppercase">
+                    {step.stage}
+                  </p>
+                  <h3 className="text-[15px] font-bold text-slate-900 mt-1.5 leading-snug">
+                    {step.title}
+                  </h3>
+                  <p className="text-[13px] text-slate-600 mt-2.5 leading-relaxed flex-1">
+                    {step.desc}
+                  </p>
+                </article>
               );
             })}
           </div>
         </section>
 
-        {/* Peta Kaca Sebaran 36 Unit Kerja */}
-        <section id="sebaran" className="scroll-mt-28 bg-white border-y border-slate-200 py-16 sm:py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+        {/* Peta Kaca Sebaran 36 Unit Kerja — Rich Emerald Glassmorphism Showcase */}
+        <section
+          id="sebaran"
+          className="scroll-mt-28 relative overflow-hidden bg-gradient-to-br from-teal-950 via-teal-900 to-emerald-950 text-white py-16 sm:py-20"
+        >
+          {/* Subtle architectural ambient glow */}
+          <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-teal-400/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-amber-400/12 blur-3xl" />
+
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
               <div className="max-w-2xl">
-                <p className="text-xs font-semibold text-teal-700">Struktur Organisasi Utuh</p>
-                <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5 headline-balance">
+                <p className="text-xs font-semibold text-amber-400">
+                  Struktur Organisasi Utuh · Real-Time
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1.5 headline-balance tracking-tight">
                   Peta Kaca Sebaran 36 Unit Kerja Kabupaten Kupang
                 </h2>
+                <p className="text-xs sm:text-sm text-teal-100/85 mt-2 leading-relaxed">
+                  Pemetaan transparan seluruh sumber daya manusia kesehatan mulai dari Dinas Kesehatan Induk,
+                  UPTD Labkesda, hingga 26 UPTD Puskesmas dan jaringan pelayanan.
+                </p>
               </div>
-              <p className="text-xs text-slate-500">9 Dinkes Induk · 1 UPTD Labkesda · 26 UPTD Puskesmas</p>
+
+              {/* Cluster Filter Tabs */}
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 self-start lg:self-auto">
+                {(
+                  [
+                    ['ALL', 'Semua (36 Unit)'],
+                    ['DINKES', 'Dinkes Induk (9)'],
+                    ['UPTD', 'Labkesda & 26 Puskesmas'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setGlassTab(key)}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      glassTab === key
+                        ? 'bg-amber-400 text-slate-950 shadow-sm'
+                        : 'text-teal-50/90 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Frosted Cluster Summary Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+              <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-5 py-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-medium text-teal-100/85">Dinas Kesehatan Induk</p>
+                  <p className="text-2xl font-extrabold text-white tabular-nums mt-0.5">
+                    {stats.dinkes}{' '}
+                    <span className="text-xs font-normal text-teal-200">pegawai · 9 unit</span>
+                  </p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-teal-500/25 border border-teal-300/30 flex items-center justify-center shrink-0">
+                  <Building2 className="w-5 h-5 text-amber-300" />
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-5 py-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-medium text-teal-100/85">UPTD Labkesda</p>
+                  <p className="text-2xl font-extrabold text-white tabular-nums mt-0.5">
+                    {countByUnit.get('UPTD Labkesda Kabupaten Kupang') || 0}{' '}
+                    <span className="text-xs font-normal text-teal-200">pegawai · 1 unit</span>
+                  </p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-amber-400/20 border border-amber-300/35 flex items-center justify-center shrink-0">
+                  <FlaskConical className="w-5 h-5 text-amber-300" />
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-5 py-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-medium text-teal-100/85">26 UPTD Puskesmas</p>
+                  <p className="text-2xl font-extrabold text-white tabular-nums mt-0.5">
+                    {stats.nonDinkes - (countByUnit.get('UPTD Labkesda Kabupaten Kupang') || 0)}{' '}
+                    <span className="text-xs font-normal text-teal-200">pegawai · 26 unit</span>
+                  </p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-emerald-400/20 border border-emerald-300/35 flex items-center justify-center shrink-0">
+                  <Hospital className="w-5 h-5 text-emerald-200" />
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Klaster 1: Dinkes Induk */}
-              <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-5">
-                <h3 className="text-sm font-bold text-teal-900 mb-3">Klaster 1 · Dinas Kesehatan Induk (9 Unit)</h3>
-                <div className="divide-y divide-slate-200">
-                  {DINKES_UNITS.map((u) => (
-                    <div key={u.id} className="flex items-center justify-between py-2.5 text-sm">
-                      <span className="text-slate-700 pr-3 truncate">{u.name}</span>
-                      <span className="font-mono text-xs font-semibold text-teal-800 tabular-nums shrink-0">
-                        {countByUnit.get(u.name) || 0} org
+              {(glassTab === 'ALL' || glassTab === 'DINKES') && (
+                <div
+                  className={`${
+                    glassTab === 'DINKES' ? 'lg:col-span-12' : 'lg:col-span-5'
+                  } rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-5 sm:p-6 shadow-xl`}
+                >
+                  <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/15">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-amber-400/20 border border-amber-300/30 flex items-center justify-center">
+                        <Building2 className="w-4 h-4 text-amber-300" />
                       </span>
+                      <h3 className="text-sm font-bold text-white">
+                        Klaster 1 · Dinas Kesehatan Induk (9 Unit)
+                      </h3>
                     </div>
-                  ))}
+                  </div>
+                  <div
+                    className={`grid gap-2 ${
+                      glassTab === 'DINKES' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+                    }`}
+                  >
+                    {DINKES_UNITS.map((u, idx) => {
+                      const c = countByUnit.get(u.name) || 0;
+                      const pct = Math.min(100, Math.round((c / Math.max(1, stats.dinkes)) * 100 * 3));
+                      return (
+                        <div
+                          key={u.id}
+                          className="group rounded-xl bg-teal-950/45 hover:bg-teal-950/75 border border-white/10 hover:border-amber-400/50 px-3.5 py-2.5 transition-colors"
+                        >
+                          <div className="flex items-center justify-between gap-3 text-xs sm:text-[13px]">
+                            <span className="text-teal-50 font-medium truncate">
+                              <span className="font-mono text-[11px] text-teal-300/80 mr-2 tabular-nums">
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              {u.name}
+                            </span>
+                            <span className="font-mono text-xs font-bold text-amber-300 tabular-nums shrink-0">
+                              {c} org
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-teal-300 to-amber-300 transition-all"
+                              style={{ width: `${Math.max(c > 0 ? 12 : 0, pct)}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Klaster 2: Labkesda + 26 Puskesmas */}
-              <div className="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-xl p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-bold text-slate-900">Klaster 2 · UPTD Labkesda &amp; 26 Puskesmas</h3>
-                  <span className="text-xs font-mono text-amber-700 font-semibold tabular-nums">
-                    Labkesda: {countByUnit.get('UPTD Labkesda Kabupaten Kupang') || 0} org
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                  {PUSKESMAS_UNITS.map((u) => (
-                    <div
-                      key={u.id}
-                      className="bg-white border border-slate-200/80 rounded-lg px-3 py-2 flex items-center justify-between gap-2"
-                    >
-                      <span className="text-xs font-medium text-slate-700 truncate">{u.shortName}</span>
-                      <span className="font-mono text-xs font-bold text-teal-800 tabular-nums shrink-0">
-                        {countByUnit.get(u.name) || 0}
+              {(glassTab === 'ALL' || glassTab === 'UPTD') && (
+                <div
+                  className={`${
+                    glassTab === 'UPTD' ? 'lg:col-span-12' : 'lg:col-span-7'
+                  } rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-5 sm:p-6 shadow-xl`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-white/15">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-lg bg-emerald-400/20 border border-emerald-300/30 flex items-center justify-center">
+                        <Hospital className="w-4 h-4 text-emerald-200" />
                       </span>
+                      <h3 className="text-sm font-bold text-white">
+                        Klaster 2 · UPTD Labkesda &amp; 26 Puskesmas
+                      </h3>
                     </div>
-                  ))}
+                    <span className="text-xs font-mono font-semibold text-amber-300 tabular-nums">
+                      Labkesda: {countByUnit.get('UPTD Labkesda Kabupaten Kupang') || 0} org
+                    </span>
+                  </div>
+                  <div
+                    className={`grid gap-2.5 ${
+                      glassTab === 'UPTD'
+                        ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
+                        : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4'
+                    }`}
+                  >
+                    {PUSKESMAS_UNITS.map((u) => {
+                      const c = countByUnit.get(u.name) || 0;
+                      return (
+                        <div
+                          key={u.id}
+                          className="group rounded-xl bg-teal-950/45 hover:bg-white/15 border border-white/12 hover:border-amber-400/60 px-3 py-2.5 flex items-center justify-between gap-2 transition-all"
+                        >
+                          <span className="text-xs font-medium text-teal-50 group-hover:text-white truncate">
+                            {u.shortName}
+                          </span>
+                          <span className="font-mono text-xs font-extrabold text-amber-300 tabular-nums shrink-0">
+                            {c}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </section>
 
-        {/* Statistik Grafik Komposisi & Slider Artikel 5 Detik */}
-        <section id="statistik" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6">
-              <h3 className="text-sm font-bold text-slate-900 mb-1">Komposisi Status Kepegawaian</h3>
-              <p className="text-xs text-slate-500 mb-4">Sebaran PNS/CPNS, PPPK, dan Non-ASN aktif</p>
-              <ChartCanvas
-                config={compositionChartConfig}
-                height={230}
-                ariaLabel="Grafik donat komposisi ASN, PPPK, dan Non-ASN"
-              />
+        {/* Pusat Analitik & Statistik Kepegawaian Eksekutif */}
+        <section id="statistik" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 space-y-6">
+          {/* Header & Live Cluster Filter */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold tracking-wider uppercase text-teal-700">
+                Analitik &amp; Statistik Kepegawaian Real-Time
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5 headline-balance tracking-tight">
+                Dasbor Statistik Eksekutif Sumber Daya Manusia Kesehatan
+              </h2>
             </div>
 
-            <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6">
-              <h3 className="text-sm font-bold text-slate-900 mb-1">Kualifikasi Pendidikan SDMK</h3>
-              <p className="text-xs text-slate-500 mb-4">Distribusi jenjang pendidikan seluruh unit kerja</p>
-              <ChartCanvas
-                config={educationChartConfig}
-                height={230}
-                ariaLabel="Grafik batang kualifikasi pendidikan pegawai"
-              />
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 border border-slate-300/70 self-start lg:self-auto">
+              {(
+                [
+                  ['ALL', 'Semua Unit'],
+                  ['DINKES', 'Dinkes Induk'],
+                  ['UPTD', 'UPTD & Puskesmas'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatFilter(key)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                    statFilter === key
+                      ? 'bg-teal-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Executive Telemetry Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Rasio ASN Aktif</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-teal-900 tabular-nums mt-1">
+                  {analyticsSummary.asnPct.toFixed(1)}%
+                </p>
+                <p className="text-xs text-slate-500 mt-1 tabular-nums">
+                  {analyticsSummary.pns + analyticsSummary.pppk} dari {analyticsSummary.total} pegawai
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
             </div>
 
-            {/* Auto-rotating 5s Article Slider */}
-            <div
-              className="lg:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
-              onMouseEnter={() => setSliderPaused(true)}
-              onMouseLeave={() => setSliderPaused(false)}
-            >
-              {currentArticle ? (
-                <>
-                  <div className="relative h-44 bg-teal-900 overflow-hidden">
-                    <img
-                      src={currentArticle.gambar}
-                      alt={currentArticle.judul}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
-                    <div className="absolute bottom-2.5 left-4 right-4 flex items-center justify-between text-[11px] text-white/95">
-                      <span>{currentArticle.kategori} · {formatIndoDate(currentArticle.tanggal)}</span>
-                      <span className="font-mono tabular-nums">{slideIdx + 1}/{articles.length}</span>
-                    </div>
-                  </div>
-                  <div className="p-5 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
-                        {currentArticle.judul}
-                      </h3>
-                      <p className="text-xs text-slate-600 mt-2 line-clamp-3 leading-relaxed">
-                        {currentArticle.ringkasan}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedArticle(currentArticle)}
-                        className="text-xs font-semibold text-teal-700 hover:text-teal-900"
-                      >
-                        Baca Selengkapnya
-                      </button>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setSlideIdx((p) => (p - 1 + articles.length) % articles.length)}
-                          className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
-                          aria-label="Artikel sebelumnya"
-                        >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSlideIdx((p) => (p + 1) % articles.length)}
-                          className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
-                          aria-label="Artikel berikutnya"
-                        >
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Rasio Gender (P : L)</p>
+                <p className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums mt-1 whitespace-nowrap">
+                  {analyticsSummary.femalePct.toFixed(1)}% : {analyticsSummary.malePct.toFixed(1)}%
+                </p>
+                <p className="text-xs text-slate-500 mt-1 tabular-nums">
+                  {analyticsSummary.female} Perempuan · {analyticsSummary.male} Laki-laki
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Kualifikasi D4 / S1+</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-teal-900 tabular-nums mt-1">
+                  {analyticsSummary.highEdPct.toFixed(1)}%
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Sarjana, Profesi, &amp; Pascasarjana</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                <GraduationCap className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Rerata Usia SDMK</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums mt-1">
+                  {analyticsSummary.avgAge > 0 ? analyticsSummary.avgAge.toFixed(1) : '—'}{' '}
+                  <span className="text-sm font-semibold text-slate-500">thn</span>
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Indikator produktivitas &amp; BUP</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                <Activity className="w-5 h-5" />
+              </div>
+            </div>
+          </div>
+
+          {/* Primary Analytics Row: Precision Ring Doughnut + Smooth Age Spline */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col">
+              <div className="flex items-start justify-between gap-2 mb-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Komposisi Status Kepegawaian</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Proporsi PNS/CPNS, PPPK, dan Non-ASN</p>
+                </div>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-teal-800 bg-teal-50 border border-teal-200/70 px-2 py-1 rounded-md shrink-0">
+                  Live
+                </span>
+              </div>
+
+              <div className="relative flex-1 min-h-[210px] flex items-center justify-center">
+                <ChartCanvas
+                  config={compositionChartConfig}
+                  height={210}
+                  ariaLabel="Grafik donat presisi komposisi status kepegawaian"
+                />
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-3xl font-extrabold text-slate-900 tabular-nums leading-none">
+                    {analyticsSummary.total}
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-500 mt-1">
+                    Total Pegawai
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-4 border-t border-slate-100 space-y-2.5">
+                {[
+                  { label: 'PNS & CPNS', value: analyticsSummary.pns, barColor: 'bg-teal-700', dotColor: 'bg-teal-700' },
+                  { label: 'PPPK', value: analyticsSummary.pppk, barColor: 'bg-amber-500', dotColor: 'bg-amber-500' },
+                  { label: 'Non-ASN', value: analyticsSummary.nonAsn, barColor: 'bg-slate-400', dotColor: 'bg-slate-400' },
+                ].map((row) => {
+                  const pct = analyticsSummary.total > 0 ? Math.round((row.value / analyticsSummary.total) * 1000) / 10 : 0;
+                  return (
+                    <div key={row.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-2 font-medium text-slate-700">
+                          <span className={`w-2.5 h-2.5 rounded-sm ${row.dotColor}`} />
+                          {row.label}
+                        </span>
+                        <span className="font-mono font-bold text-slate-900 tabular-nums">
+                          {row.value} <span className="font-normal text-slate-500">({pct.toFixed(1)}%)</span>
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${row.barColor} transition-all duration-500`}
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
                     </div>
-                  </div>
-                </>
-              ) : (
-                <div className="p-6 text-sm text-slate-500">Belum ada artikel informasi.</div>
-              )}
+                  );
+                })}
+              </div>
             </div>
+
+            <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Profil Demografi Usia &amp; Gender SDMK</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Distribusi kurva generasi pegawai untuk memetakan regenerasi tenaga serta kesiapan pensiun (BUP)
+                  </p>
+                </div>
+                <span className="font-mono text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">
+                  Kohort Usia 2026
+                </span>
+              </div>
+              <div className="flex-1 min-h-[280px]">
+                <ChartCanvas
+                  config={ageSplineChartConfig}
+                  height={295}
+                  ariaLabel="Grafik kurva demografi usia dan gender pegawai"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Secondary Analytics Row: Stacked Cluster Education + Horizontal Rank Distribution */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+              <div className="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <GraduationCap className="w-4 h-4 text-teal-700" />
+                    Kualifikasi Pendidikan Lintas Klaster
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Perbandingan jenjang pendidikan antar Dinkes Induk, Labkesda, dan 26 Puskesmas
+                  </p>
+                </div>
+              </div>
+              <ChartCanvas
+                config={educationChartConfig}
+                height={260}
+                ariaLabel="Grafik batang bertumpuk kualifikasi pendidikan per klaster unit"
+              />
+            </div>
+
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+              <div className="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Award className="w-4 h-4 text-amber-600" />
+                    Struktur Golongan &amp; Kepangkatan
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Sebaran jenjang kepangkatan PNS, PPPK, dan pegawai Non-ASN aktif
+                  </p>
+                </div>
+              </div>
+              <ChartCanvas
+                config={rankChartConfig}
+                height={260}
+                ariaLabel="Grafik batang horizontal sebaran golongan dan kepangkatan pegawai"
+              />
+            </div>
+          </div>
+
+          {/* Editorial Auto-rotating 5s Article Slider */}
+          <div
+            className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs"
+            onMouseEnter={() => setSliderPaused(true)}
+            onMouseLeave={() => setSliderPaused(false)}
+          >
+            {currentArticle ? (
+              <div className="grid grid-cols-1 md:grid-cols-12">
+                <div className="md:col-span-4 relative min-h-[190px] bg-teal-900 overflow-hidden">
+                  <img
+                    src={currentArticle.gambar}
+                    alt={currentArticle.judul}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
+                  <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] text-white/95">
+                    <span className="font-semibold">{currentArticle.kategori} · {formatIndoDate(currentArticle.tanggal)}</span>
+                    <span className="font-mono tabular-nums">{slideIdx + 1}/{articles.length}</span>
+                  </div>
+                </div>
+                <div className="md:col-span-8 p-6 flex flex-col justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                      Informasi &amp; Pengumuman Kepegawaian
+                    </p>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug mt-1">
+                      {currentArticle.judul}
+                    </h3>
+                    <p className="text-sm text-slate-600 mt-2 line-clamp-2 leading-relaxed">
+                      {currentArticle.ringkasan}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedArticle(currentArticle)}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 hover:text-teal-900"
+                    >
+                      Baca Selengkapnya <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSlideIdx((p) => (p - 1 + articles.length) % articles.length)}
+                        className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                        aria-label="Artikel sebelumnya"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSlideIdx((p) => (p + 1) % articles.length)}
+                        className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                        aria-label="Artikel berikutnya"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="p-6 text-sm text-slate-500">Belum ada artikel informasi.</div>
+            )}
           </div>
         </section>
 
@@ -515,11 +1179,13 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-12 gap-8">
           <div className="md:col-span-6 space-y-3">
             <div className="flex items-center gap-3">
-              <KupangCrestLogo className="w-10 h-10" />
-              <PandawaLogo className="w-9 h-9" />
+              <KupangCrestLogo className="w-10 h-10 shrink-0" />
+              <PandawaLogo onDark className="w-10 h-10 shrink-0" />
               <div>
-                <p className="text-sm font-bold text-white">PANDAWA-DINKESP2KB</p>
-                <p className="text-xs text-slate-400">Pemerintah Kabupaten Kupang · Nusa Tenggara Timur</p>
+                <p className="text-sm font-bold text-white">PANDAWA</p>
+                <p className="text-xs text-slate-400">
+                  Pangkalan Data Pegawai · DinkesP2KB Kabupaten Kupang, NTT
+                </p>
               </div>
             </div>
             <p className="text-xs text-slate-400 max-w-md leading-relaxed">
@@ -535,7 +1201,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           </div>
           <div className="md:col-span-3 space-y-2 text-xs">
             <p className="font-semibold text-white mb-2">Akses Internal</p>
-            <p className="text-slate-400">Dikelola Sub Bagian Umum &amp; Kepegawaian (Urusan Kepegawaian).</p>
+            <p className="text-slate-400">Di bawah koordinasi Sub Bagian Umum dan Kepegawaian · DinkesP2KB Kabupaten Kupang, NTT.</p>
             <button
               type="button"
               onClick={onOpenLogin}

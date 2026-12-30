@@ -1,0 +1,17 @@
+{
+  "name": "PANDAWA-DINKESP2KB · Kabupaten Kupang",
+  "short_name": "PANDAWA",
+  "description": "Pandawa: Pangkalan Data Pegawai - Dinas Kesehatan, Pengendalian Penduduk dan Keluarga Berencana Kabupaten Kupang, NTT.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#042F2E",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/assets/aistudio/image_30c81714.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

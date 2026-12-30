@@ -331,12 +331,34 @@ export interface ComputedAbkRow extends AbkPosition {
   jumlahTubel: number;
   akanPensiun1Tahun: number;
   selisih: number; // S = B - K
+  fillRate: number; // (B / K) * 100
+  statusAbk: 'Kurang' | 'Surplus' | 'Ideal';
   occupants: Employee[];
   tubelOccupants: Employee[];
 }
 
+/**
+ * Normalizes Jabatan names across Master Pegawai and Peta Jabatan/ABK,
+ * stripping optional leading "JF", "JF.", or "Jabatan Fungsional" prefixes.
+ */
 export function normalizeJabatan(jab: string): string {
-  return jab.trim().toLowerCase().replace(/\s+/g, ' ');
+  return jab
+    .trim()
+    .toLowerCase()
+    .replace(/^(jabatan\s+fungsional|jf\.?)\s+/i, '')
+    .replace(/\s+/g, ' ');
+}
+
+/** Fill Rate = (Total B / Total K) × 100% rounded to 1 decimal place */
+export function computeFillRate(totalB: number, totalK: number): number {
+  if (totalK <= 0) return 0;
+  return Math.round((totalB / totalK) * 1000) / 10;
+}
+
+/** Usulan Formasi Baru (Renbut CASN) = if S < 0 then max(0, |S| - Kuota Kemenkes) else 0 */
+export function computeUsulanFormasi(selisih: number, kuotaKemenkes: number): number {
+  if (selisih >= 0) return 0;
+  return Math.max(0, Math.abs(selisih) - Math.max(0, kuotaKemenkes));
 }
 
 /**
@@ -369,6 +391,10 @@ export function computeAbkRows(
 
     const eksistingAktif = occupants.length;
     const selisih = eksistingAktif - pos.standarAbk;
+    const fillRate = computeFillRate(eksistingAktif, pos.standarAbk);
+    const statusAbk: ComputedAbkRow['statusAbk'] =
+      selisih < 0 ? 'Kurang' : selisih > 0 ? 'Surplus' : 'Ideal';
+    const usulanFormasi = computeUsulanFormasi(selisih, pos.kuotaKemenkes);
 
     return {
       ...pos,
@@ -376,6 +402,9 @@ export function computeAbkRows(
       jumlahTubel: tubelOccupants.length,
       akanPensiun1Tahun,
       selisih,
+      fillRate,
+      statusAbk,
+      usulanFormasi,
       occupants,
       tubelOccupants,
     };
@@ -517,10 +546,10 @@ export function buildEarlyWarnings(
       }
     }
 
-    // 2. STR expiry <= 120 hari or overdue
+    // 2. STR expiry <= 90 hari (H-90) or overdue
     if (emp.strBerlakuSampai) {
       const diff = daysBetweenIso(cutOffIso, emp.strBerlakuSampai);
-      if (diff <= 120) {
+      if (diff <= 90) {
         items.push({
           id: `str-${emp.id}`,
           employeeId: emp.id,

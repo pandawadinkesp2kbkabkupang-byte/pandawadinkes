@@ -1,14 +1,17 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertCircle,
   Database,
   Download,
   Newspaper,
   Plus,
   RotateCcw,
+  Search,
   Trash2,
   Upload,
   UserCog,
+  X,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -20,6 +23,7 @@ import {
 } from '../../types';
 import { ASSETS } from '../../data/seed';
 import { formatIndoDate } from '../../utils/calculations';
+import { exportCsvFile } from '../../utils/csvExport';
 import { exportJsonBackup, parseJsonBackup } from '../../utils/storage';
 
 interface PengaturanCmsViewProps {
@@ -74,8 +78,46 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
   const [galTitle, setGalTitle] = useState('');
   const [galLoc, setGalLoc] = useState('Oelamasi, Kabupaten Kupang');
 
+  // Audit Log search & filters
+  const [logSearch, setLogSearch] = useState('');
+  const [logModule, setLogModule] = useState('ALL');
+  const [logRole, setLogRole] = useState<'ALL' | UserRole>('ALL');
+
+  // Guarded Reset Modal
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState('');
+
   // Settings form draft
   const [settingsDraft, setSettingsDraft] = useState<AppSettings>(state.settings);
+
+  const uniqueLogModules = useMemo(
+    () => Array.from(new Set(state.activityLogs.map((l) => l.modul))).sort(),
+    [state.activityLogs]
+  );
+
+  const filteredLogs = useMemo(() => {
+    const q = logSearch.trim().toLowerCase();
+    return state.activityLogs.filter((log) => {
+      if (logModule !== 'ALL' && log.modul !== logModule) return false;
+      if (logRole !== 'ALL' && log.role !== logRole) return false;
+      if (!q) return true;
+      return (
+        log.modul.toLowerCase().includes(q) ||
+        log.aksi.toLowerCase().includes(q) ||
+        log.detail.toLowerCase().includes(q) ||
+        log.pengguna.toLowerCase().includes(q)
+      );
+    });
+  }, [state.activityLogs, logSearch, logModule, logRole]);
+
+  const handleExportLogCsv = () => {
+    exportCsvFile(
+      `Log_Audit_PANDAWA_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Waktu (ISO)', 'Pengguna', 'Peran', 'Modul', 'Aksi', 'Rincian'],
+      filteredLogs.map((l) => [l.waktu, l.pengguna, l.role, l.modul, l.aksi, l.detail])
+    );
+    onToast(`Log audit (${filteredLogs.length} baris) berhasil diekspor.`);
+  };
 
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -120,15 +162,61 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
       {/* LOG AKTIVITAS */}
       {tab === 'log' && (
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200">
-            <h3 className="text-sm font-bold text-slate-900">
-              Pusat Pemberitahuan &amp; Log Aktivitas Lintas-Menu ({state.activityLogs.length})
-            </h3>
-            <p className="text-xs text-slate-500">Rekam jejak otomatis setiap perubahan data pegawai, SK, cuti, ABK, dan KGB.</p>
+          <div className="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Pusat Pemberitahuan &amp; Log Aktivitas Lintas-Menu ({filteredLogs.length}/{state.activityLogs.length})
+              </h3>
+              <p className="text-xs text-slate-500">Rekam jejak otomatis hingga 500 aktivitas perubahan data pegawai, SK, cuti, ABK, dan KGB.</p>
+            </div>
+            <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  placeholder="Cari pengguna, aksi..."
+                  value={logSearch}
+                  onChange={(e) => setLogSearch(e.target.value)}
+                  className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg w-44 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                />
+              </div>
+              <select
+                aria-label="Filter modul log"
+                value={logModule}
+                onChange={(e) => setLogModule(e.target.value)}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700"
+              >
+                <option value="ALL">Semua Modul</option>
+                {uniqueLogModules.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter peran log"
+                value={logRole}
+                onChange={(e) => setLogRole(e.target.value as 'ALL' | UserRole)}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700"
+              >
+                <option value="ALL">Semua Peran</option>
+                <option value="super_admin">Super Admin</option>
+                <option value="admin_kepegawaian">Admin Kepegawaian</option>
+                <option value="keuangan">Sub Bag Keuangan</option>
+                <option value="pimpinan">Pimpinan</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleExportLogCsv}
+                disabled={filteredLogs.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-700 text-teal-800 text-xs font-semibold hover:bg-teal-50 disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Ekspor (.CSV)
+              </button>
+            </div>
           </div>
           <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
-            {state.activityLogs.map((log) => (
-              <div key={log.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            {filteredLogs.map((log) => (
+              <div key={log.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-slate-50/60">
                 <div>
                   <p className="font-semibold text-slate-900">
                     {log.modul} · <span className="text-teal-800">{log.aksi}</span>
@@ -141,6 +229,11 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
                 </div>
               </div>
             ))}
+            {filteredLogs.length === 0 && (
+              <div className="py-10 text-center text-xs text-slate-500">
+                Tidak ada log aktivitas yang sesuai dengan filter pencarian.
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -190,7 +283,10 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
             </p>
             <button
               type="button"
-              onClick={onResetState}
+              onClick={() => {
+                setResetConfirmText('');
+                setShowResetModal(true);
+              }}
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50"
             >
               <RotateCcw className="w-4 h-4" />
@@ -219,12 +315,14 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      disabled={u.id === currentUser.id}
                       onClick={() => onToggleUser(u.id)}
-                      className={`px-3 py-1 rounded-md border text-xs font-semibold ${
+                      title={u.id === currentUser.id ? 'Anda tidak dapat menonaktifkan akun yang sedang dipakai' : undefined}
+                      className={`px-3 py-1 rounded-md border text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed ${
                         u.aktif ? 'border-teal-300 bg-teal-50 text-teal-800' : 'border-slate-300 bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {u.aktif ? 'Aktif' : 'Nonaktif'}
+                      {u.id === currentUser.id ? 'Sedang Aktif' : u.aktif ? 'Aktif' : 'Nonaktif'}
                     </button>
                     {u.id !== currentUser.id && (
                       <button
@@ -416,6 +514,85 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
             Simpan Pengaturan
           </button>
         </form>
+      )}
+
+      {/* Guarded Reset Data Confirmation Modal */}
+      {showResetModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white w-full max-w-md rounded-2xl border border-red-200 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-red-50 border-b border-red-100 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-red-800">
+                <AlertCircle className="w-5 h-5 shrink-0" />
+                <div>
+                  <h3 className="text-sm font-bold leading-tight">Konfirmasi Reset Data Standar</h3>
+                  <p className="text-[11px] text-red-700">Mencegah penghapusan tidak disengaja</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowResetModal(false)}
+                className="p-1 text-red-700 hover:bg-red-100 rounded-lg"
+                aria-label="Tutup dialog konfirmasi reset"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs">
+              <p className="text-slate-700 leading-relaxed">
+                Tindakan ini akan mengganti seluruh data saat ini (<strong>{state.employees.length}</strong> pegawai,
+                ABK, Cuti, Mutasi, dan KGB) kembali ke data simulasi awal. Disarankan mengunduh backup JSON terlebih dahulu.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  exportJsonBackup(state);
+                  onToast('Berkas backup JSON berhasil diunduh.');
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-lg border border-teal-700 text-teal-800 font-semibold hover:bg-teal-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Unduh Backup JSON Dulu
+              </button>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1.5">
+                  Ketik <span className="font-mono font-bold text-red-700">RESET DATA</span> untuk konfirmasi:
+                </label>
+                <input
+                  type="text"
+                  value={resetConfirmText}
+                  onChange={(e) => setResetConfirmText(e.target.value)}
+                  placeholder="RESET DATA"
+                  className="w-full px-3 py-2 border border-red-300 rounded-lg font-mono text-xs focus:outline-none focus:ring-2 focus:ring-red-500/20"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowResetModal(false)}
+                  className="px-4 py-2 rounded-lg text-slate-600 font-semibold hover:bg-slate-100"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={resetConfirmText.trim().toUpperCase() !== 'RESET DATA'}
+                  onClick={() => {
+                    setShowResetModal(false);
+                    setResetConfirmText('');
+                    onResetState();
+                  }}
+                  className="px-4 py-2 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Konfirmasi Reset
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

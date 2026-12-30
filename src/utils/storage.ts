@@ -10,12 +10,24 @@ export function loadState(): AppState {
     if (!raw) return createSeedState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const seed = createSeedState();
+    const rawUsers = Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users : seed.users;
+    const migratedUsers = rawUsers.map((u) =>
+      u.username === 'superadmin' && u.nama === 'Melkisedek M. Timate, S.Kom'
+        ? { ...u, nama: 'Maryati', jabatan: 'Super Admin Kepegawaian' }
+        : u
+    );
+    const rawEmployees = Array.isArray(parsed.employees) ? parsed.employees : seed.employees;
+    const migratedEmployees = rawEmployees.map((e) =>
+      e.id?.startsWith('emp-pkm-') && e.statusKepegawaian !== 'Non-ASN' && /^\d{17}$/.test(e.nip || '')
+        ? { ...e, nip: `${e.nip.slice(0, 15)}0${e.nip.slice(15)}` }
+        : e
+    );
     return {
       ...seed,
       ...parsed,
-      employees: Array.isArray(parsed.employees) && parsed.employees.length > 0 ? parsed.employees : seed.employees,
+      employees: migratedEmployees,
       abkPositions: Array.isArray(parsed.abkPositions) && parsed.abkPositions.length > 0 ? parsed.abkPositions : seed.abkPositions,
-      users: Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users : seed.users,
+      users: migratedUsers,
       settings: { ...seed.settings, ...(parsed.settings || {}) },
     };
   } catch {

@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Printer, Send, Wallet } from 'lucide-react';
+import { CheckCircle2, Download, Printer, Search, Send, Wallet } from 'lucide-react';
 import { AppSettings, Employee, KgbSyncRecord } from '../../types';
 import {
   calculateKgbSalary,
   daysBetweenIso,
   formatCurrencyIdr,
   formatIndoDate,
+  getEmployeeCluster,
   getNextKgbDate,
 } from '../../utils/calculations';
+import { exportCsvFile } from '../../utils/csvExport';
 import { PrintDocumentModal } from '../modals/PrintDocumentModal';
 
 interface KeuanganViewProps {
@@ -26,11 +28,27 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
   onSyncKgbStatus,
 }) => {
   const [filterDays, setFilterDays] = useState<number>(180);
+  const [search, setSearch] = useState('');
+  const [clusterFilter, setClusterFilter] = useState<'ALL' | 'DINKES' | 'UPTD'>('ALL');
   const [printTarget, setPrintTarget] = useState<{ emp: Employee; tmt: string; newSalary: number; nomor: string } | null>(null);
 
   const candidates = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return employees
       .filter((e) => e.statusKepegawaian !== 'Non-ASN')
+      .filter((e) => {
+        if (clusterFilter === 'DINKES') return getEmployeeCluster(e.tempatBertugas) === 'DINKES';
+        if (clusterFilter === 'UPTD') return getEmployeeCluster(e.tempatBertugas) !== 'DINKES';
+        return true;
+      })
+      .filter((e) => {
+        if (!q) return true;
+        return (
+          e.nama.toLowerCase().includes(q) ||
+          e.nip.toLowerCase().includes(q) ||
+          e.tempatBertugas.toLowerCase().includes(q)
+        );
+      })
       .map((emp) => {
         const nextTmt = getNextKgbDate(emp);
         const sisaHari = daysBetweenIso(cutOffDate, nextTmt);
@@ -41,12 +59,31 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
       })
       .filter((x) => x.nextTmt && (filterDays === 0 || x.sisaHari <= filterDays))
       .sort((a, b) => a.sisaHari - b.sisaHari);
-  }, [employees, kgbRecords, cutOffDate, filterDays]);
+  }, [employees, kgbRecords, cutOffDate, filterDays, search, clusterFilter]);
 
   const totalBudgetImpact = useMemo(
     () => candidates.reduce((sum, c) => sum + c.delta, 0),
     [candidates]
   );
+
+  const handleExportKgbCsv = () => {
+    exportCsvFile(
+      `Rekonsiliasi_KGB_Keuangan_${cutOffDate}.csv`,
+      ['Nama Pegawai', 'NIP', 'Golongan', 'Unit Kerja', 'TMT KGB Baru', 'Sisa Hari', 'Gaji Lama', 'Gaji Baru', 'Selisih', 'Status'],
+      candidates.map(({ emp, nextTmt, sisaHari, newSalary, delta, synced }) => [
+        emp.nama,
+        emp.nip,
+        emp.golRuang,
+        emp.tempatBertugas,
+        nextTmt,
+        sisaHari,
+        emp.gajiPokok,
+        newSalary,
+        delta,
+        synced?.status || 'Siap Usul',
+      ])
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -78,29 +115,60 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
 
       {/* Main Table */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900">Rekonsiliasi KGB &amp; Nota Pengantar Keuangan</h3>
             <p className="text-xs text-slate-500">Perbandingan gaji pokok lama vs baru serta cetak nota resmi untuk bendahara gaji.</p>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-            {[
-              { label: '90 Hari', val: 90 },
-              { label: '180 Hari', val: 180 },
-              { label: '1 Tahun', val: 365 },
-              { label: 'Semua', val: 0 },
-            ].map((opt) => (
-              <button
-                key={opt.val}
-                type="button"
-                onClick={() => setFilterDays(opt.val)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md ${
-                  filterDays === opt.val ? 'bg-white text-teal-800 shadow-sm font-semibold' : 'text-slate-600'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nama, NIP, unit..."
+                className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+              />
+            </div>
+            <select
+              aria-label="Filter klaster keuangan"
+              value={clusterFilter}
+              onChange={(e) => setClusterFilter(e.target.value as 'ALL' | 'DINKES' | 'UPTD')}
+              className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700"
+            >
+              <option value="ALL">Semua Unit</option>
+              <option value="DINKES">Dinkes Induk</option>
+              <option value="UPTD">Labkesda &amp; Puskesmas</option>
+            </select>
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {[
+                { label: '90 Hari', val: 90 },
+                { label: '180 Hari', val: 180 },
+                { label: '1 Tahun', val: 365 },
+                { label: 'Semua', val: 0 },
+              ].map((opt) => (
+                <button
+                  key={opt.val}
+                  type="button"
+                  onClick={() => setFilterDays(opt.val)}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md ${
+                    filterDays === opt.val ? 'bg-white text-teal-800 shadow-sm font-semibold' : 'text-slate-600'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleExportKgbCsv}
+              disabled={candidates.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-700 text-teal-800 text-xs font-semibold hover:bg-teal-50 disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Ekspor (.CSV)
+            </button>
           </div>
         </div>
 

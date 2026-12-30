@@ -7,8 +7,15 @@ import {
   Chart,
   ChartConfiguration,
   DoughnutController,
+  Filler,
   Legend,
   LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  PolarAreaController,
+  RadarController,
+  RadialLinearScale,
   Tooltip,
 } from 'chart.js';
 
@@ -18,8 +25,15 @@ Chart.register(
   BarElement,
   CategoryScale,
   DoughnutController,
+  Filler,
   Legend,
   LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  PolarAreaController,
+  RadarController,
+  RadialLinearScale,
   Tooltip
 );
 
