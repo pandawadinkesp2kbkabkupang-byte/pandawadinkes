@@ -1,0 +1,242 @@
+export type UserRole = 'super_admin' | 'admin_kepegawaian' | 'keuangan' | 'pimpinan';
+
+export type EmployeeStatus = 'PNS' | 'CPNS' | 'PPPK' | 'Non-ASN';
+
+export type ClusterType = 'DINKES' | 'LABKESDA' | 'PUSKESMAS';
+
+export type WorkspaceSection =
+  | 'dashboard'
+  | 'pegawai'
+  | 'abk'
+  | 'layanan'
+  | 'keuangan'
+  | 'pengaturan';
+
+export type ServiceSubTab = 'kp' | 'cuti' | 'mutasi' | 'pensiun' | 'duk';
+
+export interface UnitWork {
+  id: string;
+  name: string;
+  shortName: string;
+  cluster: ClusterType;
+  district: string;
+  address: string;
+  /** Approximate geographic latitude in Kabupaten Kupang */
+  lat: number;
+  /** Approximate geographic longitude in Kabupaten Kupang */
+  lng: number;
+  /** Normalized map X coordinate (0-1000) computed or stored */
+  headName?: string;
+}
+
+export interface Employee {
+  id: string;
+  /** 1. No (computed or stored sequence) */
+  no: number;
+  /** 2. Nama Pegawai */
+  nama: string;
+  /** 3. Tanggal Lahir (YYYY-MM-DD) */
+  tanggalLahir: string;
+  /** 4. Jenis Kelamin */
+  jenisKelamin: 'L' | 'P';
+  /** 5. NIP / NIPPPK / Kode */
+  nip: string;
+  /** 6. Pangkat */
+  pangkat: string;
+  /** 7. Gol.Ruang */
+  golRuang: string;
+  /** 8. Jabatan */
+  jabatan: string;
+  /** 9. Pendidikan */
+  pendidikan: string;
+  /** 10. Jurusan */
+  jurusan: string;
+  /** 11. TMT CPNS/PPPK (YYYY-MM-DD) */
+  tmtCpns: string;
+  /** 12. Tugas Belajar Mulai (YYYY-MM-DD or '') */
+  tubelMulai: string;
+  /** 12b. Tugas Belajar Selesai (YYYY-MM-DD or '') */
+  tubelSelesai: string;
+  /** 13. SPPT Tanggal (YYYY-MM-DD or '') */
+  spptTanggal: string;
+  /** 14. SPPT Asal Puskesmas / Unit */
+  spptAsal: string;
+  /** 15. Tempat Bertugas (matches UnitWork.name) */
+  tempatBertugas: string;
+  /** 16. Keterangan */
+  keterangan: string;
+  // Extended operational fields synced across modules
+  statusKepegawaian: EmployeeStatus;
+  /** Usia BUP: 58 (Pelaksana/JF Terampil/Pertama/Muda) atau 60 (Struktural/Madya/Dokter) */
+  bupAge: 58 | 60;
+  /** Last KGB TMT (YYYY-MM-DD) */
+  tmtKgbTerakhir: string;
+  /** Last KP TMT (YYYY-MM-DD) */
+  tmtPangkatTerakhir: string;
+  /** STR expiry date for Nakes (YYYY-MM-DD or '') */
+  strBerlakuSampai: string;
+  /** PPPK contract end date (YYYY-MM-DD or '') */
+  kontrakBerakhir: string;
+  /** Base salary in IDR */
+  gajiPokok: number;
+  /** Optional phone */
+  telepon: string;
+}
+
+export interface AbkPosition {
+  id: string;
+  unitId: string;
+  unitName: string;
+  cluster: ClusterType;
+  jabatan: string;
+  kelasJabatan: number; // KL 5 - 12
+  standarAbk: number; // K
+  kuotaKemenkes: number;
+  usulanFormasi: number;
+}
+
+export interface CutiRecord {
+  id: string;
+  employeeId: string;
+  namaPegawai: string;
+  nip: string;
+  unit: string;
+  jenisCuti: 'Tahunan' | 'Sakit' | 'Melahirkan' | 'Alasan Penting' | 'Besar';
+  tanggalMulai: string;
+  tanggalSelesai: string;
+  jumlahHariKerja: number;
+  alasan: string;
+  status: 'Menunggu Atasan' | 'Menunggu Kasubag' | 'Disetujui' | 'Ditolak';
+  tanggalPengajuan: string;
+}
+
+export interface MutasiRecord {
+  id: string;
+  employeeId: string;
+  namaPegawai: string;
+  nip: string;
+  jenis: 'Mutasi' | 'Rotasi Nakes' | 'SPPT' | 'Plt Kepala Puskesmas' | 'Plh Kepala Puskesmas';
+  unitAsal: string;
+  unitTujuan: string;
+  jabatanBaru: string;
+  nomorSk: string;
+  tmtSk: string;
+  status: 'Draf' | 'Menunggu Persetujuan' | 'SK Diterbitkan';
+  catatan: string;
+}
+
+export interface KpLog {
+  id: string;
+  employeeId: string;
+  namaPegawai: string;
+  nip: string;
+  golLama: string;
+  golBaru: string;
+  pangkatBaru: string;
+  nomorSk: string;
+  tmtSk: string;
+  status: 'Usulan' | 'SK Diterbitkan';
+}
+
+export interface KgbSyncRecord {
+  id: string;
+  employeeId: string;
+  nomorNota: string;
+  tanggalNota: string;
+  tmtKgbBaru: string;
+  gajiLama: number;
+  gajiBaru: number;
+  status: 'Siap Usul' | 'Diajukan Keuangan' | 'Selesai Disesuaikan';
+}
+
+export interface ArticleItem {
+  id: string;
+  judul: string;
+  ringkasan: string;
+  isi: string;
+  kategori: string;
+  tanggal: string;
+  penulis: string;
+  gambar: string;
+}
+
+export interface GalleryItem {
+  id: string;
+  judul: string;
+  lokasi: string;
+  tanggal: string;
+  kategori: string;
+  gambar: string;
+}
+
+export interface UserAccount {
+  id: string;
+  username: string;
+  password: string;
+  nama: string;
+  nip: string;
+  jabatan: string;
+  role: UserRole;
+  aktif: boolean;
+}
+
+export interface ActivityLog {
+  id: string;
+  waktu: string;
+  pengguna: string;
+  role: UserRole;
+  modul: string;
+  aksi: string;
+  detail: string;
+}
+
+export type WarningType =
+  | 'KGB'
+  | 'STR'
+  | 'KONTRAK_PPPK'
+  | 'PENSIUN_BUP'
+  | 'KP'
+  | 'CUTI_MUTASI';
+
+export interface EarlyWarningItem {
+  id: string;
+  employeeId?: string;
+  nama: string;
+  nip: string;
+  unit: string;
+  jenis: WarningType;
+  labelJenis: string;
+  jatuhTempo: string;
+  sisaHari: number;
+  status: 'Terlambat' | 'Kritis' | 'Segera' | 'Menunggu';
+  detail: string;
+  actionTarget: WorkspaceSection;
+  actionSubTab?: ServiceSubTab;
+}
+
+export interface AppSettings {
+  runningText: string;
+  namaInstansi: string;
+  alamatInstansi: string;
+  namaKadis: string;
+  nipKadis: string;
+  namaKasubag: string;
+  nipKasubag: string;
+  namaBendahara: string;
+  nipBendahara: string;
+  lastAutoBackup: string;
+}
+
+export interface AppState {
+  employees: Employee[];
+  abkPositions: AbkPosition[];
+  cutiRecords: CutiRecord[];
+  mutasiRecords: MutasiRecord[];
+  kpLogs: KpLog[];
+  kgbRecords: KgbSyncRecord[];
+  articles: ArticleItem[];
+  gallery: GalleryItem[];
+  users: UserAccount[];
+  activityLogs: ActivityLog[];
+  settings: AppSettings;
+}

@@ -1,0 +1,667 @@
+import {
+  AbkPosition,
+  CutiRecord,
+  EarlyWarningItem,
+  Employee,
+  MutasiRecord,
+} from '../types';
+
+export const GOLONGAN_ORDER = [
+  'I/a',
+  'I/b',
+  'I/c',
+  'I/d',
+  'II/a',
+  'II/b',
+  'II/c',
+  'II/d',
+  'III/a',
+  'III/b',
+  'III/c',
+  'III/d',
+  'IV/a',
+  'IV/b',
+  'IV/c',
+  'IV/d',
+  'IV/e',
+  'V',
+  'VII',
+  'IX',
+  'X',
+];
+
+export const PANGKAT_BY_GOLONGAN: Record<string, string> = {
+  'I/a': 'Juru Muda',
+  'I/b': 'Juru Muda Tk. I',
+  'I/c': 'Juru',
+  'I/d': 'Juru Tk. I',
+  'II/a': 'Pengatur Muda',
+  'II/b': 'Pengatur Muda Tk. I',
+  'II/c': 'Pengatur',
+  'II/d': 'Pengatur Tk. I',
+  'III/a': 'Penata Muda',
+  'III/b': 'Penata Muda Tk. I',
+  'III/c': 'Penata',
+  'III/d': 'Penata Tk. I',
+  'IV/a': 'Pembina',
+  'IV/b': 'Pembina Tk. I',
+  'IV/c': 'Pembina Utama Muda',
+  'IV/d': 'Pembina Utama Madya',
+  'IV/e': 'Pembina Utama',
+  V: 'PPPK Gol. V',
+  VII: 'PPPK Gol. VII',
+  IX: 'PPPK Gol. IX',
+  X: 'PPPK Gol. X',
+};
+
+/** Simplified Indonesian PNS PP 5/2024 reference base salary by golongan */
+const BASE_SALARY_TABLE: Record<string, number> = {
+  'I/a': 1685700,
+  'I/b': 1840800,
+  'I/c': 1918700,
+  'I/d': 1999900,
+  'II/a': 2184000,
+  'II/b': 2385000,
+  'II/c': 2485900,
+  'II/d': 2591100,
+  'III/a': 2785700,
+  'III/b': 2903600,
+  'III/c': 3026400,
+  'III/d': 3154400,
+  'IV/a': 3287800,
+  'IV/b': 3426900,
+  'IV/c': 3571900,
+  'IV/d': 3723000,
+  'IV/e': 3880400,
+  V: 2511500,
+  VII: 2858800,
+  IX: 3203600,
+  X: 3339100,
+};
+
+const INDO_MONTHS: Record<string, number> = {
+  jan: 0,
+  januari: 0,
+  january: 0,
+  feb: 1,
+  februari: 1,
+  february: 1,
+  mar: 2,
+  maret: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
+  mei: 4,
+  may: 4,
+  jun: 5,
+  juni: 5,
+  june: 5,
+  jul: 6,
+  juli: 6,
+  july: 6,
+  agu: 7,
+  ags: 7,
+  agustus: 7,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  okt: 9,
+  oktober: 9,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  des: 11,
+  desember: 11,
+  dec: 11,
+  december: 11,
+};
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+export function formatIsoDate(date: Date): string {
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
+}
+
+export function parseIsoDate(iso: string): Date | null {
+  if (!iso || typeof iso !== 'string') return null;
+  const match = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+    return null;
+  }
+  return dt;
+}
+
+/**
+ * Universal Excel/Indonesian date parser -> returns YYYY-MM-DD or ''
+ * Supports Excel serial numbers, ISO YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY,
+ * and Indonesian month names (e.g., "14 Agustus 1990").
+ */
+export function parseUniversalDate(raw: unknown): string {
+  if (raw === null || raw === undefined || raw === '') return '';
+
+  // Date object directly from SheetJS
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    return formatIsoDate(
+      new Date(Date.UTC(raw.getFullYear(), raw.getMonth(), raw.getDate()))
+    );
+  }
+
+  // Excel serial number (e.g., 35210)
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 1000 && raw < 80000) {
+    const excelEpoch = Date.UTC(1899, 11, 30);
+    const dt = new Date(excelEpoch + Math.round(raw) * 86400000);
+    return formatIsoDate(dt);
+  }
+
+  const s = String(raw).trim();
+  if (!s || s === '-' || s.toLowerCase() === 'null' || s.toLowerCase() === 'n/a') return '';
+
+  // Numeric string Excel serial
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const num = Number(s);
+    if (num > 1000 && num < 80000) {
+      const excelEpoch = Date.UTC(1899, 11, 30);
+      return formatIsoDate(new Date(excelEpoch + Math.round(num) * 86400000));
+    }
+  }
+
+  // ISO YYYY-MM-DD or YYYY/MM/DD
+  const iso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (iso) {
+    const dt = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
+    return formatIsoDate(dt);
+  }
+
+  // DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
+  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (dmy) {
+    const dt = new Date(Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])));
+    return formatIsoDate(dt);
+  }
+
+  // "14 Agustus 1990" or "14-Agu-1990"
+  const textMatch = s.toLowerCase().match(/^(\d{1,2})[\s\-,.]+([a-z]+)[\s\-,.]+(\d{4})$/);
+  if (textMatch) {
+    const day = Number(textMatch[1]);
+    const month = INDO_MONTHS[textMatch[2]];
+    const year = Number(textMatch[3]);
+    if (month !== undefined) {
+      return formatIsoDate(new Date(Date.UTC(year, month, day)));
+    }
+  }
+
+  return '';
+}
+
+export function addYearsIso(iso: string, years: number): string {
+  const dt = parseIsoDate(iso);
+  if (!dt) return '';
+  const target = new Date(Date.UTC(dt.getUTCFullYear() + years, dt.getUTCMonth(), dt.getUTCDate()));
+  return formatIsoDate(target);
+}
+
+export function daysBetweenIso(fromIso: string, toIso: string): number {
+  const a = parseIsoDate(fromIso);
+  const b = parseIsoDate(toIso);
+  if (!a || !b) return 9999;
+  return Math.round((b.getTime() - a.getTime()) / 86400000);
+}
+
+export function formatIndoDate(iso: string): string {
+  const dt = parseIsoDate(iso);
+  if (!dt) return '-';
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  return `${dt.getUTCDate()} ${months[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
+}
+
+export function formatCurrencyIdr(value: number): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+export function getNextGolongan(current: string): string | null {
+  const idx = GOLONGAN_ORDER.indexOf(current.trim());
+  if (idx === -1 || idx >= GOLONGAN_ORDER.length - 1) return null;
+  // PNS ends at IV/e; PPPK jumps within V -> VII -> IX -> X
+  if (current === 'IV/e' || current === 'X') return null;
+  return GOLONGAN_ORDER[idx + 1];
+}
+
+export function calculateKgbSalary(golRuang: string, currentSalary: number): number {
+  const base = BASE_SALARY_TABLE[golRuang] ?? currentSalary;
+  const baseline = Math.max(currentSalary, base);
+  // Standard ~3.15% biennial salary step rounded to nearest Rp100
+  return Math.round((baseline * 1.0315) / 100) * 100;
+}
+
+/**
+ * Checks whether an employee is actively on Tugas Belajar (Tubel) as of the Cut-Off date.
+ */
+export function isTubelActive(emp: Employee, cutOffIso: string): boolean {
+  if (!emp.tubelMulai) return false;
+  const started = daysBetweenIso(emp.tubelMulai, cutOffIso) >= 0;
+  if (!started) return false;
+  if (!emp.tubelSelesai) return true;
+  return daysBetweenIso(cutOffIso, emp.tubelSelesai) >= 0;
+}
+
+/**
+ * Calculates BUP (Batas Usia Pensiun) effective date:
+ * 1st day of the month following birth + bupAge years.
+ */
+export function getBupDate(emp: Employee): string {
+  const dob = parseIsoDate(emp.tanggalLahir);
+  if (!dob) return '';
+  let targetYear = dob.getUTCFullYear() + emp.bupAge;
+  let targetMonth = dob.getUTCMonth() + 1;
+  if (targetMonth > 11) {
+    targetMonth = 0;
+    targetYear += 1;
+  }
+  return formatIsoDate(new Date(Date.UTC(targetYear, targetMonth, 1)));
+}
+
+export function getNextKgbDate(emp: Employee): string {
+  const base = emp.tmtKgbTerakhir || emp.tmtCpns;
+  if (!base || emp.statusKepegawaian === 'Non-ASN') return '';
+  return addYearsIso(base, 2);
+}
+
+export function getNextKpDate(emp: Employee): string {
+  if (emp.statusKepegawaian !== 'PNS' && emp.statusKepegawaian !== 'CPNS') return '';
+  const base = emp.tmtPangkatTerakhir || emp.tmtCpns;
+  if (!base) return '';
+  return addYearsIso(base, 4);
+}
+
+export function getEmployeeCluster(tempatBertugas: string): 'DINKES' | 'LABKESDA' | 'PUSKESMAS' {
+  const lower = tempatBertugas.toLowerCase();
+  if (lower.includes('labkesda')) return 'LABKESDA';
+  if (lower.includes('puskesmas')) return 'PUSKESMAS';
+  return 'DINKES';
+}
+
+export function calculateDataCompleteness(emp: Employee): number {
+  const fields = [
+    emp.nama,
+    emp.tanggalLahir,
+    emp.jenisKelamin,
+    emp.nip,
+    emp.pangkat,
+    emp.golRuang,
+    emp.jabatan,
+    emp.pendidikan,
+    emp.jurusan,
+    emp.tmtCpns,
+    emp.tempatBertugas,
+  ];
+  const filled = fields.filter((f) => Boolean(f && String(f).trim() && String(f).trim() !== '-')).length;
+  return Math.round((filled / fields.length) * 100);
+}
+
+export interface ComputedAbkRow extends AbkPosition {
+  eksistingAktif: number; // B (excluding active Tubel!)
+  jumlahTubel: number;
+  akanPensiun1Tahun: number;
+  selisih: number; // S = B - K
+  occupants: Employee[];
+  tubelOccupants: Employee[];
+}
+
+export function normalizeJabatan(jab: string): string {
+  return jab.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/**
+ * Computes real-time ABK reconciliation strictly excluding active Tugas Belajar employees
+ * from Eksisting Aktif (B).
+ */
+export function computeAbkRows(
+  abkPositions: AbkPosition[],
+  employees: Employee[],
+  cutOffIso: string
+): ComputedAbkRow[] {
+  return abkPositions.map((pos) => {
+    const targetUnit = pos.unitName.trim().toLowerCase();
+    const targetJab = normalizeJabatan(pos.jabatan);
+
+    const matched = employees.filter(
+      (e) =>
+        e.tempatBertugas.trim().toLowerCase() === targetUnit &&
+        normalizeJabatan(e.jabatan) === targetJab
+    );
+
+    const tubelOccupants = matched.filter((e) => isTubelActive(e, cutOffIso));
+    const occupants = matched.filter((e) => !isTubelActive(e, cutOffIso));
+    const akanPensiun1Tahun = occupants.filter((e) => {
+      const bup = getBupDate(e);
+      if (!bup) return false;
+      const diff = daysBetweenIso(cutOffIso, bup);
+      return diff >= 0 && diff <= 365;
+    }).length;
+
+    const eksistingAktif = occupants.length;
+    const selisih = eksistingAktif - pos.standarAbk;
+
+    return {
+      ...pos,
+      eksistingAktif,
+      jumlahTubel: tubelOccupants.length,
+      akanPensiun1Tahun,
+      selisih,
+      occupants,
+      tubelOccupants,
+    };
+  });
+}
+
+export interface SpptRecommendation {
+  jabatan: string;
+  dariUnit: string;
+  keUnit: string;
+  surplusCount: number;
+  deficitCount: number;
+  rekomendasiJumlah: number;
+}
+
+/** Matches surplus Puskesmas/units to deficit units for the exact same Jabatan */
+export function generateSpptRecommendations(rows: ComputedAbkRow[]): SpptRecommendation[] {
+  const byJabatan = new Map<string, ComputedAbkRow[]>();
+  for (const r of rows) {
+    const key = normalizeJabatan(r.jabatan);
+    if (!byJabatan.has(key)) byJabatan.set(key, []);
+    byJabatan.get(key)!.push(r);
+  }
+
+  const recs: SpptRecommendation[] = [];
+  for (const [, group] of byJabatan) {
+    const surpluses = group
+      .filter((r) => r.selisih > 0)
+      .map((r) => ({ unit: r.unitName, jab: r.jabatan, avail: r.selisih }))
+      .sort((a, b) => b.avail - a.avail);
+    const deficits = group
+      .filter((r) => r.selisih < 0)
+      .map((r) => ({ unit: r.unitName, jab: r.jabatan, need: Math.abs(r.selisih) }))
+      .sort((a, b) => b.need - a.need);
+
+    let i = 0;
+    let j = 0;
+    while (i < surpluses.length && j < deficits.length) {
+      const move = Math.min(surpluses[i].avail, deficits[j].need);
+      if (move > 0) {
+        recs.push({
+          jabatan: surpluses[i].jab,
+          dariUnit: surpluses[i].unit,
+          keUnit: deficits[j].unit,
+          surplusCount: surpluses[i].avail,
+          deficitCount: deficits[j].need,
+          rekomendasiJumlah: move,
+        });
+      }
+      surpluses[i].avail -= move;
+      deficits[j].need -= move;
+      if (surpluses[i].avail === 0) i++;
+      if (deficits[j].need === 0) j++;
+    }
+  }
+  return recs;
+}
+
+export function calculateRemainingAnnualLeave(
+  employeeId: string,
+  cutiRecords: CutiRecord[],
+  year: number
+): number {
+  const used = cutiRecords
+    .filter(
+      (c) =>
+        c.employeeId === employeeId &&
+        c.jenisCuti === 'Tahunan' &&
+        c.status !== 'Ditolak' &&
+        c.tanggalMulai.startsWith(String(year))
+    )
+    .reduce((sum, c) => sum + c.jumlahHariKerja, 0);
+  return Math.max(0, 12 - used);
+}
+
+/** Counts working days (Mon-Fri) inclusive between two ISO dates */
+export function countWorkingDays(startIso: string, endIso: string): number {
+  const start = parseIsoDate(startIso);
+  const end = parseIsoDate(endIso);
+  if (!start || !end || end < start) return 0;
+  let count = 0;
+  const cur = new Date(start.getTime());
+  while (cur <= end) {
+    const day = cur.getUTCDay();
+    if (day !== 0 && day !== 6) count++;
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return count;
+}
+
+/** Detects duplicate employees by matching NIP (non-empty) or normalized name + DOB */
+export function findDuplicateEmployeeIds(employees: Employee[]): string[] {
+  const seenNip = new Set<string>();
+  const seenNameDob = new Set<string>();
+  const dupIds: string[] = [];
+
+  for (const e of employees) {
+    const nip = e.nip.replace(/\s+/g, '').trim();
+    const keyName = `${e.nama.trim().toLowerCase()}|${e.tanggalLahir}`;
+    if ((nip && nip !== '-' && seenNip.has(nip)) || seenNameDob.has(keyName)) {
+      dupIds.push(e.id);
+    } else {
+      if (nip && nip !== '-') seenNip.add(nip);
+      seenNameDob.add(keyName);
+    }
+  }
+  return dupIds;
+}
+
+/** Builds unified Early Warning Radar list relative to the selected Cut-Off date */
+export function buildEarlyWarnings(
+  employees: Employee[],
+  cutiRecords: CutiRecord[],
+  mutasiRecords: MutasiRecord[],
+  cutOffIso: string
+): EarlyWarningItem[] {
+  const items: EarlyWarningItem[] = [];
+
+  for (const emp of employees) {
+    // 1. KGB <= 90 hari or overdue
+    const nextKgb = getNextKgbDate(emp);
+    if (nextKgb) {
+      const diff = daysBetweenIso(cutOffIso, nextKgb);
+      if (diff <= 90) {
+        items.push({
+          id: `kgb-${emp.id}`,
+          employeeId: emp.id,
+          nama: emp.nama,
+          nip: emp.nip,
+          unit: emp.tempatBertugas,
+          jenis: 'KGB',
+          labelJenis: 'KGB 2 Tahunan',
+          jatuhTempo: nextKgb,
+          sisaHari: diff,
+          status: diff < 0 ? 'Terlambat' : diff <= 30 ? 'Kritis' : 'Segera',
+          detail: `Gaji pokok saat ini ${formatCurrencyIdr(emp.gajiPokok)} · Gol. ${emp.golRuang}`,
+          actionTarget: 'keuangan',
+        });
+      }
+    }
+
+    // 2. STR expiry <= 120 hari or overdue
+    if (emp.strBerlakuSampai) {
+      const diff = daysBetweenIso(cutOffIso, emp.strBerlakuSampai);
+      if (diff <= 120) {
+        items.push({
+          id: `str-${emp.id}`,
+          employeeId: emp.id,
+          nama: emp.nama,
+          nip: emp.nip,
+          unit: emp.tempatBertugas,
+          jenis: 'STR',
+          labelJenis: 'Masa Berlaku STR',
+          jatuhTempo: emp.strBerlakuSampai,
+          sisaHari: diff,
+          status: diff < 0 ? 'Terlambat' : diff <= 45 ? 'Kritis' : 'Segera',
+          detail: `${emp.jabatan} · Perlu pembaruan STR seumur hidup/perpanjangan`,
+          actionTarget: 'pegawai',
+        });
+      }
+    }
+
+    // 3. PPPK Contract expiry <= 180 hari
+    if (emp.statusKepegawaian === 'PPPK' && emp.kontrakBerakhir) {
+      const diff = daysBetweenIso(cutOffIso, emp.kontrakBerakhir);
+      if (diff <= 180) {
+        items.push({
+          id: `pppk-${emp.id}`,
+          employeeId: emp.id,
+          nama: emp.nama,
+          nip: emp.nip,
+          unit: emp.tempatBertugas,
+          jenis: 'KONTRAK_PPPK',
+          labelJenis: 'Kontrak PPPK',
+          jatuhTempo: emp.kontrakBerakhir,
+          sisaHari: diff,
+          status: diff < 0 ? 'Terlambat' : diff <= 60 ? 'Kritis' : 'Segera',
+          detail: `Perjanjian kerja PPPK Gol. ${emp.golRuang} perlu evaluasi perpanjangan`,
+          actionTarget: 'pegawai',
+        });
+      }
+    }
+
+    // 4. Pensiun BUP <= 365 hari
+    const bupDate = getBupDate(emp);
+    if (bupDate && emp.statusKepegawaian !== 'Non-ASN') {
+      const diff = daysBetweenIso(cutOffIso, bupDate);
+      if (diff <= 365) {
+        items.push({
+          id: `bup-${emp.id}`,
+          employeeId: emp.id,
+          nama: emp.nama,
+          nip: emp.nip,
+          unit: emp.tempatBertugas,
+          jenis: 'PENSIUN_BUP',
+          labelJenis: `Pensiun BUP (${emp.bupAge} thn)`,
+          jatuhTempo: bupDate,
+          sisaHari: diff,
+          status: diff < 0 ? 'Terlambat' : diff <= 90 ? 'Kritis' : 'Segera',
+          detail: `${emp.jabatan} · Persiapan berkas pensiun & suksesi jabatan`,
+          actionTarget: 'layanan',
+          actionSubTab: 'pensiun',
+        });
+      }
+    }
+
+    // 5. KP (Kenaikan Pangkat) <= 90 hari
+    const nextKp = getNextKpDate(emp);
+    if (nextKp && getNextGolongan(emp.golRuang)) {
+      const diff = daysBetweenIso(cutOffIso, nextKp);
+      if (diff <= 90) {
+        items.push({
+          id: `kp-${emp.id}`,
+          employeeId: emp.id,
+          nama: emp.nama,
+          nip: emp.nip,
+          unit: emp.tempatBertugas,
+          jenis: 'KP',
+          labelJenis: 'Kenaikan Pangkat',
+          jatuhTempo: nextKp,
+          sisaHari: diff,
+          status: diff < 0 ? 'Terlambat' : diff <= 30 ? 'Kritis' : 'Segera',
+          detail: `Proyeksi dari ${emp.golRuang} ke ${getNextGolongan(emp.golRuang)}`,
+          actionTarget: 'layanan',
+          actionSubTab: 'kp',
+        });
+      }
+    }
+  }
+
+  // 6. Pending Cuti / Mutasi approvals
+  for (const c of cutiRecords) {
+    if (c.status === 'Menunggu Atasan' || c.status === 'Menunggu Kasubag') {
+      items.push({
+        id: `cuti-${c.id}`,
+        employeeId: c.employeeId,
+        nama: c.namaPegawai,
+        nip: c.nip,
+        unit: c.unit,
+        jenis: 'CUTI_MUTASI',
+        labelJenis: `Cuti ${c.jenisCuti}`,
+        jatuhTempo: c.tanggalMulai,
+        sisaHari: daysBetweenIso(cutOffIso, c.tanggalMulai),
+        status: 'Menunggu',
+        detail: `${c.status} · ${c.jumlahHariKerja} hari kerja`,
+        actionTarget: 'layanan',
+        actionSubTab: 'cuti',
+      });
+    }
+  }
+
+  for (const m of mutasiRecords) {
+    if (m.status !== 'SK Diterbitkan') {
+      items.push({
+        id: `mutasi-${m.id}`,
+        employeeId: m.employeeId,
+        nama: m.namaPegawai,
+        nip: m.nip,
+        unit: m.unitAsal,
+        jenis: 'CUTI_MUTASI',
+        labelJenis: m.jenis,
+        jatuhTempo: m.tmtSk,
+        sisaHari: daysBetweenIso(cutOffIso, m.tmtSk),
+        status: 'Menunggu',
+        detail: `${m.status} · Tujuan: ${m.unitTujuan}`,
+        actionTarget: 'layanan',
+        actionSubTab: 'mutasi',
+      });
+    }
+  }
+
+  return items.sort((a, b) => a.sisaHari - b.sisaHari);
+}
+
+/** Sorts employees in DUK (Daftar Urut Kepangkatan) order */
+export function sortDuk(employees: Employee[]): Employee[] {
+  return [...employees].sort((a, b) => {
+    const ga = GOLONGAN_ORDER.indexOf(a.golRuang);
+    const gb = GOLONGAN_ORDER.indexOf(b.golRuang);
+    if (ga !== gb) return gb - ga; // Higher rank first
+    const ta = a.tmtPangkatTerakhir || a.tmtCpns || '9999-99-99';
+    const tb = b.tmtPangkatTerakhir || b.tmtCpns || '9999-99-99';
+    if (ta !== tb) return ta.localeCompare(tb); // Earlier TMT first
+    const ca = a.tmtCpns || '9999-99-99';
+    const cb = b.tmtCpns || '9999-99-99';
+    if (ca !== cb) return ca.localeCompare(cb);
+    return a.tanggalLahir.localeCompare(b.tanggalLahir); // Older first
+  });
+}
