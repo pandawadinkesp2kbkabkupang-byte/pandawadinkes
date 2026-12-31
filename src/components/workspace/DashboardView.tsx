@@ -97,7 +97,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
 }) => {
   const [search, setSearch] = useState('');
-  const [filterType, setFilterType] = useState<'ALL' | WarningType>('ALL');
+  const [filterType, setFilterType] = useState<'ALL' | 'STR_PPPK' | WarningType>('ALL');
   const [showAuditDetail, setShowAuditDetail] = useState(false);
   const [auditSeverity, setAuditSeverity] = useState<'ALL' | AnomalySeverity>('ALL');
   const [demoTab, setDemoTab] = useState<DemoChartTab>('status');
@@ -129,6 +129,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [auditSummary.anomalies, auditSeverity]);
 
   const canFixPegawai = canAccessSection(userRole, 'pegawai');
+  const canOpenKeuangan = canAccessSection(userRole, 'keuangan');
+  const canOpenAbk = canAccessSection(userRole, 'abk');
+  const canOpenLayanan = canAccessSection(userRole, 'layanan');
 
   const kpis = useMemo(() => {
     const dinkes = state.employees.filter((e) => getEmployeeCluster(e.tempatBertugas) === 'DINKES').length;
@@ -207,7 +210,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const filteredWarnings = useMemo(() => {
     const q = search.trim().toLowerCase();
     return warnings.filter((w) => {
-      if (filterType !== 'ALL' && w.jenis !== filterType) return false;
+      if (filterType === 'STR_PPPK') {
+        if (w.jenis !== 'STR' && w.jenis !== 'KONTRAK_PPPK') return false;
+      } else if (filterType !== 'ALL' && w.jenis !== filterType) {
+        return false;
+      }
       if (!q) return true;
       return (
         w.nama.toLowerCase().includes(q) ||
@@ -473,7 +480,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     onNavigate(item.actionTarget, item.actionSubTab, item.nama);
   };
 
-  const handleQuickFilterRadar = (type: WarningType) => {
+  const handleQuickFilterRadar = (type: 'STR_PPPK' | WarningType) => {
     setFilterType((prev) => (prev === type ? 'ALL' : type));
     const el = document.getElementById('radar-peringatan');
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -653,8 +660,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* KPI 2: Wajib KGB */}
         <button
           type="button"
-          onClick={() => onNavigate('keuangan')}
-          className="dashboard-enter group text-left rounded-2xl border border-amber-200/90 bg-gradient-to-br from-white via-amber-50/50 to-orange-50/90 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+          onClick={() => canOpenKeuangan && onNavigate('keuangan')}
+          disabled={!canOpenKeuangan}
+          className={`dashboard-enter group text-left rounded-2xl border border-amber-200/90 bg-gradient-to-br from-white via-amber-50/50 to-orange-50/90 p-5 shadow-sm transition-all duration-200 ${
+            canOpenKeuangan ? 'cursor-pointer hover:shadow-md hover:-translate-y-0.5' : 'cursor-default'
+          }`}
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -680,8 +690,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               />
             </div>
             <div className="flex items-center justify-between text-[11px] text-amber-900/80 tabular-nums">
-              <span>Siap sinkron ke Sub Bag Keuangan</span>
-              <ArrowRight className="w-3.5 h-3.5 text-amber-700 opacity-70 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              <span>{canOpenKeuangan ? 'Siap sinkron ke Sub Bag Keuangan' : `${kpis.kgbOverdue} lewat jadwal`}</span>
+              {canOpenKeuangan && (
+                <ArrowRight className="w-3.5 h-3.5 text-amber-700 opacity-70 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              )}
             </div>
           </div>
         </button>
@@ -689,8 +701,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* KPI 3: STR Nakes & Kontrak PPPK */}
         <button
           type="button"
-          onClick={() => handleQuickFilterRadar('STR')}
-          className="dashboard-enter group text-left rounded-2xl border border-rose-200/90 bg-gradient-to-br from-white via-rose-50/50 to-red-50/90 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+          onClick={() => handleQuickFilterRadar('STR_PPPK')}
+          className="dashboard-enter group text-left rounded-2xl border border-rose-200/90 bg-gradient-to-br from-white via-rose-50/50 to-red-50/90 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -733,8 +745,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* KPI 4: Selisih Riil ABK */}
         <button
           type="button"
-          onClick={() => onNavigate('abk')}
-          className="dashboard-enter group text-left rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-white via-indigo-50/45 to-sky-50/90 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+          onClick={() => canOpenAbk && onNavigate('abk')}
+          disabled={!canOpenAbk}
+          className={`dashboard-enter group text-left rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-white via-indigo-50/45 to-sky-50/90 p-5 shadow-sm transition-all duration-200 ${
+            canOpenAbk ? 'cursor-pointer hover:shadow-md hover:-translate-y-0.5' : 'cursor-default'
+          }`}
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -765,7 +780,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>
                 Fill rate {kpis.fillRate}% · {kpis.totalUsulanFormasi} usulan · {kpis.tubelAktif} Tubel
               </span>
-              <ArrowRight className="w-3.5 h-3.5 text-indigo-700 opacity-70 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              {canOpenAbk && (
+                <ArrowRight className="w-3.5 h-3.5 text-indigo-700 opacity-70 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              )}
             </div>
           </div>
         </button>
@@ -830,14 +847,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('layanan', 'pensiun')}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 text-white text-xs font-semibold hover:from-amber-700 hover:to-orange-700 shadow-sm whitespace-nowrap shrink-0 transition-all"
-          >
-            Tinjau Proyeksi BUP
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {canOpenLayanan && (
+            <button
+              type="button"
+              onClick={() => onNavigate('layanan', 'pensiun')}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 text-white text-xs font-semibold hover:from-amber-700 hover:to-orange-700 shadow-sm whitespace-nowrap shrink-0 transition-all"
+            >
+              Tinjau Proyeksi BUP
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </section>
 
@@ -1357,10 +1376,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <select
               aria-label="Filter jenis peringatan dini"
               value={filterType}
-              onChange={(e) => setFilterType(e.target.value as 'ALL' | WarningType)}
+              onChange={(e) => setFilterType(e.target.value as 'ALL' | 'STR_PPPK' | WarningType)}
               className="px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
             >
               <option value="ALL">Semua Jenis</option>
+              <option value="STR_PPPK">STR Nakes &amp; Kontrak PPPK</option>
               <option value="KGB">KGB 2 Tahunan</option>
               <option value="STR">Masa Berlaku STR</option>
               <option value="KONTRAK_PPPK">Kontrak PPPK</option>

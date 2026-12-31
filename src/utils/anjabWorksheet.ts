@@ -266,19 +266,46 @@ function makeCompositeKey(unitName: string, jabatan: string): string {
   return `uk::${unitName.trim().toLowerCase()}|${normalizeJabatan(jabatan)}`;
 }
 
+let cachedWorksheetMap: Record<string, AnjabWorksheetData> | null = null;
+let storageListenerAttached = false;
+
+function ensureWorksheetStorageListener(): void {
+  if (storageListenerAttached || typeof window === 'undefined') return;
+  storageListenerAttached = true;
+  window.addEventListener('storage', (e) => {
+    if (e.key === WORKSHEET_STORAGE_KEY || e.key === null) {
+      cachedWorksheetMap = null;
+    }
+  });
+}
+
 export function loadSavedWorksheets(): Record<string, AnjabWorksheetData> {
+  ensureWorksheetStorageListener();
+  if (cachedWorksheetMap) return cachedWorksheetMap;
   try {
-    if (typeof localStorage === 'undefined') return {};
+    if (typeof localStorage === 'undefined') {
+      cachedWorksheetMap = {};
+      return cachedWorksheetMap;
+    }
     const raw = localStorage.getItem(WORKSHEET_STORAGE_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      cachedWorksheetMap = {};
+      return cachedWorksheetMap;
+    }
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, AnjabWorksheetData>) : {};
+    cachedWorksheetMap =
+      parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, AnjabWorksheetData>)
+        : {};
+    return cachedWorksheetMap;
   } catch {
-    return {};
+    cachedWorksheetMap = {};
+    return cachedWorksheetMap;
   }
 }
 
 export function persistWorksheetMap(map: Record<string, AnjabWorksheetData>): void {
+  cachedWorksheetMap = map;
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(WORKSHEET_STORAGE_KEY, JSON.stringify(map));

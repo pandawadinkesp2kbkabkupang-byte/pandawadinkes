@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -95,8 +95,11 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
   const [showResetModal, setShowResetModal] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
 
-  // Settings form draft
+  // Settings form draft (stays synchronized on restore/reset)
   const [settingsDraft, setSettingsDraft] = useState<AppSettings>(state.settings);
+  useEffect(() => {
+    setSettingsDraft(state.settings);
+  }, [state.settings]);
 
   const uniqueLogModules = useMemo(
     () => Array.from(new Set(state.activityLogs.map((l) => l.modul))).sort(),

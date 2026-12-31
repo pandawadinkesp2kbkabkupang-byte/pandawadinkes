@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AbkPosition,
   AppSettings,
@@ -65,11 +65,21 @@ export default function App() {
   const [cutOffDate, setCutOffDate] = useState('2026-12-29');
   const [pegawaiInitialSearch, setPegawaiInitialSearch] = useState('');
   const [abkInitialSearch, setAbkInitialSearch] = useState('');
+  const [keuanganInitialSearch, setKeuanganInitialSearch] = useState('');
+  const [layananInitialSearch, setLayananInitialSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const latestStateRef = useRef<AppState>(state);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 4200);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((cur) => (cur === msg ? null : cur));
+      toastTimerRef.current = null;
+    }, 4200);
   }, []);
 
   const appendLog = useCallback(
@@ -116,10 +126,50 @@ export default function App() {
     [state, syncedMasterResult]
   );
 
-  // Persist every reconciled state change to LocalStorage + JSON auto-backup cache
+  // Keep latest state ref fresh and persist asynchronously (debounced) so clicks stay instantaneous
   useEffect(() => {
-    saveState(syncedState);
+    latestStateRef.current = syncedState;
+    const timer = window.setTimeout(() => {
+      saveState(syncedState);
+    }, 280);
+    return () => window.clearTimeout(timer);
   }, [syncedState]);
+
+  useEffect(() => {
+    const flush = () => {
+      saveState(latestStateRef.current);
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Keep active user session synchronized if their record is updated or restored
+  useEffect(() => {
+    if (!currentUser) return;
+    const fresh = state.users.find((u) => u.id === currentUser.id);
+    if (!fresh) return;
+    if (
+      fresh.nama !== currentUser.nama ||
+      fresh.role !== currentUser.role ||
+      fresh.assignedUnit !== currentUser.assignedUnit ||
+      fresh.aktif !== currentUser.aktif ||
+      fresh.jabatan !== currentUser.jabatan
+    ) {
+      if (!fresh.aktif) {
+        setCurrentUser(null);
+        showToast('Akun Anda telah dinonaktifkan. Silakan hubungi Super Admin.');
+      } else {
+        setCurrentUser(fresh);
+      }
+    }
+  }, [state.users, currentUser, showToast]);
 
   const scopedUnit = useMemo(() => getScopedUnit(currentUser), [currentUser]);
   const scopedState = useMemo(
@@ -138,7 +188,7 @@ export default function App() {
     [scopedState.employees, scopedState.cutiRecords, scopedState.mutasiRecords, cutOffDate]
   );
 
-  // Cross-module navigation helper with strict RBAC enforcement
+  // Cross-module navigation helper with strict RBAC enforcement & full drill-down search sync
   const handleNavigate = (
     section: WorkspaceSection,
     subTab?: ServiceSubTab,
@@ -148,17 +198,15 @@ export default function App() {
       showToast('Akses menu ini dibatasi sesuai peran akun Anda.');
       return;
     }
+    const q = searchQuery ? searchQuery.trim() : '';
     setActiveSection(section);
     if (subTab) setServiceSubTab(subTab);
-    if (section === 'pegawai' && searchQuery) {
-      setPegawaiInitialSearch(searchQuery);
-      setAbkInitialSearch('');
-    } else if (section === 'abk' && searchQuery) {
-      setAbkInitialSearch(searchQuery);
-      setPegawaiInitialSearch('');
-    } else {
-      if (section !== 'pegawai') setPegawaiInitialSearch('');
-      if (section !== 'abk') setAbkInitialSearch('');
+    setPegawaiInitialSearch(section === 'pegawai' ? q : '');
+    setAbkInitialSearch(section === 'abk' ? q : '');
+    setKeuanganInitialSearch(section === 'keuangan' ? q : '');
+    setLayananInitialSearch(section === 'layanan' ? q : '');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
   };
 
@@ -414,16 +462,16 @@ export default function App() {
     id: string,
     patch: Partial<AbkPosition>,
     options?: { syncEmployees?: boolean; basePosition?: AbkPosition }
-  ) => {
+  ): boolean => {
     if (!currentUser || !canEditAbk(currentUser.role)) {
       showToast('Akses ditolak: peran Anda hanya memiliki izin baca pada Peta Jabatan & ABK.');
-      return;
+      return false;
     }
     const existing = state.abkPositions.find((p) => p.id === id) || options?.basePosition;
-    if (!existing) return;
+    if (!existing) return false;
     if (scopedUnit && !isUnitAllowed(currentUser, existing.unitName)) {
       showToast(`Akses ditolak: Anda hanya dapat mengubah ABK milik ${scopedUnit}.`);
-      return;
+      return false;
     }
     const safePatch: Partial<AbkPosition> = scopedUnit
       ? { ...patch, unitName: scopedUnit, unitId: existing.unitId, cluster: existing.cluster }
@@ -449,7 +497,7 @@ export default function App() {
         showToast(
           `Jabatan "${nextPos.jabatan}" di ${nextPos.unitName} sudah ada di Peta Jabatan.`
         );
-        return;
+        return false;
       }
     }
 
@@ -502,6 +550,7 @@ export default function App() {
           : `Formasi jabatan "${nextPos.jabatan}" pada Peta Jabatan & ABK berhasil diperbarui.`
       );
     }
+    return true;
   };
 
   const handleAddAbk = (pos: AbkPosition) => {
@@ -771,21 +820,15 @@ export default function App() {
       if (e.id !== rec.employeeId) return e;
       return {
         ...e,
-        tempatBertugas: rec.unitTujuan,
+        tempatBertugas: isPlt ? e.tempatBertugas : rec.unitTujuan,
         jabatan: isPlt ? e.jabatan : rec.jabatanBaru,
         spptAsal: rec.jenis === 'SPPT' ? rec.unitAsal : e.spptAsal,
         spptTanggal: rec.jenis === 'SPPT' ? rec.tmtSk : e.spptTanggal,
         keterangan: isPlt
-          ? `Merangkap ${rec.jenis} (${rec.nomorSk})`
+          ? `Merangkap ${rec.jenis} di ${rec.unitTujuan} (${rec.nomorSk})`
           : `${rec.jenis} SK ${rec.nomorSk} dari ${rec.unitAsal}`,
       };
     });
-    const updatedEmp = nextEmployees.find((e) => e.id === rec.employeeId);
-    const { added: addedAbk } = reconcileAbkPositionsWithEmployees(
-      state.abkPositions,
-      nextEmployees,
-      UNITS
-    );
     setState((prev) => {
       const abkRec = reconcileAbkPositionsWithEmployees(prev.abkPositions, nextEmployees, UNITS);
       return {
@@ -797,11 +840,17 @@ export default function App() {
           prev,
           'Layanan ASN (Mutasi)',
           'Terbitkan SK & Sinkron',
-          `${rec.namaPegawai} ditempatkan di ${rec.unitTujuan} (${rec.nomorSk}).`
+          isPlt
+            ? `${rec.namaPegawai} merangkap ${rec.jenis} di ${rec.unitTujuan} (${rec.nomorSk}).`
+            : `${rec.namaPegawai} ditempatkan di ${rec.unitTujuan} (${rec.nomorSk}).`
         ),
       };
     });
-    showToast('SK diterbitkan. Unit penempatan Master Pegawai otomatis disinkronkan.');
+    showToast(
+      isPlt
+        ? `SK ${rec.jenis} diterbitkan. Unit tugas tetap pegawai dipertahankan dan keterangan rangkap tugas diperbarui.`
+        : 'SK diterbitkan. Unit penempatan Master Pegawai dan Peta Jabatan otomatis disinkronkan.'
+    );
   };
 
   // === Keuangan KGB Sync ===
@@ -1080,6 +1129,7 @@ export default function App() {
           )}
           {activeSection === 'layanan' && canAccessSection(currentUser.role, 'layanan') && (
             <LayananAsnView
+              key={`${layananInitialSearch}-${scopedUnit || 'ALL'}`}
               employees={scopedState.employees}
               abkPositions={scopedState.abkPositions}
               cutiRecords={scopedState.cutiRecords}
@@ -1088,6 +1138,9 @@ export default function App() {
               settings={state.settings}
               cutOffDate={cutOffDate}
               assignedUnit={scopedUnit}
+              initialSearch={layananInitialSearch}
+              canOpenPegawai={canAccessSection(currentUser.role, 'pegawai')}
+              onNavigate={handleNavigate}
               activeSubTab={serviceSubTab}
               onChangeSubTab={setServiceSubTab}
               onPromoteEmployee={handlePromoteEmployee}
@@ -1099,11 +1152,15 @@ export default function App() {
           )}
           {activeSection === 'keuangan' && canAccessSection(currentUser.role, 'keuangan') && (
             <KeuanganView
+              key={`${keuanganInitialSearch}-${scopedUnit || 'ALL'}`}
               employees={scopedState.employees}
               kgbRecords={scopedState.kgbRecords}
               settings={state.settings}
               cutOffDate={cutOffDate}
               assignedUnit={scopedUnit}
+              initialSearch={keuanganInitialSearch}
+              canOpenPegawai={canAccessSection(currentUser.role, 'pegawai')}
+              onNavigate={handleNavigate}
               onSyncKgbStatus={handleSyncKgbStatus}
             />
           )}
@@ -1128,19 +1185,34 @@ export default function App() {
                   kpLogs: next.kpLogs,
                   kgbRecords: next.kgbRecords,
                 });
+                const abkRec = reconcileAbkPositionsWithEmployees(
+                  next.abkPositions,
+                  next.employees,
+                  UNITS
+                );
                 const cleanNext: AppState = {
                   ...next,
+                  abkPositions: abkRec.positions,
                   cutiRecords: linked.cutiRecords,
                   mutasiRecords: linked.mutasiRecords,
                   kpLogs: linked.kpLogs,
                   kgbRecords: linked.kgbRecords,
                 };
                 setState(cleanNext);
-                showToast('Database berhasil dipulihkan dan disinkronkan.');
+                saveState(cleanNext);
+                setPegawaiInitialSearch('');
+                setAbkInitialSearch('');
+                setKeuanganInitialSearch('');
+                setLayananInitialSearch('');
+                showToast('Database berhasil dipulihkan dan disinkronkan ke seluruh menu.');
               }}
               onResetState={() => {
                 const seed = resetToSeedState();
                 setState(seed);
+                setPegawaiInitialSearch('');
+                setAbkInitialSearch('');
+                setKeuanganInitialSearch('');
+                setLayananInitialSearch('');
                 showToast('Basis data telah dipulihkan ke data acuan instansi.');
               }}
               onToast={showToast}

@@ -9,6 +9,7 @@ import {
   Plus,
   Printer,
   Repeat,
+  Search,
   X,
 } from 'lucide-react';
 import {
@@ -20,6 +21,7 @@ import {
   KpLog,
   MutasiRecord,
   ServiceSubTab,
+  WorkspaceSection,
 } from '../../types';
 import { UNITS } from '../../data/units';
 import { buildUnifiedJabatanOptions } from '../../data/jabatanCatalog';
@@ -48,6 +50,9 @@ interface LayananAsnViewProps {
   settings: AppSettings;
   cutOffDate: string;
   assignedUnit?: string | null;
+  initialSearch?: string;
+  canOpenPegawai?: boolean;
+  onNavigate?: (section: WorkspaceSection, subTab?: ServiceSubTab, searchQuery?: string) => void;
   activeSubTab: ServiceSubTab;
   onChangeSubTab: (tab: ServiceSubTab) => void;
   onPromoteEmployee: (empId: string, nomorSk: string, tmtSk: string) => void;
@@ -66,6 +71,9 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   settings,
   cutOffDate,
   assignedUnit = null,
+  initialSearch = '',
+  canOpenPegawai = false,
+  onNavigate,
   activeSubTab,
   onChangeSubTab,
   onPromoteEmployee,
@@ -74,12 +82,15 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   onAddMutasi,
   onPublishMutasiSk,
 }) => {
-  const [bupRangeYears, setBupRangeYears] = useState<number>(3); // 1, 3, 5, 0 (All)
+  const cutOffYear = Number(cutOffDate.slice(0, 4)) || new Date().getFullYear();
+  const nextYear = cutOffYear + 1;
+  const [search, setSearch] = useState(initialSearch);
+  const [bupRangeYears, setBupRangeYears] = useState<number>(initialSearch ? 0 : 3); // 1, 3, 5, 0 (All)
   const [showCutiForm, setShowCutiForm] = useState(false);
   const [showMutasiForm, setShowMutasiForm] = useState(false);
   const [printSpptEmp, setPrintSpptEmp] = useState<{ emp: Employee; tujuan: string; nomor: string; tmt: string } | null>(null);
-  const [docsInspect, setDocsInspect] = useState<{
-    emp: Employee;
+  const [docsInspectMeta, setDocsInspectMeta] = useState<{
+    empId: string;
     focusCategory?: DocumentCategory;
     title: string;
   } | null>(null);
@@ -87,8 +98,8 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   // Cuti form state
   const [cutiEmpId, setCutiEmpId] = useState(employees[0]?.id || '');
   const [cutiJenis, setCutiJenis] = useState<CutiRecord['jenisCuti']>('Tahunan');
-  const [cutiStart, setCutiStart] = useState('2027-01-11');
-  const [cutiEnd, setCutiEnd] = useState('2027-01-14');
+  const [cutiStart, setCutiStart] = useState(`${nextYear}-01-11`);
+  const [cutiEnd, setCutiEnd] = useState(`${nextYear}-01-14`);
   const [cutiAlasan, setCutiAlasan] = useState('');
 
   // Mutasi form state
@@ -96,8 +107,8 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   const [mutJenis, setMutJenis] = useState<MutasiRecord['jenis']>('SPPT');
   const [mutTujuan, setMutTujuan] = useState('Puskesmas Oepoli');
   const [mutJabatanBaru, setMutJabatanBaru] = useState('');
-  const [mutNoSk, setMutNoSk] = useState('800.1.3.1/501/DINKESP2KB/2027');
-  const [mutTmt, setMutTmt] = useState('2027-02-01');
+  const [mutNoSk, setMutNoSk] = useState(`800.1.3.1/${String(mutasiRecords.length + 501).padStart(3, '0')}/DINKESP2KB/${nextYear}`);
+  const [mutTmt, setMutTmt] = useState(`${nextYear}-02-01`);
   const [mutCatatan, setMutCatatan] = useState('');
 
   const effectiveCutiEmpId = employees.some((e) => e.id === cutiEmpId)
@@ -115,7 +126,11 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
     () => buildUnifiedJabatanOptions(employees, abkPositions),
     [employees, abkPositions]
   );
-  const cutOffYear = Number(cutOffDate.slice(0, 4)) || 2026;
+  const docsInspectEmp = useMemo(
+    () => (docsInspectMeta ? empById.get(docsInspectMeta.empId) || null : null),
+    [docsInspectMeta, empById]
+  );
+  const normalizedQuery = search.trim().toLowerCase();
   const workingDaysPreview = countWorkingDays(cutiStart, cutiEnd);
   const remainingLeavePreview = calculateRemainingAnnualLeave(effectiveCutiEmpId, cutiRecords, cutOffYear);
 
@@ -123,6 +138,15 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   const kpCandidates = useMemo(() => {
     return employees
       .filter((e) => (e.statusKepegawaian === 'PNS' || e.statusKepegawaian === 'CPNS') && getNextGolongan(e.golRuang))
+      .filter((e) => {
+        if (!normalizedQuery) return true;
+        return (
+          e.nama.toLowerCase().includes(normalizedQuery) ||
+          e.nip.toLowerCase().includes(normalizedQuery) ||
+          e.tempatBertugas.toLowerCase().includes(normalizedQuery) ||
+          e.jabatan.toLowerCase().includes(normalizedQuery)
+        );
+      })
       .map((e) => {
         const nextDate = getNextKpDate(e);
         const sisaHari = daysBetweenIso(cutOffDate, nextDate);
@@ -130,12 +154,53 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
       })
       .filter((x) => x.sisaHari <= 365)
       .sort((a, b) => a.sisaHari - b.sisaHari);
-  }, [employees, cutOffDate]);
+  }, [employees, cutOffDate, normalizedQuery]);
+
+  const filteredCutiRecords = useMemo(() => {
+    if (!normalizedQuery) return cutiRecords;
+    return cutiRecords.filter((rec) => {
+      const emp = empById.get(rec.employeeId);
+      const nama = (emp?.nama || rec.namaPegawai).toLowerCase();
+      const nip = (emp?.nip || rec.nip).toLowerCase();
+      const unit = (emp?.tempatBertugas || rec.unit).toLowerCase();
+      return (
+        nama.includes(normalizedQuery) ||
+        nip.includes(normalizedQuery) ||
+        unit.includes(normalizedQuery) ||
+        rec.jenisCuti.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [cutiRecords, empById, normalizedQuery]);
+
+  const filteredMutasiRecords = useMemo(() => {
+    if (!normalizedQuery) return mutasiRecords;
+    return mutasiRecords.filter((m) => {
+      const emp = empById.get(m.employeeId);
+      const nama = (emp?.nama || m.namaPegawai).toLowerCase();
+      const nip = (emp?.nip || m.nip).toLowerCase();
+      return (
+        nama.includes(normalizedQuery) ||
+        nip.includes(normalizedQuery) ||
+        m.unitAsal.toLowerCase().includes(normalizedQuery) ||
+        m.unitTujuan.toLowerCase().includes(normalizedQuery) ||
+        m.jenis.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [mutasiRecords, empById, normalizedQuery]);
 
   // Pensiun BUP list
   const bupList = useMemo(() => {
     return employees
       .filter((e) => e.statusKepegawaian !== 'Non-ASN')
+      .filter((e) => {
+        if (!normalizedQuery) return true;
+        return (
+          e.nama.toLowerCase().includes(normalizedQuery) ||
+          e.nip.toLowerCase().includes(normalizedQuery) ||
+          e.tempatBertugas.toLowerCase().includes(normalizedQuery) ||
+          e.jabatan.toLowerCase().includes(normalizedQuery)
+        );
+      })
       .map((e) => {
         const bupDate = getBupDate(e);
         const sisaHari = daysBetweenIso(cutOffDate, bupDate);
@@ -143,12 +208,19 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
       })
       .filter((x) => bupRangeYears === 0 || x.sisaHari <= bupRangeYears * 365)
       .sort((a, b) => a.sisaHari - b.sisaHari);
-  }, [employees, cutOffDate, bupRangeYears]);
+  }, [employees, cutOffDate, bupRangeYears, normalizedQuery]);
 
-  const dukList = useMemo(
-    () => sortDuk(employees.filter((e) => e.statusKepegawaian !== 'Non-ASN')),
-    [employees]
-  );
+  const dukList = useMemo(() => {
+    const sorted = sortDuk(employees.filter((e) => e.statusKepegawaian !== 'Non-ASN'));
+    if (!normalizedQuery) return sorted;
+    return sorted.filter(
+      (e) =>
+        e.nama.toLowerCase().includes(normalizedQuery) ||
+        e.nip.toLowerCase().includes(normalizedQuery) ||
+        e.tempatBertugas.toLowerCase().includes(normalizedQuery) ||
+        e.jabatan.toLowerCase().includes(normalizedQuery)
+    );
+  }, [employees, normalizedQuery]);
 
   const handleCutiSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,7 +257,7 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
       unitAsal: emp.tempatBertugas,
       unitTujuan: mutTujuan,
       jabatanBaru: mutJabatanBaru.trim() || emp.jabatan,
-      nomorSk: mutNoSk.trim() || '800/DRAF/2027',
+      nomorSk: mutNoSk.trim() || `800/DRAF/${nextYear}`,
       tmtSk: mutTmt,
       status: 'Menunggu Persetujuan',
       catatan: mutCatatan.trim(),
@@ -226,11 +298,23 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
             );
           })}
         </div>
-        {assignedUnit && (
-          <span className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-200 bg-teal-50 text-teal-900">
-            {assignedUnit}
-          </span>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              placeholder="Cari nama, NIP, unit..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-white w-52 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+            />
+          </div>
+          {assignedUnit && (
+            <span className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-200 bg-teal-50 text-teal-900">
+              {assignedUnit}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* TAB 1: KENAIKAN PANGKAT */}
@@ -287,8 +371,8 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                             <button
                               type="button"
                               onClick={() =>
-                                setDocsInspect({
-                                  emp,
+                                setDocsInspectMeta({
+                                  empId: emp.id,
                                   focusCategory: 'SK Pangkat',
                                   title: `Verifikasi Berkas KP · ${emp.nama}`,
                                 })
@@ -300,12 +384,21 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                             </button>
                           ) : null;
                         })()}
+                        {canOpenPegawai && onNavigate && (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate('pegawai', undefined, emp.nama)}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs hover:bg-slate-100"
+                          >
+                            Master
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() =>
                             onPromoteEmployee(
                               emp.id,
-                              `823/${Math.floor(Math.random() * 800 + 100)}/BKD-KPG/2027`,
+                              `823/${String(kpLogs.length + 101).padStart(3, '0')}/BKD-KPG/${cutOffYear}`,
                               nextDate || cutOffDate
                             )
                           }
@@ -386,7 +479,7 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {cutiRecords.map((rec) => {
+                {filteredCutiRecords.map((rec) => {
                   const rem = calculateRemainingAnnualLeave(rec.employeeId, cutiRecords, cutOffYear);
                   const emp = empById.get(rec.employeeId);
                   const docCount = getDocumentBadgeSummary(emp).total;
@@ -415,8 +508,8 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                           <button
                             type="button"
                             onClick={() =>
-                              setDocsInspect({
-                                emp,
+                              setDocsInspectMeta({
+                                empId: emp.id,
                                 focusCategory: 'Surat Cuti',
                                 title: `Verifikasi Berkas Cuti · ${emp.nama}`,
                               })
@@ -493,7 +586,7 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {mutasiRecords.map((m) => {
+                {filteredMutasiRecords.map((m) => {
                   const emp = empById.get(m.employeeId);
                   const displayAsal = m.status === 'SK Diterbitkan' ? m.unitAsal : emp?.tempatBertugas || m.unitAsal;
                   return (
@@ -518,8 +611,8 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                           <button
                             type="button"
                             onClick={() =>
-                              setDocsInspect({
-                                emp,
+                              setDocsInspectMeta({
+                                empId: emp.id,
                                 title: `Verifikasi Berkas Pegawai · ${emp.nama}`,
                               })
                             }
@@ -822,12 +915,12 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
         />
       )}
 
-      {docsInspect && (
+      {docsInspectEmp && docsInspectMeta && (
         <SupportingDocsModal
-          employee={docsInspect.emp}
-          focusCategory={docsInspect.focusCategory}
-          title={docsInspect.title}
-          onClose={() => setDocsInspect(null)}
+          employee={docsInspectEmp}
+          focusCategory={docsInspectMeta.focusCategory}
+          title={docsInspectMeta.title}
+          onClose={() => setDocsInspectMeta(null)}
         />
       )}
     </div>

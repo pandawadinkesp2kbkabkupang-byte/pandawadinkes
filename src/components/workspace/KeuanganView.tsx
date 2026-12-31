@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Download, Paperclip, Printer, Search, Send, Wallet } from 'lucide-react';
-import { AppSettings, Employee, KgbSyncRecord } from '../../types';
+import { AppSettings, Employee, KgbSyncRecord, ServiceSubTab, WorkspaceSection } from '../../types';
 import {
   calculateKgbSalary,
   daysBetweenIso,
@@ -20,6 +20,9 @@ interface KeuanganViewProps {
   settings: AppSettings;
   cutOffDate: string;
   assignedUnit?: string | null;
+  initialSearch?: string;
+  canOpenPegawai?: boolean;
+  onNavigate?: (section: WorkspaceSection, subTab?: ServiceSubTab, searchQuery?: string) => void;
   onSyncKgbStatus: (emp: Employee, nextTmt: string, newSalary: number, status: KgbSyncRecord['status']) => void;
 }
 
@@ -29,13 +32,23 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
   settings,
   cutOffDate,
   assignedUnit = null,
+  initialSearch = '',
+  canOpenPegawai = false,
+  onNavigate,
   onSyncKgbStatus,
 }) => {
-  const [filterDays, setFilterDays] = useState<number>(180);
-  const [search, setSearch] = useState('');
+  const [filterDays, setFilterDays] = useState<number>(initialSearch ? 0 : 180);
+  const [search, setSearch] = useState(initialSearch);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'Siap Usul' | KgbSyncRecord['status']>('ALL');
   const [clusterFilter, setClusterFilter] = useState<'ALL' | 'DINKES' | 'UPTD'>('ALL');
   const [printTarget, setPrintTarget] = useState<{ emp: Employee; tmt: string; newSalary: number; nomor: string } | null>(null);
-  const [docsInspectEmp, setDocsInspectEmp] = useState<Employee | null>(null);
+  const [docsInspectEmpId, setDocsInspectEmpId] = useState<string | null>(null);
+
+  const docsInspectEmp = useMemo(
+    () => (docsInspectEmpId ? employees.find((e) => e.id === docsInspectEmpId) || null : null),
+    [employees, docsInspectEmpId]
+  );
+  const cutOffYear = cutOffDate.slice(0, 4) || String(new Date().getFullYear());
 
   const candidates = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -63,9 +76,17 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
         const synced = kgbRecords.find((r) => r.employeeId === emp.id && r.tmtKgbBaru === nextTmt);
         return { emp, nextTmt, sisaHari, newSalary, delta, synced };
       })
-      .filter((x) => x.nextTmt && (filterDays === 0 || x.sisaHari <= filterDays))
+      .filter((x) => {
+        if (!x.nextTmt) return false;
+        if (filterDays !== 0 && x.sisaHari > filterDays) return false;
+        if (statusFilter !== 'ALL') {
+          const curStatus = x.synced?.status || 'Siap Usul';
+          if (curStatus !== statusFilter) return false;
+        }
+        return true;
+      })
       .sort((a, b) => a.sisaHari - b.sisaHari);
-  }, [employees, kgbRecords, cutOffDate, filterDays, search, clusterFilter]);
+  }, [employees, kgbRecords, cutOffDate, filterDays, statusFilter, search, clusterFilter]);
 
   const totalBudgetImpact = useMemo(
     () => candidates.reduce((sum, c) => sum + c.delta, 0),
@@ -154,6 +175,17 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                 <option value="UPTD">Labkesda &amp; Puskesmas</option>
               </select>
             )}
+            <select
+              aria-label="Filter status KGB"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'Siap Usul' | KgbSyncRecord['status'])}
+              className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700"
+            >
+              <option value="ALL">Semua Status</option>
+              <option value="Siap Usul">Siap Usul</option>
+              <option value="Diajukan Keuangan">Diajukan Keuangan</option>
+              <option value="Selesai Disesuaikan">Selesai Disesuaikan</option>
+            </select>
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
               {[
                 { label: '90 Hari', val: 90 },
@@ -202,7 +234,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             <tbody className="divide-y divide-slate-100">
               {candidates.map(({ emp, nextTmt, sisaHari, newSalary, delta, synced }) => {
                 const statusLabel = synced?.status || 'Siap Usul';
-                const nomorNota = synced?.nomorNota || `822.3/${emp.no.toString().padStart(3, '0')}/UMPEG-DINKES/2026`;
+                const nomorNota = synced?.nomorNota || `822.3/${emp.no.toString().padStart(3, '0')}/UMPEG-DINKES/${cutOffYear}`;
                 return (
                   <tr key={emp.id} className="hover:bg-slate-50/80">
                     <td className="py-3 px-4">
@@ -235,7 +267,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                         return docSum.total > 0 || emp.driveFolderUrl ? (
                           <button
                             type="button"
-                            onClick={() => setDocsInspectEmp(emp)}
+                            onClick={() => setDocsInspectEmpId(emp.id)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-700 text-teal-800 font-semibold hover:bg-teal-50"
                           >
                             <Paperclip className="w-3 h-3" />
@@ -243,6 +275,15 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                           </button>
                         ) : null;
                       })()}
+                      {canOpenPegawai && onNavigate && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('pegawai', undefined, emp.nama)}
+                          className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
+                        >
+                          Master
+                        </button>
+                      )}
                       {!synced && (
                         <button
                           type="button"
@@ -299,7 +340,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
           employee={docsInspectEmp}
           focusCategory="SK KGB"
           title={`Verifikasi Berkas SK KGB · ${docsInspectEmp.nama}`}
-          onClose={() => setDocsInspectEmp(null)}
+          onClose={() => setDocsInspectEmpId(null)}
         />
       )}
     </div>

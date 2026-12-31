@@ -137,9 +137,17 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
   const [editForm, setEditForm] = useState<Partial<Employee>>({});
 
   // Modals
-  const [profileEmp, setProfileEmp] = useState<Employee | null>(null);
-  const [docsViewerEmp, setDocsViewerEmp] = useState<Employee | null>(null);
+  const [profileEmpId, setProfileEmpId] = useState<string | null>(null);
+  const [docsViewerEmpId, setDocsViewerEmpId] = useState<string | null>(null);
   const [printTarget, setPrintTarget] = useState<{ emp: Employee; doc: PrintDocType } | null>(null);
+  const profileEmp = useMemo(
+    () => (profileEmpId ? employees.find((e) => e.id === profileEmpId) || null : null),
+    [employees, profileEmpId]
+  );
+  const docsViewerEmp = useMemo(
+    () => (docsViewerEmpId ? employees.find((e) => e.id === docsViewerEmpId) || null : null),
+    [employees, docsViewerEmpId]
+  );
   const [showAddModal, setShowAddModal] = useState(false);
   const [addForm, setAddForm] = useState<Partial<Employee>>(() => ({
     ...EMPTY_FORM(),
@@ -278,9 +286,6 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
       patch,
       `Pembaruan data pegawai${docs.length > 0 ? ` (${docs.length} berkas dukung)` : ''}`
     );
-    if (profileEmp?.id === editTarget.id) {
-      setProfileEmp({ ...editTarget, ...patch });
-    }
     setEditTarget(null);
   };
 
@@ -721,7 +726,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => setProfileEmp(emp)}
+                        onClick={() => setProfileEmpId(emp.id)}
                         className="font-semibold text-teal-900 hover:underline text-left"
                       >
                         {emp.nama}
@@ -732,7 +737,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                         {(emp.dokumenPendukung?.length || 0) > 0 && (
                           <button
                             type="button"
-                            onClick={() => setDocsViewerEmp(emp)}
+                            onClick={() => setDocsViewerEmpId(emp.id)}
                             className="ml-1.5 inline-flex items-center gap-0.5 text-teal-700 font-semibold hover:underline"
                           >
                             · {emp.dokumenPendukung?.length} Berkas
@@ -801,7 +806,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => setDocsViewerEmp(emp)}
+                          onClick={() => setDocsViewerEmpId(emp.id)}
                           title={`Lihat berkas dukung & scan ${emp.nama}`}
                           className={`p-1.5 rounded ${
                             (emp.dokumenPendukung?.length || 0) > 0 || emp.driveFolderUrl
@@ -906,7 +911,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setProfileEmp(null)}
+                onClick={() => setProfileEmpId(null)}
                 className="p-1.5 rounded-lg text-teal-100 hover:bg-white/10"
                 aria-label="Tutup kartu profil"
               >
@@ -994,7 +999,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                         type="button"
                         onClick={() => {
                           const targetJab = profileEmp.jabatan;
-                          setProfileEmp(null);
+                          setProfileEmpId(null);
                           onNavigate?.('abk', undefined, targetJab);
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-700 text-white font-semibold hover:bg-teal-800 shrink-0"
@@ -1037,9 +1042,9 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            const target = profileEmp;
-                            setProfileEmp(null);
-                            setDocsViewerEmp(target);
+                            const targetId = profileEmp.id;
+                            setProfileEmpId(null);
+                            setDocsViewerEmpId(targetId);
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-teal-700 text-teal-800 font-semibold hover:bg-teal-50"
                         >
@@ -1118,7 +1123,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                   type="button"
                   onClick={() => {
                     const target = profileEmp;
-                    setProfileEmp(null);
+                    setProfileEmpId(null);
                     openEditModal(target);
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 self-end"
@@ -1995,7 +2000,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
       {docsViewerEmp && (
         <SupportingDocsModal
           employee={docsViewerEmp}
-          onClose={() => setDocsViewerEmp(null)}
+          onClose={() => setDocsViewerEmpId(null)}
           onOpenEdit={(emp) => openEditModal(emp)}
         />
       )}

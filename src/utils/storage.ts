@@ -198,11 +198,17 @@ export function saveState(state: AppState): void {
       JSON.stringify({
         timestamp: new Date().toISOString(),
         recordCount: state.employees.length,
-        snapshot: state,
+        abkCount: state.abkPositions.length,
       })
     );
   } catch {
-    // Ignore storage quota issues gracefully
+    // Fallback: remove legacy oversized backup snapshot if quota is tight and retry main key
+    try {
+      localStorage.removeItem(AUTO_BACKUP_KEY);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota issues gracefully
+    }
   }
 }
 

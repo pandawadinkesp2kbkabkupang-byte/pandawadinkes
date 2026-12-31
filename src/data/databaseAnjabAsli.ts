@@ -308,50 +308,101 @@ export function isLikelyValidPendidikan(raw?: string): boolean {
  * serta prioritas unit sumber Puskesmas vs Labkesda vs Sekretariat vs Bidang).
  * Tidak pernah mencocokkan lintas rumpun atau jenjang jabatan berbeda.
  */
+interface IndexedOfficialAnjabEntry {
+  entry: OfficialAnjabEntry;
+  norm: string;
+  token: string;
+  nonZeroTasksBonus: number;
+  entryKl: number;
+}
+
+const INDEXED_OFFICIAL_ENTRIES: IndexedOfficialAnjabEntry[] = DATABASE_ANJAB_ASLI_ENTRIES.map(
+  (entry) => ({
+    entry,
+    norm: normalizeAnjabMatchKey(entry.jabatan),
+    token: tokenizeAnjabKey(entry.jabatan),
+    nonZeroTasksBonus: Math.min(10, entry.tugas.filter((t) => Number(t.jumlah) > 0).length * 0.1),
+    entryKl: Number(entry.kelas_jabatan),
+  })
+);
+
+const OFFICIAL_BY_NORM = new Map<string, IndexedOfficialAnjabEntry[]>();
+const OFFICIAL_BY_TOKEN = new Map<string, IndexedOfficialAnjabEntry[]>();
+const OFFICIAL_KEPALA_UPTD: IndexedOfficialAnjabEntry[] = [];
+
+for (const item of INDEXED_OFFICIAL_ENTRIES) {
+  if (item.norm) {
+    const bucket = OFFICIAL_BY_NORM.get(item.norm);
+    if (bucket) bucket.push(item);
+    else OFFICIAL_BY_NORM.set(item.norm, [item]);
+  }
+  if (item.token) {
+    const bucket = OFFICIAL_BY_TOKEN.get(item.token);
+    if (bucket) bucket.push(item);
+    else OFFICIAL_BY_TOKEN.set(item.token, [item]);
+  }
+  if (item.norm === 'kepala uptd') {
+    OFFICIAL_KEPALA_UPTD.push(item);
+  }
+}
+
+const OFFICIAL_LOOKUP_CACHE = new Map<string, OfficialAnjabEntry | null>();
+
 export function findOfficialAnjabEntry(
   jabatan: string,
   unitName?: string,
   kelasJabatan?: number
 ): OfficialAnjabEntry | null {
+  const cacheKey = `${jabatan || ''}|${unitName || ''}|${kelasJabatan || ''}`;
+  if (OFFICIAL_LOOKUP_CACHE.has(cacheKey)) {
+    return OFFICIAL_LOOKUP_CACHE.get(cacheKey) ?? null;
+  }
+
   const targetNorm = normalizeAnjabMatchKey(jabatan);
   const targetToken = tokenizeAnjabKey(jabatan);
   const targetUnitNorm = normalizeUnitKey(unitName || '');
-  if (!targetNorm && !targetToken) return null;
+  if (!targetNorm && !targetToken) {
+    OFFICIAL_LOOKUP_CACHE.set(cacheKey, null);
+    return null;
+  }
+
+  const candidateScores = new Map<IndexedOfficialAnjabEntry, number>();
+  const recordCandidate = (item: IndexedOfficialAnjabEntry, titleScore: number) => {
+    const prev = candidateScores.get(item);
+    if (prev === undefined || titleScore > prev) {
+      candidateScores.set(item, titleScore);
+    }
+  };
+
+  const exactBucket = OFFICIAL_BY_NORM.get(targetNorm);
+  if (exactBucket) {
+    for (const item of exactBucket) recordCandidate(item, 1000);
+  }
+  const tokenBucket = OFFICIAL_BY_TOKEN.get(targetToken);
+  if (tokenBucket) {
+    for (const item of tokenBucket) recordCandidate(item, 920);
+  }
+  if (
+    targetNorm.includes('kepala') &&
+    targetNorm.includes('puskesmas') &&
+    (targetNorm.includes('fatukanutu') || targetUnitNorm.includes('fatukanutu'))
+  ) {
+    for (const item of OFFICIAL_KEPALA_UPTD) recordCandidate(item, 880);
+  }
 
   let best: { entry: OfficialAnjabEntry; score: number } | null = null;
-
-  for (const entry of DATABASE_ANJAB_ASLI_ENTRIES) {
-    const entryNorm = normalizeAnjabMatchKey(entry.jabatan);
-    const entryToken = tokenizeAnjabKey(entry.jabatan);
-
-    let titleScore = 0;
-    if (targetNorm === entryNorm) {
-      titleScore = 1000;
-    } else if (targetToken && targetToken === entryToken) {
-      titleScore = 920;
-    } else if (
-      entryNorm === 'kepala uptd' &&
-      targetNorm.includes('kepala') &&
-      targetNorm.includes('puskesmas') &&
-      (targetNorm.includes('fatukanutu') || targetUnitNorm.includes('fatukanutu'))
-    ) {
-      titleScore = 880;
-    } else {
-      continue;
-    }
-
-    const unitScore = scoreUnitMatch(entry.unit_sumber, unitName);
-    const entryKl = Number(entry.kelas_jabatan);
+  for (const [item, titleScore] of candidateScores) {
+    const unitScore = scoreUnitMatch(item.entry.unit_sumber, unitName);
     const klScore =
-      kelasJabatan && Number.isFinite(entryKl) && entryKl === kelasJabatan ? 25 : 0;
-    // Prioritaskan entri dengan jumlah tugas non-nol lebih banyak bila skor identik
-    const nonZeroTasks = entry.tugas.filter((t) => Number(t.jumlah) > 0).length;
-    const totalScore = titleScore + unitScore + klScore + Math.min(10, nonZeroTasks * 0.1);
-
+      kelasJabatan && Number.isFinite(item.entryKl) && item.entryKl === kelasJabatan ? 25 : 0;
+    const totalScore = titleScore + unitScore + klScore + item.nonZeroTasksBonus;
     if (!best || totalScore > best.score) {
-      best = { entry, score: totalScore };
+      best = { entry: item.entry, score: totalScore };
     }
   }
 
-  return best ? best.entry : null;
+  const result = best ? best.entry : null;
+  if (OFFICIAL_LOOKUP_CACHE.size > 2000) OFFICIAL_LOOKUP_CACHE.clear();
+  OFFICIAL_LOOKUP_CACHE.set(cacheKey, result);
+  return result;
 }

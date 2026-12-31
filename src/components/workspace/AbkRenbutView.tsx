@@ -58,7 +58,7 @@ interface AbkRenbutViewProps {
     id: string,
     patch: Partial<AbkPosition>,
     options?: { syncEmployees?: boolean; basePosition?: AbkPosition }
-  ) => void;
+  ) => boolean | void;
   onImportAbk?: (positions: AbkPosition[], sheetName: string) => void;
   onMergeImportAbk: (items: AnjabPreviewItem[], sourceSummary: string) => void;
   onProposeSppt: (rec: SpptRecommendation) => void;
@@ -98,7 +98,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
     failedFiles: FailedAnjabFile[];
     sourceSummary: string;
   } | null>(null);
-  const [inspectRow, setInspectRow] = useState<ComputedAbkRow | null>(null);
+  const [inspectRowId, setInspectRowId] = useState<string | null>(null);
   const [worksheetRow, setWorksheetRow] = useState<ComputedAbkRow | null>(null);
   const [worksheetVersion, setWorksheetVersion] = useState(0);
   const [showSpptEngine, setShowSpptEngine] = useState(true);
@@ -127,15 +127,26 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
     [abkPositions, employees]
   );
 
-  const officialCoverage = useMemo(() => {
+  const rowStatusMeta = useMemo(() => {
+    const map = new Map<
+      string,
+      { isSaved: boolean; officialEntry: ReturnType<typeof findOfficialAnjabEntry> }
+    >();
     let matched = 0;
     for (const row of computedRows) {
-      if (findOfficialAnjabEntry(row.jabatan, row.unitName, row.kelasJabatan)) {
-        matched++;
-      }
+      const officialEntry = findOfficialAnjabEntry(row.jabatan, row.unitName, row.kelasJabatan);
+      const isSaved = worksheetVersion >= 0 && hasSavedWorksheet(row);
+      if (officialEntry) matched++;
+      map.set(row.id, { isSaved, officialEntry });
     }
-    return { matched, total: computedRows.length };
-  }, [computedRows]);
+    return { map, matched, total: computedRows.length };
+  }, [computedRows, worksheetVersion]);
+
+  const officialCoverage = { matched: rowStatusMeta.matched, total: rowStatusMeta.total };
+  const inspectRow = useMemo(
+    () => (inspectRowId ? computedRows.find((r) => r.id === inspectRowId) || null : null),
+    [computedRows, inspectRowId]
+  );
 
   const openWorksheet = (row: ComputedAbkRow) => {
     setWorksheetRow(row);
@@ -182,7 +193,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
       kelasJabatan: kl,
       standarAbk: standar,
       kuotaKemenkes: kuota,
-      usulanFormasi: standar,
+      usulanFormasi: computeUsulanFormasi(-standar, kuota),
     });
     setShowAddFormasiModal(false);
   };
@@ -655,12 +666,9 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                   <td className="no-print py-2.5 px-3 text-right whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-1">
                       {(() => {
-                        const isSaved = worksheetVersion >= 0 && hasSavedWorksheet(row);
-                        const officialEntry = findOfficialAnjabEntry(
-                          row.jabatan,
-                          row.unitName,
-                          row.kelasJabatan
-                        );
+                        const meta = rowStatusMeta.map.get(row.id);
+                        const isSaved = Boolean(meta?.isSaved);
+                        const officialEntry = meta?.officialEntry || null;
                         const hasOfficialOrSaved = isSaved || Boolean(officialEntry);
                         return (
                           <button
@@ -698,7 +706,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                       )}
                       <button
                         type="button"
-                        onClick={() => setInspectRow(row)}
+                        onClick={() => setInspectRowId(row.id)}
                         aria-label={`Lihat pengisi ${row.jabatan} ${row.unitName}`}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100 text-[11px] font-medium"
                       >
@@ -723,7 +731,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                 <h3 className="text-sm font-bold text-slate-900">{inspectRow.jabatan}</h3>
                 <p className="text-xs text-slate-500">{inspectRow.unitName} · KL {inspectRow.kelasJabatan}</p>
               </div>
-              <button type="button" onClick={() => setInspectRow(null)} className="p-1 text-slate-400 hover:text-slate-700" aria-label="Tutup inspeksi">
+              <button type="button" onClick={() => setInspectRowId(null)} className="p-1 text-slate-400 hover:text-slate-700" aria-label="Tutup inspeksi">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -748,7 +756,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                setInspectRow(null);
+                                setInspectRowId(null);
                                 onNavigate('pegawai', undefined, o.nama);
                               }}
                               className="px-2 py-1 rounded border border-teal-700 text-teal-800 text-[10px] font-semibold hover:bg-teal-50"
@@ -783,7 +791,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                           <button
                             type="button"
                             onClick={() => {
-                              setInspectRow(null);
+                              setInspectRowId(null);
                               onNavigate('pegawai', undefined, t.nama);
                             }}
                             className="px-2 py-1 rounded border border-amber-400 bg-white text-amber-900 text-[10px] font-semibold hover:bg-amber-100 shrink-0"
@@ -973,7 +981,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
           onClose={() => setWorksheetRow(null)}
           onToast={onToast}
           onApplyToMap={(payload) => {
-            onUpdateAbk(
+            const ok = onUpdateAbk(
               payload.id,
               {
                 jabatan: payload.jabatan,
@@ -987,11 +995,14 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                 basePosition: worksheetRow,
               }
             );
+            if (ok === false) return;
             setWorksheetVersion((v) => v + 1);
             setWorksheetRow(null);
-            onToast(
-              `Lembar Kerja 17 Butir disimpan. ABK (K) = ${payload.standarAbk}, Selisih & Usulan diperbarui di Peta Jabatan.`
-            );
+            if (normalizeJabatan(payload.jabatan) === normalizeJabatan(worksheetRow.jabatan)) {
+              onToast(
+                `Lembar Kerja 17 Butir disimpan. ABK (K) = ${payload.standarAbk}, Selisih & Usulan diperbarui di Peta Jabatan.`
+              );
+            }
           }}
         />
       )}
