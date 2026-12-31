@@ -38,7 +38,7 @@ export default {
         }
 
         const prompt = "Ekstrak data kepegawaian dari dokumen SK/SPMT ini ke dalam format JSON murni dengan kunci: nama (string), nip (string 18 digit tanpa spasi), golongan (string misal III/a atau IX), nomor_sk (string), tmt (string YYYY-MM-DD), gaji_pokok (number bulat tanpa titik/koma). Jika tidak ditemukan isi null.";
-        const geminiRes = await fetch(`https://googleapis.com{env.GEMINI_API_KEY}`, {
+        const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
