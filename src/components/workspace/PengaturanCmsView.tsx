@@ -340,6 +340,50 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
             </button>
           </div>
 
+          <div className="md:col-span-3 bg-teal-950 text-white rounded-xl p-6 space-y-4 shadow-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-teal-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-teal-800 text-amber-300 flex items-center justify-center font-bold">
+                  ☁️
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">Panduan Sinkronisasi Real-Time Lintas Perangkat</h3>
+                  <p className="text-xs text-teal-200">Teknologi Google Cloud Firestore Live `onSnapshot`</p>
+                </div>
+              </div>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${cloudMode ? 'bg-teal-800 text-amber-300 border border-teal-600' : 'bg-amber-950 text-amber-300 border border-amber-800'}`}>
+                <span className={`w-2 h-2 rounded-full ${cloudMode ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                {cloudMode ? 'Cloud Realtime Aktif (Multi-Perangkat)' : 'Mode Lokal (Belum Terhubung Cloud)'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-teal-100 leading-relaxed">
+              <div className="bg-teal-900/60 p-4 rounded-lg border border-teal-800/80 space-y-1.5">
+                <p className="font-bold text-white flex items-center gap-1.5">
+                  <span>1.</span> Masuk dengan Akun Google
+                </p>
+                <p className="text-teal-200">
+                  Gunakan tombol <strong className="text-white">Masuk Ruang Kerja</strong> dan pilih akun Google yang telah didaftarkan oleh Super Admin di menu Manajemen Akun.
+                </p>
+              </div>
+              <div className="bg-teal-900/60 p-4 rounded-lg border border-teal-800/80 space-y-1.5">
+                <p className="font-bold text-white flex items-center gap-1.5">
+                  <span>2.</span> Perubahan Langsung Seragam
+                </p>
+                <p className="text-teal-200">
+                  Setiap pembaruan data pegawai, formasi ABK, cuti, mutasi, atau KGB di satu komputer akan langsung tampil di semua perangkat (Dinas, Labkesda, Puskesmas) seketika.
+                </p>
+              </div>
+              <div className="bg-teal-900/60 p-4 rounded-lg border border-teal-800/80 space-y-1.5">
+                <p className="font-bold text-white flex items-center gap-1.5">
+                  <span>3.</span> Tanpa Tombol Refresh Manual
+                </p>
+                <p className="text-teal-200">
+                  Berkat kanal komunikasi real-time, layar perangkat lain otomatis memperbarui data tanpa operator perlu melakukan muat ulang halaman.
+                </p>
+              </div>
+            </div>
+          </div>
+
           {currentUser.role === 'super_admin' && (
             <div className={`md:col-span-3 border rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${cloudMode ? 'bg-teal-50/70 border-teal-200' : 'bg-amber-50/80 border-amber-300'}`}>
               <div className="flex items-start gap-3">
