@@ -38,6 +38,7 @@ import {
 } from '../../utils/calculations';
 import { getDocumentBadgeSummary } from '../../utils/driveEcosystem';
 import { exportDukExcel } from '../../utils/excel';
+import { VerifiedDocBadges } from '../common/VerifiedDocBadges';
 import { PrintDocumentModal } from '../modals/PrintDocumentModal';
 import { SupportingDocsModal } from '../modals/SupportingDocsModal';
 
@@ -344,9 +345,20 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                 <tbody className="divide-y divide-slate-100">
                   {kpCandidates.map(({ emp, nextDate, nextGol, sisaHari }) => (
                     <tr key={emp.id} className="hover:bg-slate-50/80">
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4 min-w-[220px]">
                         <p className="font-semibold text-slate-900">{emp.nama}</p>
                         <p className="font-mono text-[11px] text-slate-500 tabular-nums">{emp.nip}</p>
+                        <VerifiedDocBadges
+                          employee={emp}
+                          maxItems={2}
+                          onClickCategory={(kategori) =>
+                            setDocsInspectMeta({
+                              empId: emp.id,
+                              focusCategory: kategori,
+                              title: `Verifikasi Berkas ${kategori} · ${emp.nama}`,
+                            })
+                          }
+                        />
                       </td>
                       <td className="py-3 px-4 text-slate-700">{emp.tempatBertugas}</td>
                       <td className="py-3 px-4 font-mono">

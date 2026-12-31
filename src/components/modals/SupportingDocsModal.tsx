@@ -73,7 +73,7 @@ export const SupportingDocsModal: React.FC<SupportingDocsModalProps> = ({
       aria-modal="true"
       aria-labelledby="supporting-docs-modal-title"
     >
-      <div className="bg-white max-w-5xl w-full rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto">
+      <div className="bg-white max-w-6xl w-[96vw] rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto">
         <div className="px-6 py-4 bg-teal-900 text-white flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
             <h3 id="supporting-docs-modal-title" className="text-sm sm:text-base font-bold truncate">
@@ -271,7 +271,9 @@ export const SupportingDocsModal: React.FC<SupportingDocsModalProps> = ({
                           ) : (
                             <AlertTriangle className="w-3.5 h-3.5" />
                           )}
-                          {activeDoc.scanResult.statusKecocokan}
+                          {activeDoc.scanResult.statusKecocokan === 'Cocok'
+                            ? 'Berkas Terverifikasi'
+                            : activeDoc.scanResult.statusKecocokan}
                         </span>
                       </div>
 
@@ -285,46 +287,66 @@ export const SupportingDocsModal: React.FC<SupportingDocsModalProps> = ({
                         </p>
                       )}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 bg-white border border-slate-200 rounded-lg p-3">
-                        <div className="min-w-0">
-                          <p className="text-[10px] text-slate-500">Jenis Dokumen</p>
-                          <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 bg-slate-100/60 border border-slate-200 rounded-xl p-3">
+                        <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            Jenis Dokumen
+                          </p>
+                          <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere] mt-0.5">
                             {activeDoc.scanResult.jenisDokumen}
                           </p>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-[10px] text-slate-500">Nomor Surat / SK</p>
-                          <p className="font-mono font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                        <div className="min-w-0 sm:col-span-2 xl:col-span-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            Nomor Surat / SK / SIP / STR
+                          </p>
+                          <p className="font-mono font-semibold text-slate-900 break-all mt-0.5 leading-relaxed">
                             {activeDoc.scanResult.nomorSurat || '-'}
                           </p>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-[10px] text-slate-500">TMT / Tanggal Berlaku</p>
-                          <p className="font-mono font-semibold text-teal-800">
+                        <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            Tanggal Surat
+                          </p>
+                          <p className="font-mono font-semibold text-slate-900 mt-0.5">
+                            {activeDoc.scanResult.tanggalSurat ? formatIndoDate(activeDoc.scanResult.tanggalSurat) : '-'}
+                          </p>
+                        </div>
+                        <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            TMT / Tanggal Berlaku
+                          </p>
+                          <p className="font-mono font-semibold text-teal-800 mt-0.5">
                             {activeDoc.scanResult.tmtBerlaku ? formatIndoDate(activeDoc.scanResult.tmtBerlaku) : '-'}
                           </p>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-[10px] text-slate-500">Berlaku Sampai / Selesai</p>
-                          <p className="font-mono font-semibold text-slate-900">
+                        <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            Berlaku Sampai / Selesai
+                          </p>
+                          <p className="font-mono font-semibold text-slate-900 mt-0.5">
                             {activeDoc.scanResult.periodeBerakhir ? formatIndoDate(activeDoc.scanResult.periodeBerakhir) : '-'}
                           </p>
                         </div>
-                        <div className="min-w-0 sm:col-span-2 xl:col-span-2">
-                          <p className="text-[10px] text-slate-500">Nama / NIP / Gol. Tertera</p>
-                          <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                        <div className="min-w-0 sm:col-span-2 xl:col-span-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            Nama / NIP / Gol. Tertera
+                          </p>
+                          <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere] mt-0.5">
                             {activeDoc.scanResult.namaTertera || '-'}
                           </p>
-                          <p className="font-mono text-[10px] text-slate-500 break-words [overflow-wrap:anywhere]">
+                          <p className="font-mono text-[11px] text-slate-500 break-all mt-0.5">
                             {activeDoc.scanResult.nipTertera || '-'}
                             {activeDoc.scanResult.golonganTertera ? ` · Gol. ${activeDoc.scanResult.golonganTertera}` : ''}
                             {activeDoc.scanResult.pangkatTertera ? ` (${activeDoc.scanResult.pangkatTertera})` : ''}
                           </p>
                         </div>
                         {(activeDoc.scanResult.statusKepegawaianTertera || activeDoc.scanResult.mkgTertera) && (
-                          <div className="min-w-0">
-                            <p className="text-[10px] text-slate-500">Status / MKG</p>
-                            <p className="font-semibold text-slate-900 break-words">
+                          <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                              Status / MKG
+                            </p>
+                            <p className="font-semibold text-slate-900 break-words mt-0.5">
                               {[
                                 activeDoc.scanResult.statusKepegawaianTertera,
                                 activeDoc.scanResult.mkgTertera ? `MKG ${activeDoc.scanResult.mkgTertera}` : '',
@@ -335,13 +357,15 @@ export const SupportingDocsModal: React.FC<SupportingDocsModalProps> = ({
                           </div>
                         )}
                         {(activeDoc.scanResult.jabatanTertera || activeDoc.scanResult.unitKerjaTertera) && (
-                          <div className="min-w-0 sm:col-span-2 xl:col-span-2">
-                            <p className="text-[10px] text-slate-500">Jabatan &amp; Unit Kerja</p>
-                            <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                          <div className="min-w-0 sm:col-span-2 xl:col-span-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                              Jabatan &amp; Unit Kerja
+                            </p>
+                            <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere] mt-0.5">
                               {activeDoc.scanResult.jabatanTertera || '-'}
                             </p>
                             {activeDoc.scanResult.unitKerjaTertera && (
-                              <p className="text-[10px] text-slate-600 break-words [overflow-wrap:anywhere]">
+                              <p className="text-[11px] text-slate-600 break-words [overflow-wrap:anywhere] mt-0.5">
                                 {activeDoc.scanResult.unitKerjaTertera}
                               </p>
                             )}
@@ -349,9 +373,11 @@ export const SupportingDocsModal: React.FC<SupportingDocsModalProps> = ({
                         )}
                         {(Number(activeDoc.scanResult.gajiBaruTertera) > 0 ||
                           Number(activeDoc.scanResult.gajiLamaTertera) > 0) && (
-                          <div className="min-w-0">
-                            <p className="text-[10px] text-slate-500">Nominal Gaji Terbaca</p>
-                            <p className="font-mono font-bold text-teal-800 tabular-nums">
+                          <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                              Nominal Gaji Terbaca
+                            </p>
+                            <p className="font-mono font-bold text-teal-800 tabular-nums mt-0.5">
                               {formatCurrencyIdr(Number(activeDoc.scanResult.gajiBaruTertera) || 0)}
                             </p>
                             {Number(activeDoc.scanResult.gajiLamaTertera) > 0 && (
@@ -362,9 +388,11 @@ export const SupportingDocsModal: React.FC<SupportingDocsModalProps> = ({
                           </div>
                         )}
                         {activeDoc.scanResult.pejabatPenandatangan && (
-                          <div className="min-w-0 sm:col-span-2 xl:col-span-2">
-                            <p className="text-[10px] text-slate-500">Pejabat Penandatangan</p>
-                            <p className="font-medium text-slate-800 break-words [overflow-wrap:anywhere]">
+                          <div className="min-w-0 sm:col-span-2 xl:col-span-3 rounded-lg border border-slate-200 bg-white p-2.5">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                              Pejabat Penandatangan
+                            </p>
+                            <p className="font-medium text-slate-800 break-words [overflow-wrap:anywhere] mt-0.5">
                               {activeDoc.scanResult.pejabatPenandatangan}
                             </p>
                           </div>

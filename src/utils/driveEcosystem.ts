@@ -491,3 +491,59 @@ export function getDocumentBadgeSummary(emp?: Employee | null): EmployeeDocument
     byCategory,
   };
 }
+
+export interface DocumentStatusBadgeItem {
+  kategori: DocumentCategory;
+  count: number;
+  status: 'verified' | 'mismatch' | 'pending';
+  label: string;
+}
+
+/**
+ * Returns compact per-category verification badges to display directly alongside
+ * an employee's name in Master Pegawai, Keuangan, and Layanan ASN tables.
+ */
+export function getEmployeeDocumentStatusBadges(
+  emp?: Employee | null
+): DocumentStatusBadgeItem[] {
+  const docs = emp?.dokumenPendukung || [];
+  if (docs.length === 0) return [];
+
+  const summary = getDocumentBadgeSummary(emp);
+  const categories = Object.keys(summary.byCategory) as DocumentCategory[];
+  const items: DocumentStatusBadgeItem[] = [];
+
+  for (const kategori of categories) {
+    const list = summary.byCategory[kategori];
+    if (!list || list.length === 0) continue;
+
+    const hasVerified = list.some((d) => d.scanResult?.statusKecocokan === 'Cocok');
+    const hasMismatch = list.some((d) => d.scanResult?.statusKecocokan === 'Tidak Sesuai');
+
+    if (hasVerified) {
+      items.push({
+        kategori,
+        count: list.length,
+        status: 'verified',
+        label: `${kategori} · Berkas Terverifikasi`,
+      });
+    } else if (hasMismatch) {
+      items.push({
+        kategori,
+        count: list.length,
+        status: 'mismatch',
+        label: `${kategori} · Tidak Sesuai`,
+      });
+    } else {
+      items.push({
+        kategori,
+        count: list.length,
+        status: 'pending',
+        label: `${kategori} · Perlu Verifikasi`,
+      });
+    }
+  }
+
+  return items;
+}
+

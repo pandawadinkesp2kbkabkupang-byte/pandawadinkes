@@ -17,7 +17,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { AbkPosition, AppSettings, ClusterType, Employee, EmployeeStatus, ServiceSubTab, UserRole, WorkspaceSection } from '../../types';
+import { AbkPosition, AppSettings, ClusterType, DocumentCategory, Employee, EmployeeStatus, ServiceSubTab, UserRole, WorkspaceSection } from '../../types';
 import { UNITS } from '../../data/units';
 import { buildUnifiedJabatanOptions } from '../../data/jabatanCatalog';
 import {
@@ -45,7 +45,13 @@ import {
   exportEmployeesRoundTrip,
   importEmployeesFromExcel,
 } from '../../utils/excel';
-import { getDocumentBadgeSummary, isValidDriveUrl, normalizeDriveUrl } from '../../utils/driveEcosystem';
+import {
+  getDocumentBadgeSummary,
+  getEmployeeDocumentStatusBadges,
+  isValidDriveUrl,
+  normalizeDriveUrl,
+} from '../../utils/driveEcosystem';
+import { VerifiedDocBadges } from '../common/VerifiedDocBadges';
 import { PrintDocType, PrintDocumentModal } from '../modals/PrintDocumentModal';
 import { SupportingDocsModal } from '../modals/SupportingDocsModal';
 import { SupportingDocsEditorSection } from './SupportingDocsEditorSection';
@@ -140,6 +146,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
   // Modals
   const [profileEmpId, setProfileEmpId] = useState<string | null>(null);
   const [docsViewerEmpId, setDocsViewerEmpId] = useState<string | null>(null);
+  const [docsViewerFocus, setDocsViewerFocus] = useState<DocumentCategory | undefined>(undefined);
   const [printTarget, setPrintTarget] = useState<{ emp: Employee; doc: PrintDocType } | null>(null);
   const profileEmp = useMemo(
     () => (profileEmpId ? employees.find((e) => e.id === profileEmpId) || null : null),
@@ -283,10 +290,19 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
       driveFolderUrl: rawFolder,
       dokumenPendukung: docs,
     };
+    const verifiedCats = getEmployeeDocumentStatusBadges({
+      ...editTarget,
+      ...patch,
+    } as Employee)
+      .filter((b) => b.status === 'verified')
+      .map((b) => b.kategori);
+
     onUpdateEmployee(
       editTarget.id,
       patch,
-      `Pembaruan data pegawai${docs.length > 0 ? ` (${docs.length} berkas dukung)` : ''}`
+      verifiedCats.length > 0
+        ? `Pembaruan data pegawai · ${verifiedCats.join(', ')}: Berkas Terverifikasi`
+        : `Pembaruan data pegawai${docs.length > 0 ? ` (${docs.length} berkas dukung)` : ''}`
     );
     setEditTarget(null);
   };
@@ -729,7 +745,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                     <td className="py-2.5 px-3 font-mono tabular-nums text-slate-500">
                       {(safePage - 1) * (pageSize || filtered.length) + idx + 1}
                     </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">
+                    <td className="py-2.5 px-3 min-w-[230px]">
                       <button
                         type="button"
                         onClick={() => setProfileEmpId(emp.id)}
@@ -737,19 +753,30 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                       >
                         {emp.nama}
                       </button>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-[11px] text-slate-500 whitespace-nowrap">
                         {emp.statusKepegawaian}
                         {tubelActive ? ' · Tubel Aktif' : ''}
                         {(emp.dokumenPendukung?.length || 0) > 0 && (
                           <button
                             type="button"
-                            onClick={() => setDocsViewerEmpId(emp.id)}
+                            onClick={() => {
+                              setDocsViewerFocus(undefined);
+                              setDocsViewerEmpId(emp.id);
+                            }}
                             className="ml-1.5 inline-flex items-center gap-0.5 text-teal-700 font-semibold hover:underline"
                           >
                             · {emp.dokumenPendukung?.length} Berkas
                           </button>
                         )}
                       </span>
+                      <VerifiedDocBadges
+                        employee={emp}
+                        maxItems={3}
+                        onClickCategory={(kategori) => {
+                          setDocsViewerFocus(kategori);
+                          setDocsViewerEmpId(emp.id);
+                        }}
+                      />
                     </td>
                     <td className="py-2.5 px-3 font-mono tabular-nums whitespace-nowrap text-slate-700">
                       {formatIndoDate(emp.tanggalLahir)}
@@ -1060,38 +1087,16 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                       </div>
                     </div>
                     {docSummary.total > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {(profileEmp.dokumenPendukung || []).slice(0, 4).map((d) => (
-                          <div
-                            key={d.id}
-                            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
-                          >
-                            {d.previewThumbDataUrl && (
-                              <img
-                                src={d.previewThumbDataUrl}
-                                alt={d.namaBerkas}
-                                className="w-6 h-6 rounded object-cover"
-                              />
-                            )}
-                            <span className="font-medium text-slate-800 max-w-[140px] truncate">
-                              {d.kategoriDokumen}
-                            </span>
-                            {d.scanResult && (
-                              <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                  d.scanResult.statusKecocokan === 'Cocok'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : d.scanResult.statusKecocokan === 'Tidak Sesuai'
-                                      ? 'bg-red-100 text-red-800'
-                                      : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                {d.scanResult.statusKecocokan}
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                      <VerifiedDocBadges
+                        employee={profileEmp}
+                        maxItems={8}
+                        onClickCategory={(kategori) => {
+                          const targetId = profileEmp.id;
+                          setProfileEmpId(null);
+                          setDocsViewerFocus(kategori);
+                          setDocsViewerEmpId(targetId);
+                        }}
+                      />
                     ) : (
                       <p className="text-slate-500">
                         Belum ada berkas SK KGB, Izin Belajar, atau Cuti yang diunggah. Klik Edit Data Lengkap untuk menambahkan berkas.
@@ -1153,7 +1158,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
         >
           <form
             onSubmit={handleEditSubmit}
-            className="bg-white max-w-4xl w-full rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto"
+            className="bg-white max-w-6xl w-[96vw] rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto"
           >
             {/* Sticky Modal Header */}
             <div className="px-6 py-4 bg-teal-900 text-white flex items-center justify-between gap-4 shrink-0">
@@ -2056,7 +2061,11 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
       {docsViewerEmp && (
         <SupportingDocsModal
           employee={docsViewerEmp}
-          onClose={() => setDocsViewerEmpId(null)}
+          focusCategory={docsViewerFocus}
+          onClose={() => {
+            setDocsViewerEmpId(null);
+            setDocsViewerFocus(undefined);
+          }}
           onOpenEdit={(emp) => openEditModal(emp)}
         />
       )}

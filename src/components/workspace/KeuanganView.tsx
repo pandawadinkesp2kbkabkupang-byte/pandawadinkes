@@ -11,6 +11,7 @@ import {
 } from '../../utils/calculations';
 import { getDocumentBadgeSummary } from '../../utils/driveEcosystem';
 import { exportCsvFile } from '../../utils/csvExport';
+import { VerifiedDocBadges } from '../common/VerifiedDocBadges';
 import { PrintDocumentModal } from '../modals/PrintDocumentModal';
 import { SupportingDocsModal } from '../modals/SupportingDocsModal';
 
@@ -267,12 +268,17 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                 const nomorNota = synced?.nomorNota || `822.3/${emp.no.toString().padStart(3, '0')}/UMPEG-DINKES/${cutOffYear}`;
                 return (
                   <tr key={emp.id} className="hover:bg-slate-50/80">
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-4 min-w-[220px]">
                       <p className="font-semibold text-slate-900">{emp.nama}</p>
                       <p className="font-mono text-[11px] text-slate-500 tabular-nums">
                         {emp.nip} · Gol. {emp.golRuang}
                       </p>
-                      <p className="text-[11px] text-slate-600 truncate max-w-[210px]">{emp.jabatan}</p>
+                      <p className="text-[11px] text-slate-600 truncate max-w-[230px]">{emp.jabatan}</p>
+                      <VerifiedDocBadges
+                        employee={emp}
+                        maxItems={2}
+                        onClickCategory={() => setDocsInspectEmpId(emp.id)}
+                      />
                     </td>
                     <td className="py-3 px-4 text-slate-700 max-w-[180px] truncate">{emp.tempatBertugas}</td>
                     <td className="py-3 px-4 font-mono tabular-nums whitespace-nowrap">

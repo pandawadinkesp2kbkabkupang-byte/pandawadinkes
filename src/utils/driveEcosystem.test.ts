@@ -4,6 +4,7 @@ import {
   buildDriveFolderSpec,
   extractDriveFileId,
   getDocumentBadgeSummary,
+  getEmployeeDocumentStatusBadges,
   getImpactedPandawaMenus,
   inferDocumentCategory,
   isValidDriveUrl,
@@ -253,4 +254,72 @@ test('mapScanToEmployeePatch applies SK CPNS/PPPK fields without overwriting ide
   assert.equal(patch.pendidikan, 'S1 Profesi');
   assert.equal(patch.jurusan, 'Apoteker');
   assert.equal(patch.gajiPokok, 2903600);
+});
+
+test('getEmployeeDocumentStatusBadges returns Berkas Terverifikasi, Tidak Sesuai, and Perlu Verifikasi per category', () => {
+  const badges = getEmployeeDocumentStatusBadges({
+    ...SAMPLE_EMP,
+    dokumenPendukung: [
+      {
+        id: 'd-sip',
+        namaBerkas: 'SIP_YES.pdf',
+        mimeType: 'application/pdf',
+        ukuranByte: 1000,
+        kategoriDokumen: 'STR/SIP',
+        tanggalUnggah: '2027-01-01',
+        scanResult: {
+          jenisDokumen: 'SIP',
+          kategoriTerdeteksi: 'STR/SIP',
+          nomorSurat: '96/B.16a/31.73.07.1003.M01.SP.241/4/TM.09.74/e/2024',
+          tanggalSurat: '2024-05-27',
+          tmtBerlaku: '2024-05-27',
+          periodeBerakhir: '2029-05-27',
+          namaTertera: SAMPLE_EMP.nama,
+          nipTertera: SAMPLE_EMP.nip,
+          ringkasanValidator: 'Terverifikasi',
+          statusKecocokan: 'Cocok',
+          catatanKecocokan: 'Cocok',
+          poinValidasi: [],
+          scannedAt: '2027-01-01T00:00:00Z',
+        },
+      },
+      {
+        id: 'd-cpns',
+        namaBerkas: 'SK_CPNS_LAIN.pdf',
+        mimeType: 'application/pdf',
+        ukuranByte: 1000,
+        kategoriDokumen: 'SK CPNS/PPPK',
+        tanggalUnggah: '2027-01-01',
+        scanResult: {
+          jenisDokumen: 'SK CPNS',
+          kategoriTerdeteksi: 'SK CPNS/PPPK',
+          nomorSurat: '813/01',
+          tanggalSurat: '2025-05-01',
+          tmtBerlaku: '2025-05-01',
+          periodeBerakhir: '',
+          namaTertera: 'ORANG LAIN',
+          nipTertera: '199605222025061002',
+          ringkasanValidator: 'Tidak cocok',
+          statusKecocokan: 'Tidak Sesuai',
+          catatanKecocokan: 'Beda NIP',
+          poinValidasi: [],
+          scannedAt: '2027-01-01T00:00:00Z',
+        },
+      },
+      {
+        id: 'd-kgb',
+        namaBerkas: 'SK_KGB.pdf',
+        mimeType: 'application/pdf',
+        ukuranByte: 1000,
+        kategoriDokumen: 'SK KGB',
+        tanggalUnggah: '2027-01-01',
+      },
+    ],
+  });
+
+  const byCat = Object.fromEntries(badges.map((b) => [b.kategori, b]));
+  assert.equal(byCat['STR/SIP']?.status, 'verified');
+  assert.equal(byCat['STR/SIP']?.label, 'STR/SIP · Berkas Terverifikasi');
+  assert.equal(byCat['SK CPNS/PPPK']?.status, 'mismatch');
+  assert.equal(byCat['SK KGB']?.status, 'pending');
 });
