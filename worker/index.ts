@@ -30,7 +30,8 @@ export default {
       }
       try {
         const body: any = await request.json();
-        const rawBase64 = (body.base64 || body.fileData || "").replace(/^data:[^;]+;base64,/, "");
+        const candidate = body.base64 || body.fileData || body.dataUrl || body.data || body.image || body.file || body.content || Object.values(body).find((v: any) => typeof v === "string" && v.length > 200) || "";
+        const rawBase64 = String(candidate).replace(/^data:[^;]+;base64,/, "");
         const mimeType = body.mimeType || "application/pdf";
         if (!rawBase64) {
           return Response.json({ ok: false, error: "Data file kosong." }, { status: 400 });
