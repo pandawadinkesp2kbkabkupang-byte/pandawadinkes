@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Edit3,
   ExternalLink,
   FileCheck2,
   FileText,
@@ -71,6 +72,15 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
   );
   const [scanningDocIds, setScanningDocIds] = useState<Record<string, boolean>>({});
   const [scanErrors, setScanErrors] = useState<Record<string, string>>({});
+  const [autoScanOnUpload, setAutoScanOnUpload] = useState(true);
+  const [showManualForm, setShowManualForm] = useState(false);
+  const [manualDraft, setManualDraft] = useState({
+    nomorSurat: '',
+    golRuang: '',
+    tmtBerlaku: '',
+    gajiLama: '',
+    gajiBaru: '',
+  });
   const [copiedPath, setCopiedPath] = useState(false);
   const [activeFullPreview, setActiveFullPreview] = useState<string | null>(null);
 
@@ -217,9 +227,15 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
     updateDocsList(nextList);
     setSelectedDocId(added[0].doc.id);
 
-    // Automatically run AI validator scan sequentially for newly added documents
-    for (const item of added) {
-      await runScanForDoc(item.doc, item.dataUrl);
+    if (autoScanOnUpload) {
+      // Automatically run AI validator scan sequentially for newly added documents
+      for (const item of added) {
+        await runScanForDoc(item.doc, item.dataUrl);
+      }
+    } else {
+      onToast(
+        `${added.length} berkas dilampirkan tanpa scan AI. Gunakan "Input Manual SK" atau klik "Pindai Otomatis" kapan saja.`
+      );
     }
   };
 
@@ -241,6 +257,64 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
     }
     onChangeForm((prev) => ({ ...prev, ...patch }));
     onToast('Data hasil scan otomatis diterapkan ke formulir pegawai.');
+  };
+
+  const openManualEntry = (docItem: SupportingDocument) => {
+    const existing = docItem.scanResult;
+    setManualDraft({
+      nomorSurat: existing?.nomorSurat && existing.nomorSurat !== '-' ? existing.nomorSurat : '',
+      golRuang: existing?.golonganTertera || formState.golRuang || employee.golRuang || '',
+      tmtBerlaku: existing?.tmtBerlaku || formState.tmtKgbTerakhir || employee.tmtKgbTerakhir || '',
+      gajiLama: String(existing?.gajiLamaTertera || formState.gajiPokok || employee.gajiPokok || ''),
+      gajiBaru: String(existing?.gajiBaruTertera || ''),
+    });
+    setShowManualForm(true);
+  };
+
+  const handleSaveManualEntry = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeDoc) return;
+    const gajiLamaNum = Math.max(0, Math.round(Number(manualDraft.gajiLama) || 0));
+    const gajiBaruNum = Math.max(0, Math.round(Number(manualDraft.gajiBaru) || 0));
+    const golClean = manualDraft.golRuang.trim();
+    const manualResult: DocumentScanResult = {
+      jenisDokumen: `Input Manual · ${activeDoc.kategoriDokumen}`,
+      kategoriTerdeteksi: activeDoc.kategoriDokumen,
+      nomorSurat: manualDraft.nomorSurat.trim() || '-',
+      tanggalSurat: '',
+      tmtBerlaku: manualDraft.tmtBerlaku.trim(),
+      periodeBerakhir: '',
+      namaTertera: formState.nama || employee.nama,
+      nipTertera: formState.nip || employee.nip,
+      golonganTertera: golClean,
+      gajiLamaTertera: gajiLamaNum,
+      gajiBaruTertera: gajiBaruNum,
+      ringkasanValidator: 'Data SK diinput manual oleh operator dan dilampirkan bersama berkas asli.',
+      statusKecocokan: 'Perlu Verifikasi',
+      catatanKecocokan: 'Hasil input manual (tanpa pemindaian AI). Periksa kesesuaian dengan lampiran.',
+      poinValidasi: [
+        manualDraft.nomorSurat.trim() ? `Nomor SK: ${manualDraft.nomorSurat.trim()}` : 'Nomor SK belum diisi',
+        golClean ? `Golongan: ${golClean}` : 'Golongan belum diisi',
+        manualDraft.tmtBerlaku ? `TMT Berlaku: ${formatIndoDate(manualDraft.tmtBerlaku)}` : 'TMT belum diisi',
+      ],
+      saranPembaruan: {
+        tmtKgbTerakhir: activeDoc.kategoriDokumen === 'SK KGB' ? manualDraft.tmtBerlaku.trim() : '',
+        gajiPokok: gajiBaruNum > 0 ? gajiBaruNum : 0,
+        golRuang: golClean,
+        tmtPangkatTerakhir: activeDoc.kategoriDokumen === 'SK Pangkat' ? manualDraft.tmtBerlaku.trim() : '',
+      },
+      scannedAt: new Date().toISOString(),
+    };
+    updateDocsList(
+      docs.map((d) => (d.id === activeDoc.id ? { ...d, scanResult: manualResult } : d))
+    );
+    setScanErrors((prev) => {
+      const copy = { ...prev };
+      delete copy[activeDoc.id];
+      return copy;
+    });
+    setShowManualForm(false);
+    onToast(`Data manual untuk "${activeDoc.namaBerkas}" tersimpan. Klik "Terapkan ke Data Pegawai" bila ingin menyalin ke formulir.`);
   };
 
   return (
@@ -350,8 +424,18 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
           Unggah Foto / PDF / SK (Multi-Berkas)
         </button>
 
+        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={autoScanOnUpload}
+            onChange={(e) => setAutoScanOnUpload(e.target.checked)}
+            className="rounded border-slate-300 text-teal-700 focus:ring-teal-700/30"
+          />
+          Pindai AI otomatis saat unggah
+        </label>
+
         <span className="text-[11px] text-slate-500">
-          Mendukung JPG, PNG, WEBP, atau PDF (maks. 15 MB per berkas) · Scan berjalan otomatis
+          Mendukung JPG, PNG, WEBP, atau PDF (maks. 15 MB per berkas)
         </span>
       </div>
 
@@ -528,20 +612,123 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
                       {activeDoc.namaBerkas}
                     </h5>
                   </div>
-                  <button
-                    type="button"
-                    disabled={Boolean(scanningDocIds[activeDoc.id])}
-                    onClick={() => void runScanForDoc(activeDoc)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-700 text-teal-800 text-[11px] font-semibold hover:bg-teal-50 disabled:opacity-50"
-                  >
-                    {scanningDocIds[activeDoc.id] ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <ScanSearch className="w-3.5 h-3.5" />
-                    )}
-                    {scanningDocIds[activeDoc.id] ? 'Sedang Memindai...' : 'Pindai Otomatis'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openManualEntry(activeDoc)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-[11px] font-semibold hover:bg-slate-100"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Input Manual SK
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(scanningDocIds[activeDoc.id])}
+                      onClick={() => {
+                        setShowManualForm(false);
+                        void runScanForDoc(activeDoc);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-700 text-teal-800 text-[11px] font-semibold hover:bg-teal-50 disabled:opacity-50"
+                    >
+                      {scanningDocIds[activeDoc.id] ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ScanSearch className="w-3.5 h-3.5" />
+                      )}
+                      {scanningDocIds[activeDoc.id] ? 'Sedang Memindai...' : 'Pindai Otomatis'}
+                    </button>
+                  </div>
                 </div>
+
+                {showManualForm && (
+                  <form
+                    onSubmit={handleSaveManualEntry}
+                    className="rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 space-y-2.5 text-xs"
+                  >
+                    <p className="font-bold text-teal-900">
+                      Input Manual Data SK ({activeDoc.kategoriDokumen})
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                          Nomor SK / Surat
+                        </label>
+                        <input
+                          type="text"
+                          value={manualDraft.nomorSurat}
+                          onChange={(e) => setManualDraft((d) => ({ ...d, nomorSurat: e.target.value }))}
+                          placeholder="822.3/.../UMPEG-DINKES/2026"
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                          Golongan / Ruang
+                        </label>
+                        <input
+                          type="text"
+                          value={manualDraft.golRuang}
+                          onChange={(e) => setManualDraft((d) => ({ ...d, golRuang: e.target.value }))}
+                          placeholder="III/c atau IX"
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                          TMT Berlaku / TMT KGB Baru
+                        </label>
+                        <input
+                          type="date"
+                          value={manualDraft.tmtBerlaku}
+                          onChange={(e) => setManualDraft((d) => ({ ...d, tmtBerlaku: e.target.value }))}
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                          Gaji Pokok Lama (Rp)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={100}
+                          value={manualDraft.gajiLama}
+                          onChange={(e) => setManualDraft((d) => ({ ...d, gajiLama: e.target.value }))}
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-xs tabular-nums"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                          Gaji Pokok Baru (Rp)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={100}
+                          value={manualDraft.gajiBaru}
+                          onChange={(e) => setManualDraft((d) => ({ ...d, gajiBaru: e.target.value }))}
+                          placeholder="Contoh: 3569200"
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-xs tabular-nums"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowManualForm(false)}
+                        className="px-3 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 text-[11px] font-semibold hover:bg-slate-100"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-3.5 py-1 rounded-lg bg-teal-700 text-white text-[11px] font-bold hover:bg-teal-800"
+                      >
+                        Simpan Data Manual
+                      </button>
+                    </div>
+                  </form>
+                )}
 
                 {scanningDocIds[activeDoc.id] ? (
                   <div className="py-10 text-center space-y-2 text-xs text-slate-600">
@@ -613,12 +800,13 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
                         </span>
                       </div>
                       <div>
-                        <span className="block text-[10px] text-slate-500">Nama / NIP Tertera</span>
+                        <span className="block text-[10px] text-slate-500">Nama / NIP / Gol. Tertera</span>
                         <span className="font-semibold text-slate-900 block truncate">
                           {activeDoc.scanResult.namaTertera || '-'}
                         </span>
                         <span className="font-mono text-[10px] text-slate-500">
                           {activeDoc.scanResult.nipTertera || '-'}
+                          {activeDoc.scanResult.golonganTertera ? ` · Gol. ${activeDoc.scanResult.golonganTertera}` : ''}
                         </span>
                       </div>
                       {(Number(activeDoc.scanResult.gajiBaruTertera) > 0 ||
@@ -664,7 +852,10 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
                   </div>
                 ) : (
                   <div className="py-6 text-center space-y-2 text-xs text-slate-500">
-                    <p>Klik tombol <strong>Pindai Otomatis</strong> untuk membaca isi berkas ini.</p>
+                    <p>
+                      Klik <strong>Pindai Otomatis</strong> untuk membaca berkas dengan AI, atau klik{' '}
+                      <strong>Input Manual SK</strong> untuk mengisi nomor SK, golongan, TMT, dan gaji tanpa scan AI.
+                    </p>
                   </div>
                 )}
 

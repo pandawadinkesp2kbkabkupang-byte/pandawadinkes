@@ -46,6 +46,7 @@ export interface DocumentScanResult {
   periodeBerakhir: string;
   namaTertera: string;
   nipTertera: string;
+  golonganTertera?: string;
   gajiLamaTertera?: number;
   gajiBaruTertera?: number;
   ringkasanValidator: string;

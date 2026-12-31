@@ -69,6 +69,10 @@ const VALIDATOR_RESPONSE_SCHEMA = {
       type: 'string',
       description: 'NIP / NIPPPK yang tercantum pada dokumen.',
     },
+    golonganTertera: {
+      type: 'string',
+      description: 'Golongan/ruang yang tercantum pada SK (mis. III/c atau IX), atau "" jika tidak terlihat.',
+    },
     gajiLamaTertera: {
       type: 'number',
       description: 'Nominal gaji pokok lama (angka Rupiah tanpa titik) jika ada pada dokumen KGB, atau 0.',
@@ -120,6 +124,7 @@ const VALIDATOR_RESPONSE_SCHEMA = {
     'periodeBerakhir',
     'namaTertera',
     'nipTertera',
+    'golonganTertera',
     'gajiLamaTertera',
     'gajiBaruTertera',
     'ringkasanValidator',

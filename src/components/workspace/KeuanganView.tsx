@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Download, Paperclip, Printer, Search, Send, Wallet } from 'lucide-react';
+import { CheckCircle2, Download, Paperclip, Printer, RotateCcw, Search, Send, Wallet } from 'lucide-react';
 import { AppSettings, Employee, KgbSyncRecord, ServiceSubTab, WorkspaceSection } from '../../types';
+import { calculateOfficialKgbDetail } from '../../data/salaryTables';
 import {
-  calculateKgbSalary,
   daysBetweenIso,
   formatCurrencyIdr,
   formatIndoDate,
@@ -43,6 +43,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
   const [clusterFilter, setClusterFilter] = useState<'ALL' | 'DINKES' | 'UPTD'>('ALL');
   const [printTarget, setPrintTarget] = useState<{ emp: Employee; tmt: string; newSalary: number; nomor: string } | null>(null);
   const [docsInspectEmpId, setDocsInspectEmpId] = useState<string | null>(null);
+  const [editedSalaries, setEditedSalaries] = useState<Record<string, number>>({});
 
   const docsInspectEmp = useMemo(
     () => (docsInspectEmpId ? employees.find((e) => e.id === docsInspectEmpId) || null : null),
@@ -71,10 +72,35 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
       .map((emp) => {
         const nextTmt = getNextKgbDate(emp);
         const sisaHari = daysBetweenIso(cutOffDate, nextTmt);
-        const newSalary = calculateKgbSalary(emp.golRuang, emp.gajiPokok);
-        const delta = newSalary - emp.gajiPokok;
+        const kgbDetail = calculateOfficialKgbDetail({
+          golRuang: emp.golRuang,
+          currentSalary: emp.gajiPokok,
+          statusKepegawaian: emp.statusKepegawaian,
+          tmtCpns: emp.tmtCpns,
+          tmtKgbTerakhir: emp.tmtKgbTerakhir,
+          nextTmtKgb: nextTmt,
+        });
         const synced = kgbRecords.find((r) => r.employeeId === emp.id && r.tmtKgbBaru === nextTmt);
-        return { emp, nextTmt, sisaHari, newSalary, delta, synced };
+        const rowKey = `${emp.id}|${nextTmt}`;
+        const defaultSuggested =
+          synced && synced.gajiBaru > 0 ? synced.gajiBaru : kgbDetail.gajiBaru;
+        const hasManualOverride = Object.prototype.hasOwnProperty.call(editedSalaries, rowKey);
+        const newSalary = hasManualOverride
+          ? Math.max(0, Math.round(Number(editedSalaries[rowKey]) || 0))
+          : defaultSuggested;
+        const delta = newSalary - emp.gajiPokok;
+        return {
+          emp,
+          rowKey,
+          nextTmt,
+          sisaHari,
+          kgbDetail,
+          officialSalary: kgbDetail.gajiBaru,
+          hasManualOverride,
+          newSalary,
+          delta,
+          synced,
+        };
       })
       .filter((x) => {
         if (!x.nextTmt) return false;
@@ -86,7 +112,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
         return true;
       })
       .sort((a, b) => a.sisaHari - b.sisaHari);
-  }, [employees, kgbRecords, cutOffDate, filterDays, statusFilter, search, clusterFilter]);
+  }, [employees, kgbRecords, cutOffDate, filterDays, statusFilter, search, clusterFilter, editedSalaries]);
 
   const totalBudgetImpact = useMemo(
     () => candidates.reduce((sum, c) => sum + c.delta, 0),
@@ -96,14 +122,16 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
   const handleExportKgbCsv = () => {
     exportCsvFile(
       `Rekonsiliasi_KGB_Keuangan_${cutOffDate}.csv`,
-      ['Nama Pegawai', 'NIP', 'Jabatan', 'Golongan', 'Unit Kerja', 'TMT KGB Baru', 'Sisa Hari', 'Gaji Lama', 'Gaji Baru', 'Selisih', 'Status'],
-      candidates.map(({ emp, nextTmt, sisaHari, newSalary, delta, synced }) => [
+      ['Nama Pegawai', 'NIP', 'Jabatan', 'Golongan', 'Unit Kerja', 'TMT KGB Baru', 'MKG (Thn)', 'Acuan Regulasi', 'Sisa Hari', 'Gaji Lama', 'Gaji Baru', 'Selisih', 'Status'],
+      candidates.map(({ emp, nextTmt, kgbDetail, sisaHari, newSalary, delta, synced }) => [
         emp.nama,
         emp.nip,
         emp.jabatan,
         emp.golRuang,
         emp.tempatBertugas,
         nextTmt,
+        kgbDetail.mkgBaru ?? kgbDetail.mkgTabel,
+        kgbDetail.regulation,
         sisaHari,
         emp.gajiPokok,
         newSalary,
@@ -146,7 +174,9 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
         <div className="px-5 py-4 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900">Rekonsiliasi KGB &amp; Nota Pengantar Keuangan</h3>
-            <p className="text-xs text-slate-500">Perbandingan gaji pokok lama vs baru serta cetak nota resmi untuk bendahara gaji.</p>
+            <p className="text-xs text-slate-500">
+              Gaji baru otomatis mengacu tabel resmi PP 5/2024 (PNS) &amp; Perpres 11/2024 (PPPK) sesuai MKG, dan dapat diubah manual sebelum cetak atau pengesahan.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
@@ -232,7 +262,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {candidates.map(({ emp, nextTmt, sisaHari, newSalary, delta, synced }) => {
+              {candidates.map(({ emp, rowKey, nextTmt, sisaHari, kgbDetail, officialSalary, hasManualOverride, newSalary, delta, synced }) => {
                 const statusLabel = synced?.status || 'Siap Usul';
                 const nomorNota = synced?.nomorNota || `822.3/${emp.no.toString().padStart(3, '0')}/UMPEG-DINKES/${cutOffYear}`;
                 return (
@@ -254,11 +284,54 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
                       {formatCurrencyIdr(emp.gajiPokok)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-teal-800 whitespace-nowrap">
-                      {formatCurrencyIdr(newSalary)}
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <input
+                          type="number"
+                          min={0}
+                          step={100}
+                          aria-label={`Gaji baru ${emp.nama}`}
+                          value={newSalary}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.round(Number(e.target.value) || 0));
+                            setEditedSalaries((prev) => ({ ...prev, [rowKey]: val }));
+                          }}
+                          className={`w-32 px-2 py-1 text-right font-mono font-bold tabular-nums rounded-md border text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 ${
+                            hasManualOverride
+                              ? 'border-amber-400 bg-amber-50/70 text-amber-900'
+                              : 'border-slate-300 bg-white text-teal-800'
+                          }`}
+                        />
+                        {hasManualOverride && newSalary !== officialSalary && (
+                          <button
+                            type="button"
+                            title={`Kembalikan ke tabel resmi (${formatCurrencyIdr(officialSalary)})`}
+                            aria-label={`Reset gaji baru ${emp.nama}`}
+                            onClick={() =>
+                              setEditedSalaries((prev) => {
+                                const copy = { ...prev };
+                                delete copy[rowKey];
+                                return copy;
+                              })
+                            }
+                            className="p-1 rounded text-slate-400 hover:text-teal-800 hover:bg-teal-50"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+                        MKG {kgbDetail.mkgBaru ?? kgbDetail.mkgTabel} thn · {kgbDetail.regulation}
+                        {hasManualOverride ? ' · Manual' : ''}
+                      </p>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-amber-700 whitespace-nowrap">
-                      +{formatCurrencyIdr(delta)}
+                    <td
+                      className={`py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap ${
+                        delta < 0 ? 'text-red-700 font-semibold' : 'text-amber-700'
+                      }`}
+                    >
+                      {delta >= 0 ? '+' : ''}
+                      {formatCurrencyIdr(delta)}
                     </td>
                     <td className="py-3 px-4 font-semibold whitespace-nowrap text-slate-800">{statusLabel}</td>
                     <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">

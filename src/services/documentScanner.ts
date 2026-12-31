@@ -58,6 +58,7 @@ export async function scanDocumentWithAI(
     periodeBerakhir: String(data.periodeBerakhir || ''),
     namaTertera: String(data.namaTertera || '-'),
     nipTertera: String(data.nipTertera || '-'),
+    golonganTertera: String(data.golonganTertera || ''),
     gajiLamaTertera: Number(data.gajiLamaTertera) || 0,
     gajiBaruTertera: Number(data.gajiBaruTertera) || 0,
     ringkasanValidator: String(data.ringkasanValidator || 'Dokumen berhasil dipindai.'),

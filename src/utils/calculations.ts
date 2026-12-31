@@ -6,79 +6,17 @@ import {
   MutasiRecord,
 } from '../types';
 import { findOfficialAnjabEntry } from '../data/databaseAnjabAsli';
+import {
+  ALL_SALARY_GOLONGAN_ORDER,
+  OFFICIAL_PANGKAT_MAP,
+  calculateOfficialKgbDetail,
+  getDefaultSalaryByGolongan,
+  normalizeSalaryGolonganKey,
+} from '../data/salaryTables';
 
-export const GOLONGAN_ORDER = [
-  'I/a',
-  'I/b',
-  'I/c',
-  'I/d',
-  'II/a',
-  'II/b',
-  'II/c',
-  'II/d',
-  'III/a',
-  'III/b',
-  'III/c',
-  'III/d',
-  'IV/a',
-  'IV/b',
-  'IV/c',
-  'IV/d',
-  'IV/e',
-  'V',
-  'VII',
-  'IX',
-  'X',
-];
+export const GOLONGAN_ORDER: string[] = [...ALL_SALARY_GOLONGAN_ORDER];
 
-export const PANGKAT_BY_GOLONGAN: Record<string, string> = {
-  'I/a': 'Juru Muda',
-  'I/b': 'Juru Muda Tk. I',
-  'I/c': 'Juru',
-  'I/d': 'Juru Tk. I',
-  'II/a': 'Pengatur Muda',
-  'II/b': 'Pengatur Muda Tk. I',
-  'II/c': 'Pengatur',
-  'II/d': 'Pengatur Tk. I',
-  'III/a': 'Penata Muda',
-  'III/b': 'Penata Muda Tk. I',
-  'III/c': 'Penata',
-  'III/d': 'Penata Tk. I',
-  'IV/a': 'Pembina',
-  'IV/b': 'Pembina Tk. I',
-  'IV/c': 'Pembina Utama Muda',
-  'IV/d': 'Pembina Utama Madya',
-  'IV/e': 'Pembina Utama',
-  V: 'PPPK Gol. V',
-  VII: 'PPPK Gol. VII',
-  IX: 'PPPK Gol. IX',
-  X: 'PPPK Gol. X',
-};
-
-/** Simplified Indonesian PNS PP 5/2024 reference base salary by golongan */
-const BASE_SALARY_TABLE: Record<string, number> = {
-  'I/a': 1685700,
-  'I/b': 1840800,
-  'I/c': 1918700,
-  'I/d': 1999900,
-  'II/a': 2184000,
-  'II/b': 2385000,
-  'II/c': 2485900,
-  'II/d': 2591100,
-  'III/a': 2785700,
-  'III/b': 2903600,
-  'III/c': 3026400,
-  'III/d': 3154400,
-  'IV/a': 3287800,
-  'IV/b': 3426900,
-  'IV/c': 3571900,
-  'IV/d': 3723000,
-  'IV/e': 3880400,
-  V: 2511500,
-  VII: 2858800,
-  IX: 3203600,
-  X: 3339100,
-};
+export const PANGKAT_BY_GOLONGAN: Record<string, string> = { ...OFFICIAL_PANGKAT_MAP };
 
 const INDO_MONTHS: Record<string, number> = {
   jan: 0,
@@ -248,56 +186,60 @@ export function formatCurrencyIdr(value: number): string {
 }
 
 export function getNextGolongan(current: string): string | null {
-  const cur = String(current ?? '').trim();
+  const cur = normalizeSalaryGolonganKey(String(current ?? '').trim());
   const idx = GOLONGAN_ORDER.indexOf(cur);
   if (idx === -1 || idx >= GOLONGAN_ORDER.length - 1) return null;
-  // PNS ends at IV/e; PPPK jumps within V -> VII -> IX -> X
-  if (cur === 'IV/e' || cur === 'X') return null;
+  // PNS ends at IV/e; PPPK stops at XVII
+  if (cur === 'IV/e' || cur === 'XVII') return null;
   return GOLONGAN_ORDER[idx + 1];
 }
 
-export function calculateKgbSalary(golRuang: string, currentSalary: number): number {
-  const base = BASE_SALARY_TABLE[golRuang] ?? currentSalary;
-  const baseline = Math.max(currentSalary, base);
-  // Standard ~3.15% biennial salary step rounded to nearest Rp100
-  return Math.round((baseline * 1.0315) / 100) * 100;
+export function calculateKgbSalary(
+  golRuang: string,
+  currentSalary: number,
+  options?: {
+    statusKepegawaian?: Employee['statusKepegawaian'];
+    tmtCpns?: string;
+    tmtKgbTerakhir?: string;
+    nextTmtKgb?: string;
+    mkgBaruOverride?: number;
+  }
+): number {
+  return calculateOfficialKgbDetail({
+    golRuang,
+    currentSalary,
+    statusKepegawaian: options?.statusKepegawaian,
+    tmtCpns: options?.tmtCpns,
+    tmtKgbTerakhir: options?.tmtKgbTerakhir,
+    nextTmtKgb: options?.nextTmtKgb,
+    mkgBaruOverride: options?.mkgBaruOverride,
+  }).gajiBaru;
 }
 
 /**
- * Estimates baseline monthly salary from golongan & employment status when Excel import lacks explicit salary.
+ * Estimates baseline monthly salary from official PP 5/2024 / Perpres 11/2024 tables
+ * when Excel import or manual add lacks explicit salary.
  */
 export function estimateBaseSalary(
   golRuang: string,
-  statusKepegawaian: Employee['statusKepegawaian']
+  statusKepegawaian: Employee['statusKepegawaian'],
+  mkgYears = 0
 ): number {
-  if (statusKepegawaian === 'Non-ASN') return 1800000;
-  return BASE_SALARY_TABLE[golRuang] ?? 2903600;
+  return getDefaultSalaryByGolongan(golRuang, statusKepegawaian, mkgYears);
 }
 
 /**
- * Normalizes varied golongan formats (e.g., "II D", "II.D", "III-a", "Gol. IX")
- * into canonical PANDAWA values ("II/d", "III/a", "IX").
+ * Normalizes varied golongan formats (e.g., "II D", "II.D", "III-a", "Gol. IX", "PPPK XVII")
+ * into canonical PANDAWA values ("II/d", "III/a", "IX", "XVII").
  */
 export function normalizeGolonganInput(raw: string): string {
   const s = String(raw || '')
     .trim()
-    .replace(/^gol(?:ongan)?\.?\s*/i, '')
+    .replace(/^(?:pppk\s+)?gol(?:ongan)?\.?\s*/i, '')
     .replace(/\s+/g, ' ');
   if (!s || s === '-') return '';
 
-  // Roman numeral I..IV + separator (space, dot, dash, slash) + letter a..e
-  const pnsMatch = s.match(/^(I{1,3}|IV)\s*[/.\-\s]\s*([A-Ea-e])$/);
-  if (pnsMatch) {
-    return `${pnsMatch[1].toUpperCase()}/${pnsMatch[2].toLowerCase()}`;
-  }
-
-  // PPPK Roman golongan V, VII, IX, X
-  const pppkMatch = s.match(/^(V|VII|IX|X)$/i);
-  if (pppkMatch) {
-    return pppkMatch[1].toUpperCase();
-  }
-
-  return s;
+  return normalizeSalaryGolonganKey(s);
 }
 
 /**

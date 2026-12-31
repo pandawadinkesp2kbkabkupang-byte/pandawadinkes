@@ -38,6 +38,7 @@ import {
   normalizeJabatan,
   PANGKAT_BY_GOLONGAN,
 } from '../../utils/calculations';
+import { getDefaultSalaryByGolongan, getSalaryMatrixEntry } from '../../data/salaryTables';
 import {
   downloadExcelTemplate,
   exportDukExcel,
@@ -94,7 +95,7 @@ const EMPTY_FORM = (): Partial<Employee> => ({
   tmtPangkatTerakhir: '2023-04-01',
   strBerlakuSampai: '',
   kontrakBerakhir: '',
-  gajiPokok: 2903600,
+  gajiPokok: getDefaultSalaryByGolongan('III/a', 'PNS', 0),
   telepon: '',
 });
 
@@ -153,6 +154,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
     ...EMPTY_FORM(),
     tempatBertugas: assignedUnit || 'Puskesmas Tarus',
   }));
+  const [addSalaryTouched, setAddSalaryTouched] = useState(false);
   const [showBulkSpptModal, setShowBulkSpptModal] = useState(false);
   const [bulkUnit, setBulkUnit] = useState('Puskesmas Oepoli');
   const [bulkDate, setBulkDate] = useState(cutOffDate);
@@ -349,11 +351,15 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
       tmtPangkatTerakhir: addForm.tmtPangkatTerakhir || addForm.tmtCpns || cutOffDate,
       strBerlakuSampai: addForm.strBerlakuSampai || '',
       kontrakBerakhir: addForm.kontrakBerakhir || '',
-      gajiPokok: Number(addForm.gajiPokok) || 2903600,
+      gajiPokok:
+        Number(addForm.gajiPokok) > 0
+          ? Math.round(Number(addForm.gajiPokok))
+          : getDefaultSalaryByGolongan(gol, addForm.statusKepegawaian || 'PNS', 0),
       telepon: addForm.telepon || '',
     };
     onAddEmployee(newEmp);
     setShowAddModal(false);
+    setAddSalaryTouched(false);
     setAddForm({ ...EMPTY_FORM(), tempatBertugas: assignedUnit || 'Puskesmas Tarus' });
   };
 
@@ -1684,7 +1690,26 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                 <label className="block font-medium text-slate-700 mb-1">Status Kepegawaian</label>
                 <select
                   value={addForm.statusKepegawaian || 'PNS'}
-                  onChange={(e) => setAddForm((f) => ({ ...f, statusKepegawaian: e.target.value as EmployeeStatus }))}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value as EmployeeStatus;
+                    setAddForm((f) => {
+                      const nextGol =
+                        nextStatus === 'PPPK' && (!f.golRuang || f.golRuang.includes('/'))
+                          ? 'IX'
+                          : nextStatus === 'PNS' && f.golRuang && !f.golRuang.includes('/')
+                            ? 'III/a'
+                            : f.golRuang || (nextStatus === 'PPPK' ? 'IX' : 'III/a');
+                      return {
+                        ...f,
+                        statusKepegawaian: nextStatus,
+                        golRuang: nextGol,
+                        pangkat: PANGKAT_BY_GOLONGAN[nextGol] || f.pangkat,
+                        gajiPokok: addSalaryTouched
+                          ? f.gajiPokok
+                          : getDefaultSalaryByGolongan(nextGol, nextStatus, 0),
+                      };
+                    });
+                  }}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
                 >
                   <option value="PNS">PNS</option>
@@ -1699,9 +1724,40 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                   type="text"
                   list="golongan-catalog-list"
                   value={addForm.golRuang || ''}
-                  onChange={(e) => setAddForm((f) => ({ ...f, golRuang: e.target.value }))}
+                  onChange={(e) => {
+                    const nextGol = e.target.value;
+                    setAddForm((f) => ({
+                      ...f,
+                      golRuang: nextGol,
+                      pangkat: PANGKAT_BY_GOLONGAN[nextGol.trim()] || f.pangkat,
+                      gajiPokok: addSalaryTouched
+                        ? f.gajiPokok
+                        : getDefaultSalaryByGolongan(nextGol, f.statusKepegawaian || 'PNS', 0),
+                    }));
+                  }}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
                 />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Gaji Pokok Terakhir (Rp)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={100}
+                  value={addForm.gajiPokok ?? 0}
+                  onChange={(e) => {
+                    setAddSalaryTouched(true);
+                    setAddForm((f) => ({ ...f, gajiPokok: Number(e.target.value) }));
+                  }}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono tabular-nums"
+                />
+                <p className="text-[10px] text-teal-800 font-medium mt-0.5 tabular-nums">
+                  {formatCurrencyIdr(Number(addForm.gajiPokok) || 0)}
+                  {(() => {
+                    const mat = getSalaryMatrixEntry(addForm.golRuang || '', addForm.statusKepegawaian);
+                    return mat ? ` · Acuan ${mat.regulation}` : '';
+                  })()}
+                </p>
               </div>
               <div>
                 <label className="block font-medium text-slate-700 mb-1">Jabatan</label>

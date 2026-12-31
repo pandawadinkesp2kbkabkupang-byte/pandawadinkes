@@ -41,8 +41,15 @@ export const PrintDocumentModal: React.FC<PrintDocumentModalProps> = ({
   onClose,
 }) => {
   const today = new Date().toISOString().slice(0, 10);
-  const newSalary = extraMeta?.gajiBaru ?? calculateKgbSalary(employee.golRuang, employee.gajiPokok);
   const nextKgb = extraMeta?.tmt ?? getNextKgbDate(employee) ?? today;
+  const newSalary =
+    extraMeta?.gajiBaru ??
+    calculateKgbSalary(employee.golRuang, employee.gajiPokok, {
+      statusKepegawaian: employee.statusKepegawaian,
+      tmtCpns: employee.tmtCpns,
+      tmtKgbTerakhir: employee.tmtKgbTerakhir,
+      nextTmtKgb: nextKgb,
+    });
 
   return (
     <div

@@ -123,10 +123,10 @@ export function mapScanToEmployeePatch(
     patch.tmtPangkatTerakhir = scan.tmtBerlaku;
   }
 
-  if (saran.golRuang && saran.golRuang.trim()) {
-    const cleanGol = saran.golRuang.trim();
-    patch.golRuang = cleanGol;
-    patch.pangkat = saran.pangkat?.trim() || PANGKAT_BY_GOLONGAN[cleanGol] || emp.pangkat;
+  const resolvedGol = (saran.golRuang || scan.golonganTertera || '').trim();
+  if (resolvedGol) {
+    patch.golRuang = resolvedGol;
+    patch.pangkat = saran.pangkat?.trim() || PANGKAT_BY_GOLONGAN[resolvedGol] || emp.pangkat;
   }
 
   if (saran.strBerlakuSampai && ISO_DATE_RE.test(saran.strBerlakuSampai)) {

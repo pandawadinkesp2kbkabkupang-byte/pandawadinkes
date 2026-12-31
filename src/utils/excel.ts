@@ -13,6 +13,28 @@ import {
   sortDuk,
 } from './calculations';
 import { findUnitByName, findUnitOptionByName } from '../data/units';
+import { computeMkgYears } from '../data/salaryTables';
+
+/**
+ * Parses Rupiah / Excel salary strings accurately by stripping trailing
+ * 1–2 digit decimals (e.g., ",00", ".00", ",-") before removing thousand separators.
+ */
+export function parseSalaryNumber(raw: unknown): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw > 0 ? Math.round(raw) : 0;
+  }
+  const s = String(raw ?? '').trim();
+  if (!s || s === '-') return 0;
+  let cleaned = s
+    .replace(/^(?:rp|idr)\.?\s*/i, '')
+    .replace(/[,./]\s*-\s*$/, '')
+    .trim();
+  cleaned = cleaned.replace(/[.,]\d{1,2}$/, '');
+  const digitsOnly = cleaned.replace(/[^0-9]/g, '');
+  if (!digitsOnly) return 0;
+  const num = Number(digitsOnly);
+  return Number.isFinite(num) ? num : 0;
+}
 
 /** Standard 22-column Master Pegawai headers (including NIK, NPWP, Umur, SK Gaji Berkala, split Tubel & split SPPT) */
 export const STANDARD_MASTER_HEADERS = [
@@ -756,11 +778,17 @@ export function parseEmployeesFromWorkbook(
       parseUniversalDate(kontrakCell.text) ||
       (statusKepegawaian === 'PPPK' ? '2027-06-30' : '');
 
-    const rawGaji = Number(String(getCell(r, 'gajiPokok').text || '').replace(/[^0-9]/g, ''));
+    const gajiCell = getCell(r, 'gajiPokok');
+    const rawGaji =
+      typeof gajiCell.raw === 'number'
+        ? parseSalaryNumber(gajiCell.raw)
+        : parseSalaryNumber(gajiCell.text);
+    const mkgRefDate = refDateIso || new Date().toISOString().slice(0, 10);
+    const mkgYears = tmtCpns ? computeMkgYears(tmtCpns, mkgRefDate) ?? 0 : 0;
     const gajiPokok =
       Number.isFinite(rawGaji) && rawGaji >= 500000
         ? Math.min(100000000, rawGaji)
-        : estimateBaseSalary(golRuang, statusKepegawaian);
+        : estimateBaseSalary(golRuang, statusKepegawaian, mkgYears);
 
     const teleponRaw = cleanIdText(getCell(r, 'telepon').text);
     const is60 = /dokter|kepala dinas|sekretaris|kepala bidang|madya|utama/i.test(jabatan);

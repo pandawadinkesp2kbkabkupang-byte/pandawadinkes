@@ -868,7 +868,12 @@ export default function App() {
       (r) => r.employeeId === emp.id && r.tmtKgbBaru === nextTmt
     );
     const savedKgb: KgbSyncRecord = existing
-      ? { ...existing, status }
+      ? {
+          ...existing,
+          gajiLama: emp.gajiPokok,
+          gajiBaru: newSalary,
+          status,
+        }
       : {
           id: `kgb-${Date.now()}`,
           employeeId: emp.id,
