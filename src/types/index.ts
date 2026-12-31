@@ -30,10 +30,12 @@ export interface UnitWork {
 }
 
 export type DocumentCategory =
+  | 'SK CPNS/PPPK'
   | 'SK KGB'
+  | 'SK Pangkat'
+  | 'SK Mutasi/SPPT'
   | 'Izin/Tugas Belajar'
   | 'Surat Cuti'
-  | 'SK Pangkat'
   | 'STR/SIP'
   | 'Lainnya';
 
@@ -46,14 +48,29 @@ export interface DocumentScanResult {
   periodeBerakhir: string;
   namaTertera: string;
   nipTertera: string;
+  tanggalLahirTertera?: string;
+  jenisKelaminTertera?: 'L' | 'P' | '';
+  statusKepegawaianTertera?: 'PNS' | 'CPNS' | 'PPPK' | 'Non-ASN' | '';
   golonganTertera?: string;
+  pangkatTertera?: string;
+  jabatanTertera?: string;
+  unitKerjaTertera?: string;
+  pendidikanTertera?: string;
+  jurusanTertera?: string;
+  mkgTertera?: string;
+  pejabatPenandatangan?: string;
   gajiLamaTertera?: number;
   gajiBaruTertera?: number;
+  menuTerkait?: string[];
   ringkasanValidator: string;
   statusKecocokan: 'Cocok' | 'Perlu Verifikasi' | 'Tidak Sesuai';
   catatanKecocokan: string;
   poinValidasi: string[];
   saranPembaruan?: {
+    tanggalLahir?: string;
+    jenisKelamin?: 'L' | 'P' | '';
+    statusKepegawaian?: 'PNS' | 'CPNS' | 'PPPK' | 'Non-ASN' | '';
+    tmtCpns?: string;
     tmtKgbTerakhir?: string;
     gajiPokok?: number;
     tubelMulai?: string;
@@ -61,7 +78,14 @@ export interface DocumentScanResult {
     tmtPangkatTerakhir?: string;
     golRuang?: string;
     pangkat?: string;
+    jabatan?: string;
+    tempatBertugas?: string;
+    pendidikan?: string;
+    jurusan?: string;
     strBerlakuSampai?: string;
+    kontrakBerakhir?: string;
+    spptTanggal?: string;
+    spptAsal?: string;
     keterangan?: string;
   };
   scannedAt: string;

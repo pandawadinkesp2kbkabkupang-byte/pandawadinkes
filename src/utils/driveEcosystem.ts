@@ -82,9 +82,243 @@ export function buildDriveFolderSpec(emp: Pick<Employee, 'nama' | 'nip' | 'tempa
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const VALID_CATEGORIES = new Set<DocumentCategory>([
+  'SK CPNS/PPPK',
+  'SK KGB',
+  'SK Pangkat',
+  'SK Mutasi/SPPT',
+  'Izin/Tugas Belajar',
+  'Surat Cuti',
+  'STR/SIP',
+  'Lainnya',
+]);
+
+function normalizeNipDigits(raw?: string): string {
+  return String(raw ?? '').replace(/[^0-9]/g, '');
+}
+
+function stripTitlesAndNormalizeName(raw?: string): string {
+  return String(raw ?? '')
+    .toLowerCase()
+    .replace(/\b(drg?|prof|ns|skm|s\.?kep|s\.?ked|s\.?farm|s\.?gz|s\.?tr|s\.?sos|s\.?kom|s\.?ap|s\.?ip|s\.?pd|s\.?si|s\.?h|s\.?e|a\.?md|am\.?k|am\.?kg|am\.?keb|m\.?kes|m\.?si|m\.?m|m\.?h|apt|sp\.?\w+|h\.|hj\.)\.?/gi, ' ')
+    .replace(/[^a-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function namesLikelyMatch(a: string, b: string): boolean {
+  const na = stripTitlesAndNormalizeName(a);
+  const nb = stripTitlesAndNormalizeName(b);
+  if (!na || !nb) return true; // cannot judge if one side is empty
+  if (na === nb || na.includes(nb) || nb.includes(na)) return true;
+  const tokA = na.split(' ').filter((t) => t.length >= 3);
+  const tokB = new Set(nb.split(' ').filter((t) => t.length >= 3));
+  if (tokA.length === 0 || tokB.size === 0) return true;
+  const overlap = tokA.filter((t) => tokB.has(t)).length;
+  return overlap >= Math.min(2, Math.min(tokA.length, tokB.size));
+}
+
+function extractBirthDateFromNip18(nipDigits: string): string {
+  if (!/^\d{18}$/.test(nipDigits)) return '';
+  const yyyy = Number(nipDigits.slice(0, 4));
+  const mm = Number(nipDigits.slice(4, 6));
+  const dd = Number(nipDigits.slice(6, 8));
+  if (yyyy < 1945 || yyyy > 2015 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+  return `${String(yyyy)}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+}
+
+export function inferDocumentCategory(
+  rawCategory?: string,
+  jenisDokumen?: string,
+  fileName?: string
+): DocumentCategory {
+  const haystack = `${jenisDokumen || ''} ${fileName || ''}`.toLowerCase();
+  if (/cpns|pppk|calon pegawai|pengangkatan pertama|pegawai pemerintah dengan perjanjian kerja/.test(haystack)) {
+    return 'SK CPNS/PPPK';
+  }
+  if (/kenaikan gaji|gaji berkala|\bkgb\b/.test(haystack)) {
+    return 'SK KGB';
+  }
+  if (/kenaikan pangkat|\bsk pangkat\b|penyesuaian ijazah/.test(haystack)) {
+    return 'SK Pangkat';
+  }
+  if (/\bsppt\b|\bspmt\b|mutasi|pemindahan|penempatan sementara|alih tugas/.test(haystack)) {
+    return 'SK Mutasi/SPPT';
+  }
+  if (/tugas belajar|izin belajar|\btubel\b/.test(haystack)) {
+    return 'Izin/Tugas Belajar';
+  }
+  if (/\bcuti\b/.test(haystack)) {
+    return 'Surat Cuti';
+  }
+  if (/\bstr\b|\bsip\b|surat tanda registrasi|surat izin praktik/.test(haystack)) {
+    return 'STR/SIP';
+  }
+  if (rawCategory && VALID_CATEGORIES.has(rawCategory as DocumentCategory)) {
+    return rawCategory as DocumentCategory;
+  }
+  return 'Lainnya';
+}
+
+export function getImpactedPandawaMenus(category: DocumentCategory): string[] {
+  switch (category) {
+    case 'SK CPNS/PPPK':
+      return [
+        'Master Pegawai',
+        'Peta Jabatan & ABK',
+        'Keuangan & KGB (MKG)',
+        'Layanan ASN · DUK & BUP',
+        'Radar Peringatan Dini',
+      ];
+    case 'SK KGB':
+      return ['Master Pegawai', 'Keuangan & KGB', 'Radar Peringatan Dini'];
+    case 'SK Pangkat':
+      return ['Master Pegawai', 'Layanan ASN · KP & DUK', 'Radar Peringatan Dini'];
+    case 'SK Mutasi/SPPT':
+      return ['Master Pegawai', 'Peta Jabatan & ABK', 'Layanan ASN · Mutasi/SPPT'];
+    case 'Izin/Tugas Belajar':
+      return ['Master Pegawai', 'Peta Jabatan & ABK (Bebas B Aktif)'];
+    case 'Surat Cuti':
+      return ['Master Pegawai', 'Layanan ASN · Cuti'];
+    case 'STR/SIP':
+      return ['Master Pegawai', 'Radar Peringatan Dini (H-90)'];
+    default:
+      return ['Master Pegawai'];
+  }
+}
+
 /**
- * Safely converts an AI document scanner result into structured Employee field updates.
- * Only applies valid, non-empty parsed dates/numbers without overwriting unrelated attributes.
+ * Deterministically validates and enriches a raw AI/manual scan result against
+ * the currently opened Master Pegawai record so mismatched SKs are ALWAYS flagged
+ * and relevant PANDAWA menus + summary notes are always complete.
+ */
+export function reconcileScanResultWithEmployee(
+  emp: Employee,
+  raw: DocumentScanResult,
+  fileName = ''
+): DocumentScanResult {
+  const kategori = inferDocumentCategory(raw.kategoriTerdeteksi, raw.jenisDokumen, fileName);
+  const nipDoc = normalizeNipDigits(raw.nipTertera);
+  const nipEmp = normalizeNipDigits(emp.nip);
+  const hasNipMismatch = Boolean(nipDoc.length >= 8 && nipEmp.length >= 8 && nipDoc !== nipEmp);
+  const hasNameMismatch = Boolean(
+    raw.namaTertera &&
+      raw.namaTertera !== '-' &&
+      emp.nama &&
+      !namesLikelyMatch(raw.namaTertera, emp.nama)
+  );
+
+  const mismatches: string[] = [];
+  if (hasNipMismatch) {
+    mismatches.push(`NIP pada berkas (${raw.nipTertera}) berbeda dengan Master Pegawai ${emp.nama} (${emp.nip})`);
+  }
+  if (hasNameMismatch) {
+    mismatches.push(`Nama pada berkas (${raw.namaTertera}) berbeda dengan pegawai aktif (${emp.nama})`);
+  }
+
+  let statusKecocokan: DocumentScanResult['statusKecocokan'] = raw.statusKecocokan || 'Perlu Verifikasi';
+  if (hasNipMismatch || hasNameMismatch) {
+    statusKecocokan = 'Tidak Sesuai';
+  } else if (nipDoc.length >= 16 && nipDoc === nipEmp) {
+    statusKecocokan = 'Cocok';
+  }
+
+  const rawSummary = (raw.ringkasanValidator || '').trim();
+  const isGenericSummary = !rawSummary || rawSummary === 'Dokumen berhasil dipindai.';
+  const menuTerkait =
+    Array.isArray(raw.menuTerkait) && raw.menuTerkait.length > 0
+      ? raw.menuTerkait
+      : getImpactedPandawaMenus(kategori);
+
+  const cleanGol = (raw.golonganTertera || raw.saranPembaruan?.golRuang || '').trim();
+  const derivedPangkat =
+    (raw.pangkatTertera || raw.saranPembaruan?.pangkat || '').trim() ||
+    (cleanGol ? PANGKAT_BY_GOLONGAN[cleanGol] || '' : '');
+  const derivedBirth =
+    raw.tanggalLahirTertera ||
+    raw.saranPembaruan?.tanggalLahir ||
+    (!hasNipMismatch ? extractBirthDateFromNip18(nipDoc) : '');
+
+  let ringkasanValidator = rawSummary;
+  if (isGenericSummary || hasNipMismatch || hasNameMismatch) {
+    const pieces: string[] = [
+      `Terbaca sebagai ${raw.jenisDokumen || kategori}`,
+      raw.nomorSurat && raw.nomorSurat !== '-' ? `Nomor ${raw.nomorSurat}` : '',
+      raw.namaTertera && raw.namaTertera !== '-' ? `atas nama ${raw.namaTertera}` : '',
+      raw.tmtBerlaku && ISO_DATE_RE.test(raw.tmtBerlaku) ? `TMT ${raw.tmtBerlaku}` : '',
+      cleanGol ? `Gol. ${cleanGol}` : '',
+      raw.jabatanTertera ? `jabatan ${raw.jabatanTertera}` : '',
+      raw.unitKerjaTertera ? `unit ${raw.unitKerjaTertera}` : '',
+    ].filter(Boolean);
+    ringkasanValidator = `${pieces.join(', ')}.`;
+    if (mismatches.length > 0) {
+      ringkasanValidator += ` Peringatan: ${mismatches.join('; ')}.`;
+    }
+  }
+
+  const catatanKecocokan =
+    mismatches.length > 0
+      ? `TIDAK COCOK — ${mismatches.join('; ')}. Pastikan Anda tidak salah mengunggah berkas pegawai lain sebelum menerapkan data.`
+      : (raw.catatanKecocokan || '').trim() ||
+        (statusKecocokan === 'Cocok'
+          ? `Identitas Nama dan NIP pada dokumen cocok dengan Master Pegawai ${emp.nama}.`
+          : 'Periksa kembali kelengkapan identitas, TMT, dan nominal pada lampiran asli.');
+
+  const poinValidasi = [...(raw.poinValidasi || [])];
+  if (poinValidasi.length === 0) {
+    if (raw.nomorSurat && raw.nomorSurat !== '-') poinValidasi.push(`Nomor SK: ${raw.nomorSurat}`);
+    if (raw.tmtBerlaku) poinValidasi.push(`TMT Berlaku: ${raw.tmtBerlaku}`);
+    if (cleanGol) poinValidasi.push(`Golongan/Pangkat: ${cleanGol}${derivedPangkat ? ` (${derivedPangkat})` : ''}`);
+    if (raw.jabatanTertera) poinValidasi.push(`Jabatan: ${raw.jabatanTertera}`);
+    if (raw.unitKerjaTertera) poinValidasi.push(`Unit Penempatan: ${raw.unitKerjaTertera}`);
+    if (raw.gajiBaruTertera && raw.gajiBaruTertera > 0) {
+      poinValidasi.push(`Gaji Pokok Baru: Rp ${Math.round(raw.gajiBaruTertera).toLocaleString('id-ID')}`);
+    }
+  }
+  if (mismatches.length > 0 && !poinValidasi.some((p) => p.toLowerCase().includes('berbeda'))) {
+    poinValidasi.unshift(`Ketidaksesuaian identitas: ${mismatches[0]}`);
+  }
+
+  const prevSaran = raw.saranPembaruan || {};
+  const isCpns = /cpns/i.test(raw.jenisDokumen || fileName);
+  const isPppk = /pppk/i.test(raw.jenisDokumen || fileName);
+  const inferredStatus =
+    prevSaran.statusKepegawaian ||
+    raw.statusKepegawaianTertera ||
+    (kategori === 'SK CPNS/PPPK' ? (isPppk ? 'PPPK' : isCpns ? 'CPNS' : '') : '');
+
+  return {
+    ...raw,
+    kategoriTerdeteksi: kategori,
+    golonganTertera: cleanGol,
+    pangkatTertera: derivedPangkat,
+    tanggalLahirTertera: derivedBirth,
+    statusKepegawaianTertera: inferredStatus || undefined,
+    menuTerkait,
+    ringkasanValidator,
+    statusKecocokan,
+    catatanKecocokan,
+    poinValidasi: poinValidasi.slice(0, 8),
+    saranPembaruan: {
+      ...prevSaran,
+      ...(derivedBirth && !prevSaran.tanggalLahir ? { tanggalLahir: derivedBirth } : {}),
+      ...(inferredStatus && !prevSaran.statusKepegawaian ? { statusKepegawaian: inferredStatus } : {}),
+      ...(kategori === 'SK CPNS/PPPK' && ISO_DATE_RE.test(raw.tmtBerlaku) && !prevSaran.tmtCpns
+        ? { tmtCpns: raw.tmtBerlaku }
+        : {}),
+      ...(cleanGol && !prevSaran.golRuang ? { golRuang: cleanGol } : {}),
+      ...(derivedPangkat && !prevSaran.pangkat ? { pangkat: derivedPangkat } : {}),
+      ...(raw.jabatanTertera && !prevSaran.jabatan ? { jabatan: raw.jabatanTertera } : {}),
+      ...(raw.unitKerjaTertera && !prevSaran.tempatBertugas ? { tempatBertugas: raw.unitKerjaTertera } : {}),
+      ...(raw.pendidikanTertera && !prevSaran.pendidikan ? { pendidikan: raw.pendidikanTertera } : {}),
+      ...(raw.jurusanTertera && !prevSaran.jurusan ? { jurusan: raw.jurusanTertera } : {}),
+    },
+  };
+}
+
+/**
+ * Safely converts an AI or manual document scanner result into structured Employee field updates.
+ * Only applies valid, non-empty parsed dates/numbers/strings without overwriting employee identity (Nama/NIP).
  */
 export function mapScanToEmployeePatch(
   emp: Employee,
@@ -92,6 +326,28 @@ export function mapScanToEmployeePatch(
 ): Partial<Employee> {
   const patch: Partial<Employee> = {};
   const saran = scan.saranPembaruan || {};
+
+  if (saran.tanggalLahir && ISO_DATE_RE.test(saran.tanggalLahir)) {
+    patch.tanggalLahir = saran.tanggalLahir;
+  } else if (scan.tanggalLahirTertera && ISO_DATE_RE.test(scan.tanggalLahirTertera)) {
+    patch.tanggalLahir = scan.tanggalLahirTertera;
+  }
+
+  const jk = saran.jenisKelamin || scan.jenisKelaminTertera;
+  if (jk === 'L' || jk === 'P') {
+    patch.jenisKelamin = jk;
+  }
+
+  const status = saran.statusKepegawaian || scan.statusKepegawaianTertera;
+  if (status === 'PNS' || status === 'CPNS' || status === 'PPPK' || status === 'Non-ASN') {
+    patch.statusKepegawaian = status;
+  }
+
+  if (saran.tmtCpns && ISO_DATE_RE.test(saran.tmtCpns)) {
+    patch.tmtCpns = saran.tmtCpns;
+  } else if (scan.kategoriTerdeteksi === 'SK CPNS/PPPK' && ISO_DATE_RE.test(scan.tmtBerlaku)) {
+    patch.tmtCpns = scan.tmtBerlaku;
+  }
 
   if (saran.tmtKgbTerakhir && ISO_DATE_RE.test(saran.tmtKgbTerakhir)) {
     patch.tmtKgbTerakhir = saran.tmtKgbTerakhir;
@@ -126,13 +382,54 @@ export function mapScanToEmployeePatch(
   const resolvedGol = (saran.golRuang || scan.golonganTertera || '').trim();
   if (resolvedGol) {
     patch.golRuang = resolvedGol;
-    patch.pangkat = saran.pangkat?.trim() || PANGKAT_BY_GOLONGAN[resolvedGol] || emp.pangkat;
+    patch.pangkat =
+      saran.pangkat?.trim() ||
+      scan.pangkatTertera?.trim() ||
+      PANGKAT_BY_GOLONGAN[resolvedGol] ||
+      emp.pangkat;
+  }
+
+  const resolvedJab = (saran.jabatan || scan.jabatanTertera || '').trim();
+  if (resolvedJab) {
+    patch.jabatan = resolvedJab;
+  }
+
+  const resolvedUnit = (saran.tempatBertugas || scan.unitKerjaTertera || '').trim();
+  if (resolvedUnit) {
+    patch.tempatBertugas = resolvedUnit;
+  }
+
+  const resolvedPend = (saran.pendidikan || scan.pendidikanTertera || '').trim();
+  if (resolvedPend) {
+    patch.pendidikan = resolvedPend;
+  }
+
+  const resolvedJur = (saran.jurusan || scan.jurusanTertera || '').trim();
+  if (resolvedJur) {
+    patch.jurusan = resolvedJur;
   }
 
   if (saran.strBerlakuSampai && ISO_DATE_RE.test(saran.strBerlakuSampai)) {
     patch.strBerlakuSampai = saran.strBerlakuSampai;
   } else if (scan.kategoriTerdeteksi === 'STR/SIP' && ISO_DATE_RE.test(scan.periodeBerakhir)) {
     patch.strBerlakuSampai = scan.periodeBerakhir;
+  }
+
+  if (saran.kontrakBerakhir && ISO_DATE_RE.test(saran.kontrakBerakhir)) {
+    patch.kontrakBerakhir = saran.kontrakBerakhir;
+  } else if (
+    scan.kategoriTerdeteksi === 'SK CPNS/PPPK' &&
+    status === 'PPPK' &&
+    ISO_DATE_RE.test(scan.periodeBerakhir)
+  ) {
+    patch.kontrakBerakhir = scan.periodeBerakhir;
+  }
+
+  if (saran.spptTanggal && ISO_DATE_RE.test(saran.spptTanggal)) {
+    patch.spptTanggal = saran.spptTanggal;
+  }
+  if (saran.spptAsal && saran.spptAsal.trim()) {
+    patch.spptAsal = saran.spptAsal.trim();
   }
 
   if (saran.keterangan && saran.keterangan.trim()) {
@@ -160,10 +457,12 @@ export interface EmployeeDocumentSummary {
 export function getDocumentBadgeSummary(emp?: Employee | null): EmployeeDocumentSummary {
   const docs = emp?.dokumenPendukung || [];
   const byCategory: Record<DocumentCategory, SupportingDocument[]> = {
+    'SK CPNS/PPPK': [],
     'SK KGB': [],
+    'SK Pangkat': [],
+    'SK Mutasi/SPPT': [],
     'Izin/Tugas Belajar': [],
     'Surat Cuti': [],
-    'SK Pangkat': [],
     'STR/SIP': [],
     Lainnya: [],
   };

@@ -34,20 +34,47 @@ import {
 } from '../../utils/documentPreviewStore';
 import {
   buildDriveFolderSpec,
+  getImpactedPandawaMenus,
   isValidDriveUrl,
   mapScanToEmployeePatch,
   normalizeDriveUrl,
+  reconcileScanResultWithEmployee,
 } from '../../utils/driveEcosystem';
 import { scanDocumentWithAI } from '../../services/documentScanner';
 
 const CATEGORIES: DocumentCategory[] = [
+  'SK CPNS/PPPK',
   'SK KGB',
+  'SK Pangkat',
+  'SK Mutasi/SPPT',
   'Izin/Tugas Belajar',
   'Surat Cuti',
-  'SK Pangkat',
   'STR/SIP',
   'Lainnya',
 ];
+
+const PATCH_FIELD_LABELS: Partial<Record<keyof Employee, string>> = {
+  tanggalLahir: 'Tanggal Lahir',
+  jenisKelamin: 'Jenis Kelamin',
+  statusKepegawaian: 'Status Kepegawaian',
+  tmtCpns: 'TMT CPNS/PPPK',
+  tmtKgbTerakhir: 'TMT KGB Terakhir',
+  tmtPangkatTerakhir: 'TMT Pangkat Terakhir',
+  golRuang: 'Golongan/Ruang',
+  pangkat: 'Pangkat',
+  jabatan: 'Jabatan',
+  tempatBertugas: 'Unit Kerja',
+  pendidikan: 'Pendidikan',
+  jurusan: 'Jurusan',
+  gajiPokok: 'Gaji Pokok',
+  tubelMulai: 'Tubel Mulai',
+  tubelSelesai: 'Tubel Selesai',
+  strBerlakuSampai: 'STR Berlaku s.d.',
+  kontrakBerakhir: 'Kontrak Berakhir',
+  spptTanggal: 'Tanggal SPPT',
+  spptAsal: 'Unit Asal SPPT',
+  keterangan: 'Keterangan',
+};
 
 const MAX_DOCS_PER_EMPLOYEE = 12;
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -77,10 +104,13 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
   const [manualDraft, setManualDraft] = useState({
     nomorSurat: '',
     golRuang: '',
+    jabatan: '',
+    unitKerja: '',
     tmtBerlaku: '',
     gajiLama: '',
     gajiBaru: '',
   });
+  const [confirmMismatchApply, setConfirmMismatchApply] = useState(false);
   const [copiedPath, setCopiedPath] = useState(false);
   const [activeFullPreview, setActiveFullPreview] = useState<string | null>(null);
 
@@ -95,6 +125,7 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
   });
 
   useEffect(() => {
+    setConfirmMismatchApply(false);
     let cancelled = false;
     if (!activeDoc) {
       setActiveFullPreview(null);
@@ -250,13 +281,19 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
 
   const handleApplyScanToForm = (scan: DocumentScanResult) => {
     const merged: Employee = { ...employee, ...formState } as Employee;
+    if (scan.statusKecocokan === 'Tidak Sesuai' && !confirmMismatchApply) {
+      onToast('Centang konfirmasi terlebih dahulu karena identitas pada berkas berbeda dengan pegawai aktif.');
+      return;
+    }
     const patch = mapScanToEmployeePatch(merged, scan);
-    if (Object.keys(patch).length === 0) {
-      onToast('Tidak ada kolom tanggal/gaji baru untuk diterapkan dari hasil scan ini.');
+    const keys = Object.keys(patch) as Array<keyof Employee>;
+    if (keys.length === 0) {
+      onToast('Tidak ada kolom tanggal/jabatan/gaji baru untuk diterapkan dari hasil scan ini.');
       return;
     }
     onChangeForm((prev) => ({ ...prev, ...patch }));
-    onToast('Data hasil scan otomatis diterapkan ke formulir pegawai.');
+    const labels = keys.map((k) => PATCH_FIELD_LABELS[k] || String(k));
+    onToast(`Diterapkan ke formulir (${labels.length} kolom): ${labels.join(', ')}.`);
   };
 
   const openManualEntry = (docItem: SupportingDocument) => {
@@ -264,6 +301,8 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
     setManualDraft({
       nomorSurat: existing?.nomorSurat && existing.nomorSurat !== '-' ? existing.nomorSurat : '',
       golRuang: existing?.golonganTertera || formState.golRuang || employee.golRuang || '',
+      jabatan: existing?.jabatanTertera || formState.jabatan || employee.jabatan || '',
+      unitKerja: existing?.unitKerjaTertera || formState.tempatBertugas || employee.tempatBertugas || '',
       tmtBerlaku: existing?.tmtBerlaku || formState.tmtKgbTerakhir || employee.tmtKgbTerakhir || '',
       gajiLama: String(existing?.gajiLamaTertera || formState.gajiPokok || employee.gajiPokok || ''),
       gajiBaru: String(existing?.gajiBaruTertera || ''),
@@ -277,36 +316,57 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
     const gajiLamaNum = Math.max(0, Math.round(Number(manualDraft.gajiLama) || 0));
     const gajiBaruNum = Math.max(0, Math.round(Number(manualDraft.gajiBaru) || 0));
     const golClean = manualDraft.golRuang.trim();
-    const manualResult: DocumentScanResult = {
-      jenisDokumen: `Input Manual · ${activeDoc.kategoriDokumen}`,
-      kategoriTerdeteksi: activeDoc.kategoriDokumen,
-      nomorSurat: manualDraft.nomorSurat.trim() || '-',
+    const jabClean = manualDraft.jabatan.trim();
+    const unitClean = manualDraft.unitKerja.trim();
+    const tmtClean = manualDraft.tmtBerlaku.trim();
+    const nomorClean = manualDraft.nomorSurat.trim();
+    const cat = activeDoc.kategoriDokumen;
+    const mergedEmployee: Employee = { ...employee, ...formState } as Employee;
+
+    const rawManual: DocumentScanResult = {
+      jenisDokumen: `Input Manual · ${cat}`,
+      kategoriTerdeteksi: cat,
+      nomorSurat: nomorClean || '-',
       tanggalSurat: '',
-      tmtBerlaku: manualDraft.tmtBerlaku.trim(),
+      tmtBerlaku: tmtClean,
       periodeBerakhir: '',
-      namaTertera: formState.nama || employee.nama,
-      nipTertera: formState.nip || employee.nip,
+      namaTertera: mergedEmployee.nama,
+      nipTertera: mergedEmployee.nip,
       golonganTertera: golClean,
+      jabatanTertera: jabClean,
+      unitKerjaTertera: unitClean,
       gajiLamaTertera: gajiLamaNum,
       gajiBaruTertera: gajiBaruNum,
       ringkasanValidator: 'Data SK diinput manual oleh operator dan dilampirkan bersama berkas asli.',
       statusKecocokan: 'Perlu Verifikasi',
       catatanKecocokan: 'Hasil input manual (tanpa pemindaian AI). Periksa kesesuaian dengan lampiran.',
       poinValidasi: [
-        manualDraft.nomorSurat.trim() ? `Nomor SK: ${manualDraft.nomorSurat.trim()}` : 'Nomor SK belum diisi',
+        nomorClean ? `Nomor SK: ${nomorClean}` : 'Nomor SK belum diisi',
         golClean ? `Golongan: ${golClean}` : 'Golongan belum diisi',
-        manualDraft.tmtBerlaku ? `TMT Berlaku: ${formatIndoDate(manualDraft.tmtBerlaku)}` : 'TMT belum diisi',
-      ],
+        jabClean ? `Jabatan: ${jabClean}` : '',
+        unitClean ? `Unit Kerja: ${unitClean}` : '',
+        tmtClean ? `TMT Berlaku: ${formatIndoDate(tmtClean)}` : 'TMT belum diisi',
+      ].filter(Boolean),
       saranPembaruan: {
-        tmtKgbTerakhir: activeDoc.kategoriDokumen === 'SK KGB' ? manualDraft.tmtBerlaku.trim() : '',
-        gajiPokok: gajiBaruNum > 0 ? gajiBaruNum : 0,
-        golRuang: golClean,
-        tmtPangkatTerakhir: activeDoc.kategoriDokumen === 'SK Pangkat' ? manualDraft.tmtBerlaku.trim() : '',
+        ...(cat === 'SK CPNS/PPPK' ? { tmtCpns: tmtClean } : {}),
+        ...(cat === 'SK KGB' ? { tmtKgbTerakhir: tmtClean } : {}),
+        ...(cat === 'SK Pangkat' ? { tmtPangkatTerakhir: tmtClean } : {}),
+        ...(cat === 'SK Mutasi/SPPT' ? { spptTanggal: tmtClean } : {}),
+        ...(cat === 'Izin/Tugas Belajar' ? { tubelMulai: tmtClean } : {}),
+        ...(gajiBaruNum > 0 ? { gajiPokok: gajiBaruNum } : {}),
+        ...(golClean ? { golRuang: golClean } : {}),
+        ...(jabClean ? { jabatan: jabClean } : {}),
+        ...(unitClean ? { tempatBertugas: unitClean } : {}),
       },
       scannedAt: new Date().toISOString(),
     };
+    const manualResult = reconcileScanResultWithEmployee(mergedEmployee, rawManual, activeDoc.namaBerkas);
     updateDocsList(
-      docs.map((d) => (d.id === activeDoc.id ? { ...d, scanResult: manualResult } : d))
+      docs.map((d) =>
+        d.id === activeDoc.id
+          ? { ...d, kategoriDokumen: manualResult.kategoriTerdeteksi || d.kategoriDokumen, scanResult: manualResult }
+          : d
+      )
     );
     setScanErrors((prev) => {
       const copy = { ...prev };
@@ -675,6 +735,30 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                          Jabatan
+                        </label>
+                        <input
+                          type="text"
+                          value={manualDraft.jabatan}
+                          onChange={(e) => setManualDraft((d) => ({ ...d, jabatan: e.target.value }))}
+                          placeholder="Perawat Ahli Pertama"
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                          Unit Kerja / Penempatan
+                        </label>
+                        <input
+                          type="text"
+                          value={manualDraft.unitKerja}
+                          onChange={(e) => setManualDraft((d) => ({ ...d, unitKerja: e.target.value }))}
+                          placeholder="Puskesmas / Bidang"
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                           TMT Berlaku / TMT KGB Baru
                         </label>
                         <input
@@ -770,85 +854,187 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                      <div>
-                        <span className="block text-[10px] text-slate-500">Jenis Terbaca</span>
-                        <span className="font-semibold text-slate-900">
-                          {activeDoc.scanResult.jenisDokumen}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] text-slate-500">Nomor Surat / SK</span>
-                        <span className="font-mono font-semibold text-slate-900">
-                          {activeDoc.scanResult.nomorSurat || '-'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] text-slate-500">TMT / Mulai Berlaku</span>
-                        <span className="font-mono font-semibold text-teal-800">
-                          {activeDoc.scanResult.tmtBerlaku
-                            ? formatIndoDate(activeDoc.scanResult.tmtBerlaku)
-                            : '-'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] text-slate-500">Selesai / Berlaku s.d.</span>
-                        <span className="font-mono font-semibold text-slate-900">
-                          {activeDoc.scanResult.periodeBerakhir
-                            ? formatIndoDate(activeDoc.scanResult.periodeBerakhir)
-                            : '-'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] text-slate-500">Nama / NIP / Gol. Tertera</span>
-                        <span className="font-semibold text-slate-900 block truncate">
-                          {activeDoc.scanResult.namaTertera || '-'}
-                        </span>
-                        <span className="font-mono text-[10px] text-slate-500">
-                          {activeDoc.scanResult.nipTertera || '-'}
-                          {activeDoc.scanResult.golonganTertera ? ` · Gol. ${activeDoc.scanResult.golonganTertera}` : ''}
-                        </span>
-                      </div>
-                      {(Number(activeDoc.scanResult.gajiBaruTertera) > 0 ||
-                        Number(activeDoc.scanResult.gajiLamaTertera) > 0) && (
-                        <div>
-                          <span className="block text-[10px] text-slate-500">Gaji Baru / Lama</span>
-                          <span className="font-mono font-bold text-teal-800 block">
-                            {formatCurrencyIdr(Number(activeDoc.scanResult.gajiBaruTertera) || 0)}
-                          </span>
-                          {Number(activeDoc.scanResult.gajiLamaTertera) > 0 && (
-                            <span className="font-mono text-[10px] text-slate-500">
-                              Lama: {formatCurrencyIdr(Number(activeDoc.scanResult.gajiLamaTertera))}
-                            </span>
+                    {(() => {
+                      const scan = activeDoc.scanResult!;
+                      const isMismatch = scan.statusKecocokan === 'Tidak Sesuai';
+                      const menus =
+                        Array.isArray(scan.menuTerkait) && scan.menuTerkait.length > 0
+                          ? scan.menuTerkait
+                          : getImpactedPandawaMenus(scan.kategoriTerdeteksi || activeDoc.kategoriDokumen);
+                      const mergedForPreview: Employee = { ...employee, ...formState } as Employee;
+                      const previewPatch = mapScanToEmployeePatch(mergedForPreview, scan);
+                      const previewLabels = (Object.keys(previewPatch) as Array<keyof Employee>).map(
+                        (k) => PATCH_FIELD_LABELS[k] || String(k)
+                      );
+
+                      return (
+                        <>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <div className="min-w-0">
+                              <span className="block text-[10px] text-slate-500">Jenis Terbaca</span>
+                              <span className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                                {scan.jenisDokumen}
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <span className="block text-[10px] text-slate-500">Nomor Surat / SK</span>
+                              <span className="font-mono font-semibold text-slate-900 break-words [overflow-wrap:anywhere] block">
+                                {scan.nomorSurat || '-'}
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <span className="block text-[10px] text-slate-500">TMT / Mulai Berlaku</span>
+                              <span className="font-mono font-semibold text-teal-800 block">
+                                {scan.tmtBerlaku ? formatIndoDate(scan.tmtBerlaku) : '-'}
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <span className="block text-[10px] text-slate-500">Selesai / Berlaku s.d.</span>
+                              <span className="font-mono font-semibold text-slate-900 block">
+                                {scan.periodeBerakhir ? formatIndoDate(scan.periodeBerakhir) : '-'}
+                              </span>
+                            </div>
+                            <div className="min-w-0 sm:col-span-2 xl:col-span-2">
+                              <span className="block text-[10px] text-slate-500">Nama / NIP / Gol. Tertera</span>
+                              <span className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere] block">
+                                {scan.namaTertera || '-'}
+                              </span>
+                              <span className="font-mono text-[10px] text-slate-600 break-words [overflow-wrap:anywhere] block">
+                                {scan.nipTertera || '-'}
+                                {scan.golonganTertera ? ` · Gol. ${scan.golonganTertera}` : ''}
+                                {scan.pangkatTertera ? ` (${scan.pangkatTertera})` : ''}
+                              </span>
+                            </div>
+                            {(scan.statusKepegawaianTertera || scan.tanggalLahirTertera || scan.mkgTertera) && (
+                              <div className="min-w-0">
+                                <span className="block text-[10px] text-slate-500">Status / Tgl Lahir / MKG</span>
+                                <span className="font-semibold text-slate-900 break-words block">
+                                  {[
+                                    scan.statusKepegawaianTertera,
+                                    scan.tanggalLahirTertera ? formatIndoDate(scan.tanggalLahirTertera) : '',
+                                    scan.mkgTertera ? `MKG ${scan.mkgTertera}` : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </span>
+                              </div>
+                            )}
+                            {(scan.jabatanTertera || scan.unitKerjaTertera) && (
+                              <div className="min-w-0 sm:col-span-2 xl:col-span-2">
+                                <span className="block text-[10px] text-slate-500">Jabatan &amp; Unit Kerja</span>
+                                <span className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere] block">
+                                  {scan.jabatanTertera || '-'}
+                                </span>
+                                {scan.unitKerjaTertera && (
+                                  <span className="text-[10px] text-slate-600 break-words [overflow-wrap:anywhere] block">
+                                    {scan.unitKerjaTertera}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {(scan.pendidikanTertera || scan.jurusanTertera) && (
+                              <div className="min-w-0">
+                                <span className="block text-[10px] text-slate-500">Pendidikan / Jurusan</span>
+                                <span className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere] block">
+                                  {[scan.pendidikanTertera, scan.jurusanTertera].filter(Boolean).join(' · ')}
+                                </span>
+                              </div>
+                            )}
+                            {(Number(scan.gajiBaruTertera) > 0 || Number(scan.gajiLamaTertera) > 0) && (
+                              <div className="min-w-0">
+                                <span className="block text-[10px] text-slate-500">Gaji Baru / Lama</span>
+                                <span className="font-mono font-bold text-teal-800 block tabular-nums">
+                                  {formatCurrencyIdr(Number(scan.gajiBaruTertera) || 0)}
+                                </span>
+                                {Number(scan.gajiLamaTertera) > 0 && (
+                                  <span className="font-mono text-[10px] text-slate-500 tabular-nums block">
+                                    Lama: {formatCurrencyIdr(Number(scan.gajiLamaTertera))}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {scan.pejabatPenandatangan && (
+                              <div className="min-w-0 sm:col-span-2 xl:col-span-2">
+                                <span className="block text-[10px] text-slate-500">Pejabat Penandatangan</span>
+                                <span className="font-medium text-slate-800 break-words [overflow-wrap:anywhere] block">
+                                  {scan.pejabatPenandatangan}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="rounded-xl border border-teal-200/80 bg-teal-50/40 p-2.5 space-y-1.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-teal-900">
+                              Menu PANDAWA Terkait ({scan.kategoriTerdeteksi || activeDoc.kategoriDokumen})
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {menus.map((menu) => (
+                                <span
+                                  key={menu}
+                                  className="px-2 py-0.5 rounded bg-white border border-teal-200 text-[10px] font-semibold text-teal-900"
+                                >
+                                  {menu}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          {scan.poinValidasi.length > 0 && (
+                            <ul className="space-y-1">
+                              {scan.poinValidasi.map((p, idx) => (
+                                <li key={idx} className="flex items-start gap-2 text-[11px] text-slate-700">
+                                  <FileCheck2 className="w-3.5 h-3.5 text-teal-700 shrink-0 mt-0.5" />
+                                  <span className="break-words [overflow-wrap:anywhere]">{p}</span>
+                                </li>
+                              ))}
+                            </ul>
                           )}
-                        </div>
-                      )}
-                    </div>
 
-                    {activeDoc.scanResult.poinValidasi.length > 0 && (
-                      <ul className="space-y-1">
-                        {activeDoc.scanResult.poinValidasi.map((p, idx) => (
-                          <li key={idx} className="flex items-start gap-2 text-[11px] text-slate-700">
-                            <FileCheck2 className="w-3.5 h-3.5 text-teal-700 shrink-0 mt-0.5" />
-                            <span>{p}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                          {isMismatch && (
+                            <div className="rounded-xl border border-red-300 bg-red-50 p-3 space-y-2 text-[11px] text-red-950">
+                              <p className="font-bold flex items-center gap-1.5">
+                                <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" />
+                                Pencegahan Salah Input Berkas
+                              </p>
+                              <p className="leading-relaxed">
+                                Identitas pada berkas ini tidak cocok dengan pegawai yang sedang diedit (
+                                <strong>{formState.nama || employee.nama}</strong> · NIP{' '}
+                                <span className="font-mono">{formState.nip || employee.nip}</span>). Periksa kembali
+                                sebelum menerapkan data.
+                              </p>
+                              <label className="inline-flex items-start gap-2 cursor-pointer select-none font-semibold text-red-900">
+                                <input
+                                  type="checkbox"
+                                  checked={confirmMismatchApply}
+                                  onChange={(e) => setConfirmMismatchApply(e.target.checked)}
+                                  className="mt-0.5 rounded border-red-400 text-red-700 focus:ring-red-600/30"
+                                />
+                                <span>
+                                  Saya sudah memverifikasi dan tetap ingin menerapkan kolom non-identitas dari berkas ini.
+                                </span>
+                              </label>
+                            </div>
+                          )}
 
-                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
-                      <span className="text-[11px] text-slate-500">
-                        Terapkan TMT, gaji pokok, periode Tubel/pangkat langsung ke kolom pegawai:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleApplyScanToForm(activeDoc.scanResult!)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Terapkan ke Data Pegawai
-                      </button>
-                    </div>
+                          <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
+                            <span className="text-[11px] text-slate-500 min-w-0 flex-1">
+                              {previewLabels.length > 0
+                                ? `Siap disinkronkan (${previewLabels.length} kolom): ${previewLabels.join(', ')}`
+                                : 'Tidak ada kolom tanggal/jabatan/gaji baru yang terdeteksi untuk diterapkan.'}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isMismatch && !confirmMismatchApply}
+                              onClick={() => handleApplyScanToForm(scan)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400 disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Terapkan ke Data Pegawai
+                            </button>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 ) : (
                   <div className="py-6 text-center space-y-2 text-xs text-slate-500">

@@ -14,7 +14,11 @@ import {
 import { DocumentCategory, Employee, SupportingDocument } from '../../types';
 import { formatCurrencyIdr, formatIndoDate } from '../../utils/calculations';
 import { getLocalDocPreview } from '../../utils/documentPreviewStore';
-import { buildDriveFolderSpec, isValidDriveUrl } from '../../utils/driveEcosystem';
+import {
+  buildDriveFolderSpec,
+  getImpactedPandawaMenus,
+  isValidDriveUrl,
+} from '../../utils/driveEcosystem';
 
 interface SupportingDocsModalProps {
   employee: Employee;
@@ -281,50 +285,109 @@ export const SupportingDocsModal: React.FC<SupportingDocsModalProps> = ({
                         </p>
                       )}
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-white border border-slate-200 rounded-lg p-3">
-                        <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 bg-white border border-slate-200 rounded-lg p-3">
+                        <div className="min-w-0">
                           <p className="text-[10px] text-slate-500">Jenis Dokumen</p>
-                          <p className="font-semibold text-slate-900">{activeDoc.scanResult.jenisDokumen}</p>
+                          <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                            {activeDoc.scanResult.jenisDokumen}
+                          </p>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-[10px] text-slate-500">Nomor Surat / SK</p>
-                          <p className="font-mono font-semibold text-slate-900">{activeDoc.scanResult.nomorSurat || '-'}</p>
+                          <p className="font-mono font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                            {activeDoc.scanResult.nomorSurat || '-'}
+                          </p>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-[10px] text-slate-500">TMT / Tanggal Berlaku</p>
                           <p className="font-mono font-semibold text-teal-800">
                             {activeDoc.scanResult.tmtBerlaku ? formatIndoDate(activeDoc.scanResult.tmtBerlaku) : '-'}
                           </p>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-[10px] text-slate-500">Berlaku Sampai / Selesai</p>
                           <p className="font-mono font-semibold text-slate-900">
                             {activeDoc.scanResult.periodeBerakhir ? formatIndoDate(activeDoc.scanResult.periodeBerakhir) : '-'}
                           </p>
                         </div>
-                        <div>
-                          <p className="text-[10px] text-slate-500">Nama / NIP Tertera</p>
-                          <p className="font-semibold text-slate-900 truncate">
+                        <div className="min-w-0 sm:col-span-2 xl:col-span-2">
+                          <p className="text-[10px] text-slate-500">Nama / NIP / Gol. Tertera</p>
+                          <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
                             {activeDoc.scanResult.namaTertera || '-'}
                           </p>
-                          <p className="font-mono text-[10px] text-slate-500">
+                          <p className="font-mono text-[10px] text-slate-500 break-words [overflow-wrap:anywhere]">
                             {activeDoc.scanResult.nipTertera || '-'}
+                            {activeDoc.scanResult.golonganTertera ? ` · Gol. ${activeDoc.scanResult.golonganTertera}` : ''}
+                            {activeDoc.scanResult.pangkatTertera ? ` (${activeDoc.scanResult.pangkatTertera})` : ''}
                           </p>
                         </div>
+                        {(activeDoc.scanResult.statusKepegawaianTertera || activeDoc.scanResult.mkgTertera) && (
+                          <div className="min-w-0">
+                            <p className="text-[10px] text-slate-500">Status / MKG</p>
+                            <p className="font-semibold text-slate-900 break-words">
+                              {[
+                                activeDoc.scanResult.statusKepegawaianTertera,
+                                activeDoc.scanResult.mkgTertera ? `MKG ${activeDoc.scanResult.mkgTertera}` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </p>
+                          </div>
+                        )}
+                        {(activeDoc.scanResult.jabatanTertera || activeDoc.scanResult.unitKerjaTertera) && (
+                          <div className="min-w-0 sm:col-span-2 xl:col-span-2">
+                            <p className="text-[10px] text-slate-500">Jabatan &amp; Unit Kerja</p>
+                            <p className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                              {activeDoc.scanResult.jabatanTertera || '-'}
+                            </p>
+                            {activeDoc.scanResult.unitKerjaTertera && (
+                              <p className="text-[10px] text-slate-600 break-words [overflow-wrap:anywhere]">
+                                {activeDoc.scanResult.unitKerjaTertera}
+                              </p>
+                            )}
+                          </div>
+                        )}
                         {(Number(activeDoc.scanResult.gajiBaruTertera) > 0 ||
                           Number(activeDoc.scanResult.gajiLamaTertera) > 0) && (
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-[10px] text-slate-500">Nominal Gaji Terbaca</p>
-                            <p className="font-mono font-bold text-teal-800">
+                            <p className="font-mono font-bold text-teal-800 tabular-nums">
                               {formatCurrencyIdr(Number(activeDoc.scanResult.gajiBaruTertera) || 0)}
                             </p>
                             {Number(activeDoc.scanResult.gajiLamaTertera) > 0 && (
-                              <p className="font-mono text-[10px] text-slate-500">
+                              <p className="font-mono text-[10px] text-slate-500 tabular-nums">
                                 Lama: {formatCurrencyIdr(Number(activeDoc.scanResult.gajiLamaTertera))}
                               </p>
                             )}
                           </div>
                         )}
+                        {activeDoc.scanResult.pejabatPenandatangan && (
+                          <div className="min-w-0 sm:col-span-2 xl:col-span-2">
+                            <p className="text-[10px] text-slate-500">Pejabat Penandatangan</p>
+                            <p className="font-medium text-slate-800 break-words [overflow-wrap:anywhere]">
+                              {activeDoc.scanResult.pejabatPenandatangan}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-teal-900 mr-1">
+                          Menu Terkait:
+                        </span>
+                        {(activeDoc.scanResult.menuTerkait && activeDoc.scanResult.menuTerkait.length > 0
+                          ? activeDoc.scanResult.menuTerkait
+                          : getImpactedPandawaMenus(
+                              activeDoc.scanResult.kategoriTerdeteksi || activeDoc.kategoriDokumen
+                            )
+                        ).map((menu) => (
+                          <span
+                            key={menu}
+                            className="px-2 py-0.5 rounded bg-white border border-teal-200 text-[10px] font-semibold text-teal-900"
+                          >
+                            {menu}
+                          </span>
+                        ))}
                       </div>
 
                       {activeDoc.scanResult.poinValidasi.length > 0 && (

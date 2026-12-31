@@ -4,8 +4,11 @@ import {
   buildDriveFolderSpec,
   extractDriveFileId,
   getDocumentBadgeSummary,
+  getImpactedPandawaMenus,
+  inferDocumentCategory,
   isValidDriveUrl,
   mapScanToEmployeePatch,
+  reconcileScanResultWithEmployee,
 } from './driveEcosystem';
 import { DocumentScanResult, Employee } from '../types';
 
@@ -146,4 +149,108 @@ test('getDocumentBadgeSummary aggregates counts across categories and scan statu
   assert.equal(summary.withDriveLink, 1);
   assert.equal(summary.byCategory['SK KGB'].length, 1);
   assert.equal(summary.byCategory['Izin/Tugas Belajar'].length, 1);
+});
+
+test('inferDocumentCategory detects SK CPNS/PPPK and SK Mutasi/SPPT even with wrong hint', () => {
+  assert.equal(
+    inferDocumentCategory('SK KGB', 'SK CPNS', 'SK CPNS YEHESKIEL BAITANU.pdf'),
+    'SK CPNS/PPPK'
+  );
+  assert.equal(
+    inferDocumentCategory('Lainnya', 'Surat Perintah Penugasan', 'SPPT Puskesmas Oepoli.pdf'),
+    'SK Mutasi/SPPT'
+  );
+});
+
+test('reconcileScanResultWithEmployee flags mismatched NIP/Name as Tidak Sesuai and builds rich summary', () => {
+  const prabowo: Employee = {
+    ...SAMPLE_EMP,
+    id: 'emp-prabowo',
+    nama: 'Prabowo',
+    nip: '199011032019031009',
+  };
+
+  const rawScan: DocumentScanResult = {
+    jenisDokumen: 'SK CPNS',
+    kategoriTerdeteksi: 'SK KGB',
+    nomorSurat: '813.3/136/BKPSDM.KAB.KPG/2025',
+    tanggalSurat: '2025-04-28',
+    tmtBerlaku: '2025-05-01',
+    periodeBerakhir: '',
+    namaTertera: 'YEHESKIEL BAITANU',
+    nipTertera: '199605222025061002',
+    golonganTertera: 'III/b',
+    jabatanTertera: 'Apoteker Ahli Pertama',
+    unitKerjaTertera: 'Puskesmas Naibonat',
+    ringkasanValidator: 'Dokumen berhasil dipindai.',
+    statusKecocokan: 'Perlu Verifikasi',
+    catatanKecocokan: '',
+    poinValidasi: [],
+    scannedAt: '2027-01-01T02:40:00.000Z',
+  };
+
+  const reconciled = reconcileScanResultWithEmployee(
+    prabowo,
+    rawScan,
+    'SK CPNS YEHESKIEL BAITANU.pdf'
+  );
+
+  assert.equal(reconciled.kategoriTerdeteksi, 'SK CPNS/PPPK');
+  assert.equal(reconciled.statusKecocokan, 'Tidak Sesuai');
+  assert.equal(reconciled.statusKepegawaianTertera, 'CPNS');
+  assert.equal(reconciled.pangkatTertera, 'Penata Muda Tk. I');
+  assert.equal(reconciled.tanggalLahirTertera, '');
+  assert.match(reconciled.ringkasanValidator, /813\.3\/136\/BKPSDM\.KAB\.KPG\/2025/);
+  assert.match(reconciled.catatanKecocokan, /TIDAK COCOK/);
+  assert.ok(reconciled.poinValidasi.some((p) => p.includes('berbeda')));
+  assert.deepEqual(reconciled.menuTerkait, getImpactedPandawaMenus('SK CPNS/PPPK'));
+});
+
+test('mapScanToEmployeePatch applies SK CPNS/PPPK fields without overwriting identity', () => {
+  const cpnsScan: DocumentScanResult = {
+    jenisDokumen: 'SK CPNS',
+    kategoriTerdeteksi: 'SK CPNS/PPPK',
+    nomorSurat: '813.3/136/BKPSDM.KAB.KPG/2025',
+    tanggalSurat: '2025-04-28',
+    tmtBerlaku: '2025-05-01',
+    periodeBerakhir: '',
+    namaTertera: 'YEHESKIEL BAITANU, S.Farm., Apt.',
+    nipTertera: '199605222025061002',
+    golonganTertera: 'III/b',
+    jabatanTertera: 'Apoteker Ahli Pertama',
+    unitKerjaTertera: 'Puskesmas Oesao',
+    pendidikanTertera: 'S1 Profesi',
+    jurusanTertera: 'Apoteker',
+    gajiBaruTertera: 2903600,
+    ringkasanValidator: 'SK CPNS terbaca lengkap.',
+    statusKecocokan: 'Cocok',
+    catatanKecocokan: 'Cocok',
+    poinValidasi: [],
+    saranPembaruan: {
+      tanggalLahir: '1996-05-22',
+      statusKepegawaian: 'CPNS',
+      tmtCpns: '2025-05-01',
+      golRuang: 'III/b',
+      jabatan: 'Apoteker Ahli Pertama',
+      tempatBertugas: 'Puskesmas Oesao',
+      pendidikan: 'S1 Profesi',
+      jurusan: 'Apoteker',
+      gajiPokok: 2903600,
+    },
+    scannedAt: '2027-01-01T02:40:00.000Z',
+  };
+
+  const patch = mapScanToEmployeePatch(SAMPLE_EMP, cpnsScan);
+  assert.equal(patch.nama, undefined);
+  assert.equal(patch.nip, undefined);
+  assert.equal(patch.statusKepegawaian, 'CPNS');
+  assert.equal(patch.tmtCpns, '2025-05-01');
+  assert.equal(patch.tanggalLahir, '1996-05-22');
+  assert.equal(patch.golRuang, 'III/b');
+  assert.equal(patch.pangkat, 'Penata Muda Tk. I');
+  assert.equal(patch.jabatan, 'Apoteker Ahli Pertama');
+  assert.equal(patch.tempatBertugas, 'Puskesmas Oesao');
+  assert.equal(patch.pendidikan, 'S1 Profesi');
+  assert.equal(patch.jurusan, 'Apoteker');
+  assert.equal(patch.gajiPokok, 2903600);
 });

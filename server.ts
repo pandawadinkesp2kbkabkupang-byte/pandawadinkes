@@ -4,6 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
+import {
+  SHARED_SCAN_SYSTEM_INSTRUCTION,
+  SHARED_VALIDATOR_RESPONSE_SCHEMA,
+  SharedEmployeeScanContext,
+  buildSharedScanPrompt,
+} from './src/services/scanSchema.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,122 +24,7 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 const MAX_BASE64_CHARS = 22_000_000; // ~16 MB binary payload limit
 
-interface EmployeeScanContext {
-  nama?: string;
-  nip?: string;
-  golRuang?: string;
-  pangkat?: string;
-  jabatan?: string;
-  tempatBertugas?: string;
-  statusKepegawaian?: string;
-  tmtKgbTerakhir?: string;
-  tmtPangkatTerakhir?: string;
-  gajiPokok?: number;
-  tubelMulai?: string;
-  tubelSelesai?: string;
-}
-
-const VALIDATOR_RESPONSE_SCHEMA = {
-  type: 'object',
-  properties: {
-    jenisDokumen: {
-      type: 'string',
-      description: 'Judul atau jenis dokumen resmi yang terbaca pada berkas, mis. SK Kenaikan Gaji Berkala, Surat Izin Belajar, Surat Cuti Tahunan.',
-    },
-    kategoriTerdeteksi: {
-      type: 'string',
-      enum: ['SK KGB', 'Izin/Tugas Belajar', 'Surat Cuti', 'SK Pangkat', 'STR/SIP', 'Lainnya'],
-      description: 'Kategori dokumen kepegawaian yang paling sesuai.',
-    },
-    nomorSurat: {
-      type: 'string',
-      description: 'Nomor surat / SK resmi yang tertera, atau "-" jika tidak terlihat.',
-    },
-    tanggalSurat: {
-      type: 'string',
-      description: 'Tanggal penetapan surat dalam format YYYY-MM-DD jika tersedia, atau string kosong "".',
-    },
-    tmtBerlaku: {
-      type: 'string',
-      description: 'Tanggal TMT berlaku / mulai berlaku (KGB/KP/Cuti/Tubel) format YYYY-MM-DD atau "".',
-    },
-    periodeBerakhir: {
-      type: 'string',
-      description: 'Tanggal selesai / berlaku sampai (Cuti/Tubel/STR) format YYYY-MM-DD atau "".',
-    },
-    namaTertera: {
-      type: 'string',
-      description: 'Nama pegawai yang tercantum pada dokumen.',
-    },
-    nipTertera: {
-      type: 'string',
-      description: 'NIP / NIPPPK yang tercantum pada dokumen.',
-    },
-    golonganTertera: {
-      type: 'string',
-      description: 'Golongan/ruang yang tercantum pada SK (mis. III/c atau IX), atau "" jika tidak terlihat.',
-    },
-    gajiLamaTertera: {
-      type: 'number',
-      description: 'Nominal gaji pokok lama (angka Rupiah tanpa titik) jika ada pada dokumen KGB, atau 0.',
-    },
-    gajiBaruTertera: {
-      type: 'number',
-      description: 'Nominal gaji pokok baru (angka Rupiah tanpa titik) jika ada pada dokumen KGB, atau 0.',
-    },
-    ringkasanValidator: {
-      type: 'string',
-      description: 'Ringkasan padat 2-3 kalimat bahasa Indonesia formal untuk membantu validator Super Admin Dinas Kesehatan memverifikasi berkas tanpa membaca tumpukan kertas.',
-    },
-    statusKecocokan: {
-      type: 'string',
-      enum: ['Cocok', 'Perlu Verifikasi', 'Tidak Sesuai'],
-      description: 'Status kecocokan identitas & data dokumen terhadap profil Master Pegawai PANDAWA.',
-    },
-    catatanKecocokan: {
-      type: 'string',
-      description: 'Penjelasan singkat hasil pencocokan nama, NIP, tanggal TMT, atau selisih data dengan Master Data.',
-    },
-    poinValidasi: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'Daftar 3-5 poin pemeriksaan penting bagi validator (mis. nomor SK, pejabat penandatangan, TMT, gaji baru, periode cuti/tubel).',
-    },
-    saranPembaruan: {
-      type: 'object',
-      properties: {
-        tmtKgbTerakhir: { type: 'string', description: 'Format YYYY-MM-DD jika dokumen adalah SK KGB yang lebih baru, atau "".' },
-        gajiPokok: { type: 'number', description: 'Gaji pokok baru dalam angka jika tertera pada SK KGB/Pangkat, atau 0.' },
-        tubelMulai: { type: 'string', description: 'Tanggal mulai Tubel/Izin Belajar YYYY-MM-DD atau "".' },
-        tubelSelesai: { type: 'string', description: 'Tanggal selesai Tubel/Izin Belajar YYYY-MM-DD atau "".' },
-        tmtPangkatTerakhir: { type: 'string', description: 'TMT SK Pangkat YYYY-MM-DD atau "".' },
-        golRuang: { type: 'string', description: 'Golongan ruang mis. III/c jika tertera pada SK Pangkat, atau "".' },
-        pangkat: { type: 'string', description: 'Nama pangkat jika tertera pada SK Pangkat, atau "".' },
-        strBerlakuSampai: { type: 'string', description: 'Tanggal berakhir STR/SIP YYYY-MM-DD atau "".' },
-        keterangan: { type: 'string', description: 'Catatan ringkas referensi nomor surat untuk kolom Keterangan.' },
-      },
-      required: ['tmtKgbTerakhir', 'gajiPokok', 'tubelMulai', 'tubelSelesai', 'tmtPangkatTerakhir', 'golRuang', 'pangkat', 'strBerlakuSampai', 'keterangan'],
-    },
-  },
-  required: [
-    'jenisDokumen',
-    'kategoriTerdeteksi',
-    'nomorSurat',
-    'tanggalSurat',
-    'tmtBerlaku',
-    'periodeBerakhir',
-    'namaTertera',
-    'nipTertera',
-    'golonganTertera',
-    'gajiLamaTertera',
-    'gajiBaruTertera',
-    'ringkasanValidator',
-    'statusKecocokan',
-    'catatanKecocokan',
-    'poinValidasi',
-    'saranPembaruan',
-  ],
-};
+type EmployeeScanContext = SharedEmployeeScanContext;
 
 function stripDataUrlPrefix(raw: string): string {
   const idx = raw.indexOf('base64,');
@@ -195,24 +86,7 @@ async function startServer() {
         httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
       });
 
-      const promptText = [
-        `Nama berkas diunggah: ${fileName}`,
-        `Kategori pilihan operator: ${kategoriHint}`,
-        'Data Pegawai di Master PANDAWA saat ini (untuk dicocokkan):',
-        `- Nama: ${boundStr(emp.nama, 160) || '-'}`,
-        `- NIP/NIPPPK: ${boundStr(emp.nip, 40) || '-'}`,
-        `- Pangkat/Golongan: ${boundStr(emp.pangkat, 80)} (${boundStr(emp.golRuang, 20)})`,
-        `- Jabatan: ${boundStr(emp.jabatan, 140)}`,
-        `- Unit Penempatan: ${boundStr(emp.tempatBertugas, 140)}`,
-        `- TMT KGB Terakhir di DB: ${boundStr(emp.tmtKgbTerakhir, 20) || '-'}`,
-        `- TMT Pangkat Terakhir di DB: ${boundStr(emp.tmtPangkatTerakhir, 20) || '-'}`,
-        `- Gaji Pokok di DB: Rp ${Number(emp.gajiPokok) || 0}`,
-        `- Tugas Belajar di DB: ${boundStr(emp.tubelMulai, 20) || '-'} s.d. ${boundStr(emp.tubelSelesai, 20) || '-'}`,
-        '',
-        'Instruksi: Baca seluruh isi dokumen/foto ini secara teliti (SK KGB, Surat Pemberitahuan Kenaikan Gaji, Surat Izin/Tugas Belajar, Surat Cuti, SK Pangkat, STR/SIP, atau surat dinas lainnya).',
-        'Ekstrak data penting untuk validator Super Admin Dinas Kesehatan Kabupaten Kupang. Bandingkan nama, NIP, tanggal efektif/TMT, periode berlaku, dan nominal gaji dengan Data Pegawai di DB di atas.',
-        'Jika tanggal dalam bahasa Indonesia (mis. "1 Maret 2026"), konversikan ke YYYY-MM-DD. Jika tidak tercantum, isi "". Untuk nominal rupiah isi angka bulat (atau 0 jika tidak ada).',
-      ].join('\n');
+      const promptText = buildSharedScanPrompt({ fileName, kategoriHint, emp });
 
       const mediaBlock =
         mimeType === 'application/pdf'
@@ -221,8 +95,7 @@ async function startServer() {
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
-        system_instruction:
-          'Anda adalah mesin verifikator dokumen kepegawaian ASN/PPPK pada Dinas Kesehatan, Pengendalian Penduduk dan KB Kabupaten Kupang. Tugas Anda membaca dokumen fisik hasil pindai/foto (SK KGB, Izin/Tugas Belajar, Surat Cuti, SK Pangkat, STR) dan menyusun ringkasan validasi yang akurat, objektif, dan ringkas untuk validator agar verifikasi berjalan cepat tanpa memeriksa tumpukan kertas secara manual.',
+        system_instruction: SHARED_SCAN_SYSTEM_INSTRUCTION,
         input: [
           mediaBlock,
           { type: 'text', text: promptText },
@@ -233,7 +106,7 @@ async function startServer() {
         response_format: {
           type: 'text',
           mime_type: 'application/json',
-          schema: VALIDATOR_RESPONSE_SCHEMA,
+          schema: SHARED_VALIDATOR_RESPONSE_SCHEMA,
         },
         store: false,
       });
