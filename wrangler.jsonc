@@ -1,8 +1,17 @@
 {
   "name": "pandawadinkes",
+  "main": "worker.js",
   "compatibility_date": "2025-12-01",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pandawa-db",
+      "database_id": "db45bc4f-1c48-4704-a088-9fd22e706c76"
+    }
+  ]
 }
