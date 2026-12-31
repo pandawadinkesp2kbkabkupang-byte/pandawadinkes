@@ -33,11 +33,9 @@ import { formatIndoDate, getEmployeeCluster } from '../../utils/calculations';
 import { KupangCrestLogo, PandawaLogo } from '../common/BrandLogos';
 import { ChartCanvas } from '../common/ChartCanvas';
 import { KupangFacilityMap } from './KupangFacilityMap';
-import { PublicSummary } from '../../firebase/publicSummary';
 
 interface PublicPortalProps {
   employees: Employee[];
-  publicSummary?: PublicSummary | null;
   articles: ArticleItem[];
   gallery: GalleryItem[];
   settings: AppSettings;
@@ -46,7 +44,6 @@ interface PublicPortalProps {
 
 export const PublicPortal: React.FC<PublicPortalProps> = ({
   employees,
-  publicSummary,
   articles,
   gallery,
   settings,
@@ -69,23 +66,13 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   }, [sliderPaused, articles.length]);
 
   const stats = useMemo(() => {
-    if (publicSummary) {
-      return {
-        total: publicSummary.total,
-        pns: publicSummary.pns,
-        pppk: publicSummary.pppk,
-        nonAsn: publicSummary.nonAsn,
-        dinkes: publicSummary.dinkes,
-        nonDinkes: publicSummary.nonDinkes,
-      };
-    }
     const pns = employees.filter((e) => e.statusKepegawaian === 'PNS' || e.statusKepegawaian === 'CPNS').length;
     const pppk = employees.filter((e) => e.statusKepegawaian === 'PPPK').length;
     const nonAsn = employees.filter((e) => e.statusKepegawaian === 'Non-ASN').length;
     const dinkes = employees.filter((e) => getEmployeeCluster(e.tempatBertugas) === 'DINKES').length;
     const nonDinkes = employees.length - dinkes;
     return { total: employees.length, pns, pppk, nonAsn, dinkes, nonDinkes };
-  }, [employees, publicSummary]);
+  }, [employees]);
 
   const filteredStatEmployees = useMemo(() => {
     if (statFilter === 'ALL') return employees;
@@ -95,19 +82,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     return employees.filter((e) => getEmployeeCluster(e.tempatBertugas) !== 'DINKES');
   }, [employees, statFilter]);
 
-  const activeBucket = publicSummary?.buckets?.[statFilter] || null;
-
   const analyticsSummary = useMemo(() => {
-    if (activeBucket) {
-      const { total, pns, pppk, nonAsn, male, female, highEd, ageSum, ageCount } = activeBucket;
-      const avgAge = ageCount > 0 ? Math.round((ageSum / ageCount) * 10) / 10 : 0;
-      const asnPct = total > 0 ? Math.round(((pns + pppk) / total) * 1000) / 10 : 0;
-      const highEdPct = total > 0 ? Math.round((highEd / total) * 1000) / 10 : 0;
-      const femaleTenths = total > 0 ? Math.round((female / total) * 1000) : 0;
-      const femalePct = femaleTenths / 10;
-      const malePct = total > 0 ? (1000 - femaleTenths) / 10 : 0;
-      return { total, pns, pppk, nonAsn, male, female, malePct, femalePct, asnPct, highEdPct, avgAge };
-    }
     const list = filteredStatEmployees;
     const total = list.length;
     const pns = list.filter((e) => e.statusKepegawaian === 'PNS' || e.statusKepegawaian === 'CPNS').length;
@@ -137,22 +112,16 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     const malePct = total > 0 ? (1000 - femaleTenths) / 10 : 0;
 
     return { total, pns, pppk, nonAsn, male, female, malePct, femalePct, asnPct, highEdPct, avgAge };
-  }, [filteredStatEmployees, activeBucket]);
+  }, [filteredStatEmployees]);
 
   const countByUnit = useMemo(() => {
     const m = new Map<string, number>();
-    if (publicSummary?.unitCounts) {
-      for (const [unit, info] of Object.entries(publicSummary.unitCounts)) {
-        m.set(unit, info.total);
-      }
-      return m;
-    }
     for (const e of employees) {
       const unit = String(e.tempatBertugas || 'Tidak Diketahui');
       m.set(unit, (m.get(unit) || 0) + 1);
     }
     return m;
-  }, [employees, publicSummary]);
+  }, [employees]);
 
   const compositionChartConfig = useMemo<ChartConfiguration>(
     () => ({
@@ -202,23 +171,17 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
 
   const ageSplineChartConfig = useMemo<ChartConfiguration>(() => {
     const labels = ['< 30 Thn', '30–39 Thn', '40–49 Thn', '50–55 Thn', '≥ 56 Thn'];
-    const hasValidAgeBins =
-      activeBucket &&
-      Array.isArray(activeBucket.ageMale) &&
-      Array.isArray(activeBucket.ageFemale);
-    const maleBins = hasValidAgeBins ? [...activeBucket.ageMale] : [0, 0, 0, 0, 0];
-    const femaleBins = hasValidAgeBins ? [...activeBucket.ageFemale] : [0, 0, 0, 0, 0];
+    const maleBins = [0, 0, 0, 0, 0];
+    const femaleBins = [0, 0, 0, 0, 0];
     const currentYear = new Date().getFullYear();
 
-    if (!hasValidAgeBins) {
-      for (const e of filteredStatEmployees) {
-        const y = parseInt((e.tanggalLahir || '').slice(0, 4), 10);
-        if (!Number.isFinite(y) || y < 1945 || y > currentYear) continue;
-        const age = currentYear - y;
-        const idx = age < 30 ? 0 : age < 40 ? 1 : age < 50 ? 2 : age < 56 ? 3 : 4;
-        if (e.jenisKelamin === 'L') maleBins[idx]++;
-        else femaleBins[idx]++;
-      }
+    for (const e of filteredStatEmployees) {
+      const y = parseInt((e.tanggalLahir || '').slice(0, 4), 10);
+      if (!Number.isFinite(y) || y < 1945 || y > currentYear) continue;
+      const age = currentYear - y;
+      const idx = age < 30 ? 0 : age < 40 ? 1 : age < 50 ? 2 : age < 56 ? 3 : 4;
+      if (e.jenisKelamin === 'L') maleBins[idx]++;
+      else femaleBins[idx]++;
     }
 
     return {
@@ -301,7 +264,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         },
       },
     };
-  }, [filteredStatEmployees, activeBucket]);
+  }, [filteredStatEmployees]);
 
   const educationChartConfig = useMemo<ChartConfiguration>(() => {
     const keys = ['D3', 'D4/S1', 'Profesi/Sp', 'S2/S3', 'Lainnya'] as const;
@@ -309,35 +272,21 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     const labMap: Record<string, number> = { D3: 0, 'D4/S1': 0, 'Profesi/Sp': 0, 'S2/S3': 0, Lainnya: 0 };
     const pkmMap: Record<string, number> = { D3: 0, 'D4/S1': 0, 'Profesi/Sp': 0, 'S2/S3': 0, Lainnya: 0 };
 
-    const hasValidEduBins =
-      activeBucket &&
-      Array.isArray(activeBucket.eduDinkes) &&
-      Array.isArray(activeBucket.eduLab) &&
-      Array.isArray(activeBucket.eduPkm);
-
-    if (hasValidEduBins) {
-      keys.forEach((k, idx) => {
-        dinkesMap[k] = activeBucket.eduDinkes[idx] || 0;
-        labMap[k] = activeBucket.eduLab[idx] || 0;
-        pkmMap[k] = activeBucket.eduPkm[idx] || 0;
-      });
-    } else {
-      for (const e of filteredStatEmployees) {
-        const p = String(e.pendidikan || '').toUpperCase();
-        const bucket = p.includes('D3')
-          ? 'D3'
-          : p.includes('PROFESI') || p.includes('SP')
-            ? 'Profesi/Sp'
-            : p.includes('S2') || p.includes('S3')
-              ? 'S2/S3'
-              : p.includes('S1') || p.includes('D4')
-                ? 'D4/S1'
-                : 'Lainnya';
-        const cl = getEmployeeCluster(e.tempatBertugas);
-        if (cl === 'DINKES') dinkesMap[bucket]++;
-        else if (cl === 'LABKESDA') labMap[bucket]++;
-        else pkmMap[bucket]++;
-      }
+    for (const e of filteredStatEmployees) {
+      const p = String(e.pendidikan || '').toUpperCase();
+      const bucket = p.includes('D3')
+        ? 'D3'
+        : p.includes('PROFESI') || p.includes('SP')
+          ? 'Profesi/Sp'
+          : p.includes('S2') || p.includes('S3')
+            ? 'S2/S3'
+            : p.includes('S1') || p.includes('D4')
+              ? 'D4/S1'
+              : 'Lainnya';
+      const cl = getEmployeeCluster(e.tempatBertugas);
+      if (cl === 'DINKES') dinkesMap[bucket]++;
+      else if (cl === 'LABKESDA') labMap[bucket]++;
+      else pkmMap[bucket]++;
     }
 
     return {
@@ -413,7 +362,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         },
       },
     };
-  }, [filteredStatEmployees, activeBucket]);
+  }, [filteredStatEmployees]);
 
   const rankChartConfig = useMemo<ChartConfiguration>(() => {
     const bins: Record<string, number> = {
@@ -425,25 +374,18 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
       'Non-ASN / Lainnya': 0,
     };
 
-    if (activeBucket && Array.isArray(activeBucket.ranks)) {
-      const orderedKeys = Object.keys(bins);
-      orderedKeys.forEach((k, idx) => {
-        bins[k] = activeBucket.ranks[idx] || 0;
-      });
-    } else {
-      for (const e of filteredStatEmployees) {
-        const g = (e.golRuang || '').trim().toUpperCase();
-        if (e.statusKepegawaian === 'PPPK') bins['PPPK (Gol. IX–X)']++;
-        else if (e.statusKepegawaian === 'Non-ASN') bins['Non-ASN / Lainnya']++;
-        else if (g.startsWith('IV')) bins['Gol. IV (Pembina)']++;
-        else if (g.startsWith('III')) bins['Gol. III (Penata)']++;
-        else if (g.startsWith('II')) bins['Gol. II (Pengatur)']++;
-        else if (g.startsWith('I')) bins['Gol. I (Juru)']++;
-        else bins['Non-ASN / Lainnya']++;
-      }
+    for (const e of filteredStatEmployees) {
+      const g = (e.golRuang || '').trim().toUpperCase();
+      if (e.statusKepegawaian === 'PPPK') bins['PPPK (Gol. IX–X)']++;
+      else if (e.statusKepegawaian === 'Non-ASN') bins['Non-ASN / Lainnya']++;
+      else if (g.startsWith('IV')) bins['Gol. IV (Pembina)']++;
+      else if (g.startsWith('III')) bins['Gol. III (Penata)']++;
+      else if (g.startsWith('II')) bins['Gol. II (Pengatur)']++;
+      else if (g.startsWith('I')) bins['Gol. I (Juru)']++;
+      else bins['Non-ASN / Lainnya']++;
     }
 
-    const total = activeBucket ? activeBucket.total : filteredStatEmployees.length;
+    const total = filteredStatEmployees.length;
     return {
       type: 'bar',
       data: {
@@ -494,7 +436,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         },
       },
     };
-  }, [filteredStatEmployees, activeBucket]);
+  }, [filteredStatEmployees]);
 
   const currentArticle = articles[slideIdx] || articles[0];
 
@@ -1354,7 +1296,6 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
             </div>
             <KupangFacilityMap
               employees={employees}
-              unitCounts={publicSummary?.unitCounts}
               onSelectUnit={() => onOpenLogin()}
             />
           </div>

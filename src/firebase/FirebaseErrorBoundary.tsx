@@ -15,7 +15,7 @@ export class FirebaseErrorBoundary extends React.Component<{ children: React.Rea
   static getDerivedStateFromError(error: Error): State {
     return {
       hasError: true,
-      message: error?.message || 'Terjadi gangguan sinkronisasi data cloud.',
+      message: error?.message || 'Terjadi gangguan saat memuat data aplikasi.',
     };
   }
 
@@ -33,10 +33,10 @@ export class FirebaseErrorBoundary extends React.Component<{ children: React.Rea
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Gangguan Koneksi Data PANDAWA
+                Gangguan Aplikasi PANDAWA
               </h2>
               <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                Aplikasi mendeteksi kendala akses atau sinkronisasi basis data cloud.
+                Aplikasi mendeteksi kendala saat memuat tampilan atau data.
                 Silakan muat ulang halaman atau hubungi Super Admin.
               </p>
             </div>

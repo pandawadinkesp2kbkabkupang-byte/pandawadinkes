@@ -1575,7 +1575,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
             {/* Sticky Modal Footer */}
             <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <p className="text-[11px] text-slate-500">
-                Perubahan otomatis tersimpan ke Master Pegawai, ABK, Radar Peringatan Dini &amp; Cloud.
+                Perubahan otomatis tersimpan ke Master Pegawai, ABK &amp; Radar Peringatan Dini.
               </p>
               <div className="flex items-center gap-2 ml-auto">
                 <button

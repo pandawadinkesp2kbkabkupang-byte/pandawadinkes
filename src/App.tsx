@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AbkPosition,
   AppSettings,
@@ -50,46 +50,6 @@ import { LayananAsnView } from './components/workspace/LayananAsnView';
 import { KeuanganView } from './components/workspace/KeuanganView';
 import { PengaturanCmsView } from './components/workspace/PengaturanCmsView';
 
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { auth, googleProvider, testConnectionSentinel } from './firebase/config';
-import { isQuotaError } from './firebase/errors';
-import { PublicSummary } from './firebase/publicSummary';
-import {
-  deleteArticleFromCloud,
-  deleteCutiBatchFromCloud,
-  deleteEmployeesBatchFromCloud,
-  deleteGalleryFromCloud,
-  deleteKgbBatchFromCloud,
-  deleteKpBatchFromCloud,
-  deleteMutasiBatchFromCloud,
-  deleteStaffAccessFromCloud,
-  pushFullStateToCloud,
-  replaceAllAbkInCloud,
-  resolveGoogleUser,
-  saveSettingsToCloud,
-  StaffAccessRecord,
-  subscribePublicPortal,
-  subscribeWorkspaceData,
-  syncPublicSummaryToCloud,
-  toggleStaffAccessInCloud,
-  updateEmployeeKgbOnlyInCloud,
-  upsertAbkBatchToCloud,
-  upsertAbkToCloud,
-  upsertArticleToCloud,
-  upsertCutiBatchToCloud,
-  upsertCutiToCloud,
-  upsertEmployeesBatchToCloud,
-  upsertEmployeeToCloud,
-  upsertGalleryToCloud,
-  upsertKgbToCloud,
-  upsertKpBatchToCloud,
-  upsertKpToCloud,
-  upsertMutasiBatchToCloud,
-  upsertMutasiToCloud,
-  upsertStaffAccessToCloud,
-  writeActivityLogToCloud,
-} from './firebase/sync';
-
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadState());
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
@@ -99,17 +59,6 @@ export default function App() {
     }
     return null;
   });
-  const [authMode, setAuthMode] = useState<'local' | 'cloud'>('local');
-  const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [cloudInitialized, setCloudInitialized] = useState<boolean | null>(null);
-  const cloudInitializedRef = useRef<boolean | null>(null);
-  const [cloudMigrating, setCloudMigrating] = useState(false);
-  const cloudSyncAttemptedRef = useRef<string>('');
-  const loadedCloudColsRef = useRef<Set<string>>(new Set());
-  const [cloudCollectionsReady, setCloudCollectionsReady] = useState(false);
-  const [publicSummary, setPublicSummary] = useState<PublicSummary | null>(null);
-  const [staffAccessList, setStaffAccessList] = useState<StaffAccessRecord[]>([]);
   const [showLogin, setShowLogin] = useState(false);
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('dashboard');
   const [serviceSubTab, setServiceSubTab] = useState<ServiceSubTab>('kp');
@@ -118,191 +67,10 @@ export default function App() {
   const [abkInitialSearch, setAbkInitialSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
-  // Startup Firestore connectivity validation + public non-PII portal sync
-  useEffect(() => {
-    testConnectionSentinel();
-    const unsubPublic = subscribePublicPortal({
-      onSummary: (summary) => setPublicSummary(summary),
-      onSettings: (settingsPatch) =>
-        setState((prev) => ({
-          ...prev,
-          settings: {
-            ...prev.settings,
-            ...Object.fromEntries(
-              Object.entries(settingsPatch).filter(([, v]) => v !== undefined)
-            ),
-          },
-        })),
-      onArticles: (articles) => setState((prev) => ({ ...prev, articles })),
-      onGallery: (gallery) => setState((prev) => ({ ...prev, gallery })),
-    });
-    return unsubPublic;
-  }, []);
-
-  // Auth readiness gate for Google Sign-In session restoration
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (fbUser) => {
-      if (fbUser && fbUser.emailVerified) {
-        setFirebaseUid(fbUser.uid);
-        try {
-          const account = await resolveGoogleUser(fbUser);
-          if (account) {
-            setCurrentUser(account);
-            setAuthMode('cloud');
-          }
-        } catch {
-          // Stay on public portal if user is disabled/unregistered
-        }
-      } else {
-        setFirebaseUid(null);
-      }
-      setAuthReady(true);
-    });
-    return unsub;
-  }, []);
-
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 4200);
   }, []);
-
-  const reportCloudError = useCallback(
-    (err: unknown) => {
-      if (isQuotaError(err)) {
-        showToast('Kuota harian database cloud tercapai. Data tetap aman di cache lokal sampai kuota reset besok.');
-        return;
-      }
-      console.error('Cloud sync error:', err);
-      showToast('Gagal menyinkronkan ke server cloud. Periksa koneksi atau izin akses akun Anda.');
-    },
-    [showToast]
-  );
-
-  const isCloud = authMode === 'cloud' && Boolean(firebaseUid);
-  const cloudRole = currentUser?.role;
-  const cloudUid = firebaseUid;
-
-  const handleConnectGoogleCloud = useCallback(async () => {
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      const account = await resolveGoogleUser(cred.user);
-      if (!account) {
-        await signOut(auth);
-        showToast(
-          `Email ${cred.user.email || ''} belum terdaftar. Gunakan akun Super Admin (pandawadinkesp2kbkabkupang@gmail.com) atau minta akses di Manajemen Akun.`
-        );
-        return;
-      }
-      setFirebaseUid(cred.user.uid);
-      setCurrentUser(account);
-      setAuthMode('cloud');
-      showToast(`Terhubung ke Cloud sebagai ${account.nama}. Sekarang Anda dapat mengunggah data ke Cloud.`);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('popup-closed-by-user')) {
-        showToast('Login Google dibatalkan.');
-      } else if (msg.includes('popup-blocked')) {
-        showToast('Pop-up login Google diblokir browser. Izinkan pop-up lalu klik ulang.');
-      } else {
-        showToast('Gagal menghubungkan akun Google. Silakan coba lagi.');
-      }
-    }
-  }, [showToast]);
-
-  // Live RBAC-scoped Firestore workspace sync (strictly gated on authReady & cloud login)
-  useEffect(() => {
-    if (!authReady || authMode !== 'cloud' || !cloudUid || !cloudRole) return;
-    loadedCloudColsRef.current = new Set();
-    setCloudCollectionsReady(false);
-    cloudSyncAttemptedRef.current = '';
-    const markLoaded = (col: string) => {
-      loadedCloudColsRef.current.add(col);
-      if (
-        loadedCloudColsRef.current.has('employees') &&
-        loadedCloudColsRef.current.has('cuti') &&
-        loadedCloudColsRef.current.has('mutasi') &&
-        loadedCloudColsRef.current.has('kp') &&
-        loadedCloudColsRef.current.has('kgb')
-      ) {
-        setCloudCollectionsReady(true);
-      }
-    };
-    const unsub = subscribeWorkspaceData(cloudRole, {
-      onInitializedMeta: (initialized) => {
-        cloudInitializedRef.current = initialized;
-        setCloudInitialized(initialized);
-      },
-      onEmployees: (employees) => {
-        markLoaded('employees');
-        setState((prev) => ({
-          ...prev,
-          employees:
-            cloudInitializedRef.current === false && employees.length === 0
-              ? prev.employees
-              : employees,
-        }));
-      },
-      onAbk: (abkPositions) =>
-        setState((prev) => ({
-          ...prev,
-          abkPositions:
-            cloudInitializedRef.current === false && abkPositions.length === 0
-              ? prev.abkPositions
-              : abkPositions,
-        })),
-      onCuti: (cutiRecords) => {
-        markLoaded('cuti');
-        setState((prev) => ({
-          ...prev,
-          cutiRecords:
-            cloudInitializedRef.current === false && cutiRecords.length === 0
-              ? prev.cutiRecords
-              : cutiRecords,
-        }));
-      },
-      onMutasi: (mutasiRecords) => {
-        markLoaded('mutasi');
-        setState((prev) => ({
-          ...prev,
-          mutasiRecords:
-            cloudInitializedRef.current === false && mutasiRecords.length === 0
-              ? prev.mutasiRecords
-              : mutasiRecords,
-        }));
-      },
-      onKp: (kpLogs) => {
-        markLoaded('kp');
-        setState((prev) => ({
-          ...prev,
-          kpLogs:
-            cloudInitializedRef.current === false && kpLogs.length === 0 ? prev.kpLogs : kpLogs,
-        }));
-      },
-      onKgb: (kgbRecords) => {
-        markLoaded('kgb');
-        setState((prev) => ({
-          ...prev,
-          kgbRecords:
-            cloudInitializedRef.current === false && kgbRecords.length === 0
-              ? prev.kgbRecords
-              : kgbRecords,
-        }));
-      },
-      onSettings: (settingsPatch) =>
-        setState((prev) => ({ ...prev, settings: { ...prev.settings, ...settingsPatch } })),
-      onActivityLogs: (activityLogs) =>
-        setState((prev) => ({
-          ...prev,
-          activityLogs:
-            cloudInitializedRef.current === false && activityLogs.length === 0
-              ? prev.activityLogs
-              : activityLogs,
-        })),
-      onStaffAccess: (list) => setStaffAccessList(list),
-      onSyncError: reportCloudError,
-    });
-    return unsub;
-  }, [authReady, authMode, cloudUid, cloudRole, reportCloudError]);
 
   const appendLog = useCallback(
     (prev: AppState, modul: string, aksi: string, detail: string) => {
@@ -315,28 +83,10 @@ export default function App() {
         aksi,
         detail,
       };
-      if (isCloud) {
-        void writeActivityLogToCloud(entry).catch(reportCloudError);
-      }
       return [entry, ...prev.activityLogs].slice(0, 500);
     },
-    [currentUser, isCloud, reportCloudError]
+    [currentUser]
   );
-
-  const handlePushLocalToCloud = async () => {
-    if (!isCloud || currentUser?.role !== 'super_admin') return;
-    setCloudMigrating(true);
-    try {
-      await pushFullStateToCloud(syncedState, true);
-      cloudInitializedRef.current = true;
-      setCloudInitialized(true);
-      showToast('Seluruh data yang tersinkronisasi berhasil diunggah ke server cloud.');
-    } catch (err) {
-      reportCloudError(err);
-    } finally {
-      setCloudMigrating(false);
-    }
-  };
 
   // Single Source of Truth: guarantee every linked record in Cuti, Mutasi, KP, and KGB
   // belongs to an existing employee in Master Pegawai with live nama/NIP/unit.
@@ -370,60 +120,6 @@ export default function App() {
   useEffect(() => {
     saveState(syncedState);
   }, [syncedState]);
-
-  // Automatic one-shot cloud repair when pre-existing Firestore orphans/mismatches are detected
-  // for Super Admin (strictly gated until all 5 linked collections have loaded their first snapshot).
-  useEffect(() => {
-    if (!isCloud || cloudRole !== 'super_admin' || cloudInitialized !== true || !cloudCollectionsReady) return;
-    if (!syncedMasterResult.changed) return;
-    const sig = [
-      ...syncedMasterResult.removedIds.cuti.map((id) => `dc:${id}`),
-      ...syncedMasterResult.removedIds.mutasi.map((id) => `dm:${id}`),
-      ...syncedMasterResult.removedIds.kp.map((id) => `dp:${id}`),
-      ...syncedMasterResult.removedIds.kgb.map((id) => `dg:${id}`),
-      ...syncedMasterResult.updated.cuti.map((r) => `uc:${r.id}:${r.employeeId}:${r.namaPegawai}:${r.nip}:${r.unit}`),
-      ...syncedMasterResult.updated.mutasi.map((r) => `um:${r.id}:${r.employeeId}:${r.namaPegawai}:${r.nip}:${r.unitAsal}`),
-      ...syncedMasterResult.updated.kp.map((r) => `up:${r.id}:${r.employeeId}:${r.namaPegawai}:${r.nip}`),
-      ...syncedMasterResult.updated.kgb.map((r) => `ug:${r.id}:${r.employeeId}`),
-    ]
-      .sort()
-      .join('|');
-    if (!sig || cloudSyncAttemptedRef.current === sig) return;
-    cloudSyncAttemptedRef.current = sig;
-
-    const jobs: Promise<unknown>[] = [];
-    if (syncedMasterResult.removedIds.cuti.length > 0) {
-      jobs.push(deleteCutiBatchFromCloud(syncedMasterResult.removedIds.cuti));
-    }
-    if (syncedMasterResult.removedIds.mutasi.length > 0) {
-      jobs.push(deleteMutasiBatchFromCloud(syncedMasterResult.removedIds.mutasi));
-    }
-    if (syncedMasterResult.removedIds.kp.length > 0) {
-      jobs.push(deleteKpBatchFromCloud(syncedMasterResult.removedIds.kp));
-    }
-    if (syncedMasterResult.removedIds.kgb.length > 0) {
-      jobs.push(deleteKgbBatchFromCloud(syncedMasterResult.removedIds.kgb));
-    }
-    if (syncedMasterResult.updated.cuti.length > 0) {
-      jobs.push(upsertCutiBatchToCloud(syncedMasterResult.updated.cuti));
-    }
-    if (syncedMasterResult.updated.mutasi.length > 0) {
-      jobs.push(upsertMutasiBatchToCloud(syncedMasterResult.updated.mutasi));
-    }
-    if (syncedMasterResult.updated.kp.length > 0) {
-      jobs.push(upsertKpBatchToCloud(syncedMasterResult.updated.kp));
-    }
-    if (syncedMasterResult.updated.kgb.length > 0) {
-      jobs.push(...syncedMasterResult.updated.kgb.map((rec) => upsertKgbToCloud(rec)));
-    }
-    void Promise.all(jobs)
-      .then(() => {
-        showToast(
-          `Sinkronisasi otomatis: ${syncedMasterResult.removedCount} entri yatim dibersihkan & ${syncedMasterResult.updatedCount} entri diselaraskan dengan Master Pegawai.`
-        );
-      })
-      .catch(reportCloudError);
-  }, [isCloud, cloudRole, cloudInitialized, cloudCollectionsReady, syncedMasterResult, showToast, reportCloudError]);
 
   const scopedUnit = useMemo(() => getScopedUnit(currentUser), [currentUser]);
   const scopedState = useMemo(
@@ -485,13 +181,6 @@ export default function App() {
         activityLogs: appendLog(prev, 'Master Pegawai', 'Tambah Pegawai', `${safeEmp.nama} (${safeEmp.tempatBertugas})`),
       };
     });
-    if (isCloud) {
-      const jobs: Promise<unknown>[] = [
-        upsertEmployeeToCloud({ ...safeEmp, no: 1 }).then(() => syncPublicSummaryToCloud(nextEmployees)),
-        ...addedAbk.map((pos) => upsertAbkToCloud(pos)),
-      ];
-      void Promise.all(jobs).catch(reportCloudError);
-    }
     showToast(
       addedAbk.length > 0
         ? `Pegawai "${safeEmp.nama}" ditambahkan & jabatan baru disinkronkan ke Peta Jabatan.`
@@ -548,24 +237,6 @@ export default function App() {
         ),
       };
     });
-    if (isCloud && updatedTarget && targetBefore) {
-      const jobs: Promise<unknown>[] = [
-        upsertEmployeeToCloud(updatedTarget).then(() => syncPublicSummaryToCloud(nextEmployees)),
-        ...addedAbk.map((pos) => upsertAbkToCloud(pos)),
-      ];
-      if (currentUser?.role === 'super_admin') {
-        if (syncedLinked.updated.cuti.length > 0) {
-          jobs.push(upsertCutiBatchToCloud(syncedLinked.updated.cuti));
-        }
-        if (syncedLinked.updated.mutasi.length > 0) {
-          jobs.push(upsertMutasiBatchToCloud(syncedLinked.updated.mutasi));
-        }
-        if (syncedLinked.updated.kp.length > 0) {
-          jobs.push(upsertKpBatchToCloud(syncedLinked.updated.kp));
-        }
-      }
-      void Promise.all(jobs).catch(reportCloudError);
-    }
     showToast(
       addedAbk.length > 0
         ? `Data pegawai diperbarui & disinkronkan ke Peta Jabatan serta seluruh layanan.`
@@ -615,15 +286,6 @@ export default function App() {
         ),
       };
     });
-    if (isCloud) {
-      void Promise.all([
-        deleteEmployeesBatchFromCloud(ids).then(() => syncPublicSummaryToCloud(nextEmployees)),
-        deleteCutiBatchFromCloud(cutiToDelete),
-        deleteMutasiBatchFromCloud(mutasiToDelete),
-        deleteKpBatchFromCloud(kpToDelete),
-        deleteKgbBatchFromCloud(kgbToDelete),
-      ]).catch(reportCloudError);
-    }
     showToast(
       totalCascade > 0
         ? `${ids.length} pegawai & ${totalCascade} catatan layanan terkait berhasil dihapus serentak.`
@@ -655,15 +317,6 @@ export default function App() {
         `Seluruh ${prev.employees.length} data pegawai & catatan layanan terkait dikosongkan oleh Super Admin.`
       ),
     }));
-    if (isCloud) {
-      void Promise.all([
-        deleteEmployeesBatchFromCloud(idsToDelete).then(() => syncPublicSummaryToCloud([])),
-        deleteCutiBatchFromCloud(cutiToDelete),
-        deleteMutasiBatchFromCloud(mutasiToDelete),
-        deleteKpBatchFromCloud(kpToDelete),
-        deleteKgbBatchFromCloud(kgbToDelete),
-      ]).catch(reportCloudError);
-    }
     showToast('Seluruh data Master Pegawai dan catatan layanan terkait berhasil dikosongkan.');
   };
 
@@ -718,18 +371,6 @@ export default function App() {
         ),
       };
     });
-    if (isCloud) {
-      const changedEmps = updatedEmployees.filter((e) => idSet.has(e.id));
-      const jobs: Promise<unknown>[] = [
-        upsertEmployeesBatchToCloud(changedEmps),
-        upsertMutasiBatchToCloud(newMutasi),
-        syncPublicSummaryToCloud(updatedEmployees),
-      ];
-      if (addedAbk.length > 0) {
-        jobs.push(upsertAbkBatchToCloud(addedAbk));
-      }
-      void Promise.all(jobs).catch(reportCloudError);
-    }
     showToast(`SPPT massal diterapkan untuk ${ids.length} pegawai ke ${unitTujuan} dan disinkronkan ke Peta Jabatan.`);
   };
 
@@ -765,14 +406,6 @@ export default function App() {
     });
     if (skippedOtherUnit > 0) {
       showToast(`${allowedList.length} pegawai ${scopedUnit} diimpor (${skippedOtherUnit} baris unit lain dilewati).`);
-    }
-    if (isCloud) {
-      const startNo = state.employees.length + 1;
-      const toUpload = allowedList.map((e, i) => ({ ...e, no: startNo + i }));
-      void Promise.all([
-        upsertEmployeesBatchToCloud(toUpload).then(() => syncPublicSummaryToCloud(merged)),
-        ...addedAbk.map((pos) => upsertAbkToCloud(pos)),
-      ]).catch(reportCloudError);
     }
   };
 
@@ -862,18 +495,6 @@ export default function App() {
       };
     });
 
-    if (isCloud) {
-      const jobs: Promise<unknown>[] = [upsertAbkToCloud(nextPos)];
-      if (renameResult.updated.length > 0) {
-        jobs.push(
-          upsertEmployeesBatchToCloud(renameResult.updated).then(() =>
-            syncPublicSummaryToCloud(renameResult.employees)
-          )
-        );
-      }
-      void Promise.all(jobs).catch(reportCloudError);
-    }
-
     if (jabatanChanged) {
       showToast(
         renameResult.updated.length > 0
@@ -911,9 +532,6 @@ export default function App() {
         `${pos.unitName} · ${pos.jabatan} (KL ${pos.kelasJabatan}, ABK ${pos.standarAbk})`
       ),
     }));
-    if (isCloud) {
-      void upsertAbkToCloud(pos).catch(reportCloudError);
-    }
     showToast(`Formasi "${pos.jabatan}" berhasil ditambahkan ke Peta Jabatan & ABK.`);
   };
 
@@ -948,16 +566,6 @@ export default function App() {
         `Mengimpor ${importedCount} formasi dari sheet "${sheetName}".`
       ),
     }));
-    if (isCloud) {
-      const toUpload = scopedUnit
-        ? positions.filter((p) => isUnitAllowed(currentUser, p.unitName))
-        : positions;
-      void replaceAllAbkInCloud(
-        toUpload,
-        prevIds,
-        currentUser.role === 'super_admin'
-      ).catch(reportCloudError);
-    }
   };
 
   const handleMergeAnjabAbk = (items: AnjabPreviewItem[], sourceSummary: string) => {
@@ -1007,9 +615,6 @@ export default function App() {
         ),
       };
     });
-    if (isCloud) {
-      void upsertAbkBatchToCloud(touchedPositions).catch(reportCloudError);
-    }
     showToast(
       savedWorksheets > 0
         ? `${touchedPositions.length} formasi & ${savedWorksheets} lembar kerja 17 butir berhasil disimpan ke Peta Jabatan.`
@@ -1062,9 +667,6 @@ export default function App() {
         `${candidate.nama}: ${rec.dariUnit} → ${rec.keUnit}.`
       ),
     }));
-    if (isCloud) {
-      void upsertMutasiToCloud(draft).catch(reportCloudError);
-    }
     showToast(`Draf SPPT untuk ${candidate.nama} dikirim ke Layanan ASN → Mutasi.`);
   };
 
@@ -1109,13 +711,6 @@ export default function App() {
         `${emp.nama} naik dari ${emp.golRuang} ke ${nextGol} (${nomorSk}).`
       ),
     }));
-    if (isCloud) {
-      void Promise.all([
-        upsertEmployeeToCloud(updatedEmp),
-        upsertKpToCloud(kpEntry),
-        syncPublicSummaryToCloud(nextEmployees),
-      ]).catch(reportCloudError);
-    }
     showToast('SK Kenaikan Pangkat diterbitkan. Master Pegawai telah diperbarui.');
   };
 
@@ -1129,9 +724,6 @@ export default function App() {
       cutiRecords: [rec, ...prev.cutiRecords],
       activityLogs: appendLog(prev, 'Layanan ASN (Cuti)', 'Pengajuan Baru', `${rec.namaPegawai} · ${rec.jenisCuti} (${rec.jumlahHariKerja} hari)`),
     }));
-    if (isCloud) {
-      void upsertCutiToCloud(rec).catch(reportCloudError);
-    }
     showToast(`Pengajuan cuti ${rec.namaPegawai} berhasil disimpan.`);
   };
 
@@ -1150,9 +742,6 @@ export default function App() {
         activityLogs: appendLog(prev, 'Layanan ASN (Cuti)', 'Update Status', `${rec?.namaPegawai || id} → ${nextStatus}`),
       };
     });
-    if (isCloud && target) {
-      void upsertCutiToCloud({ ...target, status: nextStatus }).catch(reportCloudError);
-    }
     showToast(`Status cuti diperbarui menjadi: ${nextStatus}.`);
   };
 
@@ -1166,9 +755,6 @@ export default function App() {
       mutasiRecords: [rec, ...prev.mutasiRecords],
       activityLogs: appendLog(prev, 'Layanan ASN (Mutasi)', 'Catat Draf SK', `${rec.namaPegawai} · ${rec.jenis} → ${rec.unitTujuan}`),
     }));
-    if (isCloud) {
-      void upsertMutasiToCloud(rec).catch(reportCloudError);
-    }
     showToast('Draf Mutasi/SPPT/Plt berhasil dicatat.');
   };
 
@@ -1215,17 +801,6 @@ export default function App() {
         ),
       };
     });
-    if (isCloud) {
-      const jobs: Promise<unknown>[] = [
-        upsertMutasiToCloud(updatedMutasi),
-        ...addedAbk.map((pos) => upsertAbkToCloud(pos)),
-      ];
-      if (updatedEmp) {
-        jobs.push(upsertEmployeeToCloud(updatedEmp));
-        jobs.push(syncPublicSummaryToCloud(nextEmployees));
-      }
-      void Promise.all(jobs).catch(reportCloudError);
-    }
     showToast('SK diterbitkan. Unit penempatan Master Pegawai otomatis disinkronkan.');
   };
 
@@ -1277,13 +852,6 @@ export default function App() {
         ),
       };
     });
-    if (isCloud) {
-      const jobs: Promise<unknown>[] = [upsertKgbToCloud(savedKgb)];
-      if (status === 'Selesai Disesuaikan') {
-        jobs.push(updateEmployeeKgbOnlyInCloud(emp.id, nextTmt, newSalary));
-      }
-      void Promise.all(jobs).catch(reportCloudError);
-    }
     showToast(
       status === 'Selesai Disesuaikan'
         ? `Gaji KGB ${emp.nama} disahkan & disinkronkan ke Master Pegawai.`
@@ -1299,9 +867,6 @@ export default function App() {
       settings: merged,
       activityLogs: appendLog(prev, 'Pengaturan', 'Perbarui Konfigurasi', 'Running text / pejabat penandatangan diperbarui.'),
     }));
-    if (isCloud) {
-      void saveSettingsToCloud(merged).catch(reportCloudError);
-    }
     showToast('Pengaturan instansi & running text berhasil disimpan.');
   };
 
@@ -1397,9 +962,6 @@ export default function App() {
       articles: [art, ...prev.articles],
       activityLogs: appendLog(prev, 'CMS Halaman Depan', 'Tambah Artikel', art.judul),
     }));
-    if (isCloud) {
-      void upsertArticleToCloud(art).catch(reportCloudError);
-    }
     showToast('Artikel ditambahkan ke slider halaman depan.');
   };
 
@@ -1408,9 +970,6 @@ export default function App() {
       ...prev,
       articles: prev.articles.filter((a) => a.id !== id),
     }));
-    if (isCloud) {
-      void deleteArticleFromCloud(id).catch(reportCloudError);
-    }
   };
 
   const handleAddGallery = (item: GalleryItem) => {
@@ -1419,9 +978,6 @@ export default function App() {
       gallery: [item, ...prev.gallery],
       activityLogs: appendLog(prev, 'CMS Halaman Depan', 'Tambah Galeri', item.judul),
     }));
-    if (isCloud) {
-      void upsertGalleryToCloud(item).catch(reportCloudError);
-    }
     showToast('Foto dokumentasi ditambahkan ke galeri publik.');
   };
 
@@ -1430,9 +986,6 @@ export default function App() {
       ...prev,
       gallery: prev.gallery.filter((g) => g.id !== id),
     }));
-    if (isCloud) {
-      void deleteGalleryFromCloud(id).catch(reportCloudError);
-    }
   };
 
   return (
@@ -1441,7 +994,6 @@ export default function App() {
         <>
           <PublicPortal
             employees={state.employees}
-            publicSummary={publicSummary}
             articles={state.articles}
             gallery={state.gallery}
             settings={state.settings}
@@ -1451,20 +1003,14 @@ export default function App() {
             <LoginModal
               users={state.users}
               onClose={() => setShowLogin(false)}
-              onSuccess={(user, mode = 'local') => {
+              onSuccess={(user) => {
                 setCurrentUser(user);
-                setAuthMode(mode);
-                if (mode === 'cloud' && auth.currentUser) {
-                  setFirebaseUid(auth.currentUser.uid);
-                }
                 setShowLogin(false);
                 setActiveSection('dashboard');
                 showToast(
-                  mode === 'cloud'
-                    ? `Selamat datang, ${user.nama}. Sinkronisasi Cloud aktif.`
-                    : user.assignedUnit && user.assignedUnit !== 'ALL'
-                      ? `Selamat datang, ${user.nama} (${user.assignedUnit}).`
-                      : `Selamat datang, ${user.nama}.`
+                  user.assignedUnit && user.assignedUnit !== 'ALL'
+                    ? `Selamat datang, ${user.nama} (${user.assignedUnit}).`
+                    : `Selamat datang, ${user.nama}.`
                 );
               }}
             />
@@ -1478,16 +1024,6 @@ export default function App() {
             handleNavigate(sec);
           }}
           onLogout={() => {
-            if (isCloud) {
-              void signOut(auth);
-            }
-            setFirebaseUid(null);
-            setAuthMode('local');
-            cloudInitializedRef.current = null;
-            setCloudInitialized(null);
-            loadedCloudColsRef.current = new Set();
-            setCloudCollectionsReady(false);
-            cloudSyncAttemptedRef.current = '';
             setCurrentUser(null);
             showToast('Anda telah keluar ke Portal Publik.');
           }}
@@ -1575,38 +1111,6 @@ export default function App() {
             <PengaturanCmsView
               state={syncedState}
               currentUser={currentUser}
-              cloudMode={isCloud}
-              cloudInitialized={cloudInitialized}
-              cloudMigrating={cloudMigrating}
-              staffAccessList={staffAccessList}
-              onAddStaffAccess={async (input) => {
-                try {
-                  await upsertStaffAccessToCloud(input);
-                  showToast(
-                    `Izin login Google untuk ${input.email} berhasil disimpan${input.assignedUnit ? ` (cakupan: ${input.assignedUnit})` : ''}.`
-                  );
-                } catch (err) {
-                  reportCloudError(err);
-                }
-              }}
-              onToggleStaffAccess={async (rec) => {
-                try {
-                  await toggleStaffAccessInCloud(rec);
-                  showToast(`Status akses ${rec.email} diperbarui.`);
-                } catch (err) {
-                  reportCloudError(err);
-                }
-              }}
-              onDeleteStaffAccess={async (id) => {
-                try {
-                  await deleteStaffAccessFromCloud(id);
-                  showToast('Izin akses Google dihapus.');
-                } catch (err) {
-                  reportCloudError(err);
-                }
-              }}
-              onPushLocalToCloud={handlePushLocalToCloud}
-              onConnectGoogleCloud={handleConnectGoogleCloud}
               onUpdateSettings={handleUpdateSettings}
               onAddUser={handleAddUser}
               onUpdateUserUnit={handleUpdateUserUnit}
@@ -1632,32 +1136,12 @@ export default function App() {
                   kgbRecords: linked.kgbRecords,
                 };
                 setState(cleanNext);
-                if (isCloud && currentUser.role === 'super_admin') {
-                  void pushFullStateToCloud(cleanNext, true)
-                    .then(() => {
-                      cloudInitializedRef.current = true;
-                      setCloudInitialized(true);
-                      showToast('Database lokal & cloud berhasil dipulihkan dan disinkronkan.');
-                    })
-                    .catch(reportCloudError);
-                } else {
-                  showToast('Database berhasil dipulihkan dan disinkronkan.');
-                }
+                showToast('Database berhasil dipulihkan dan disinkronkan.');
               }}
               onResetState={() => {
                 const seed = resetToSeedState();
                 setState(seed);
-                if (isCloud && currentUser.role === 'super_admin') {
-                  void pushFullStateToCloud(seed, true)
-                    .then(() => {
-                      cloudInitializedRef.current = true;
-                      setCloudInitialized(true);
-                      showToast('Basis data lokal & cloud telah dipulihkan ke data acuan instansi.');
-                    })
-                    .catch(reportCloudError);
-                } else {
-                  showToast('Basis data telah dipulihkan ke data acuan instansi.');
-                }
+                showToast('Basis data telah dipulihkan ke data acuan instansi.');
               }}
               onToast={showToast}
             />

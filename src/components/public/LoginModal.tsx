@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
-import { Cloud, Eye, EyeOff, Loader2, Lock, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { signInWithPopup, signOut } from 'firebase/auth';
+import { Eye, EyeOff, Lock, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { UserAccount, UserRole } from '../../types';
 import { PandawaLogo } from '../common/BrandLogos';
 import { ROLE_ACCESS_SUMMARY } from '../../utils/rbac';
-import { auth, googleProvider } from '../../firebase/config';
-import { resolveGoogleUser } from '../../firebase/sync';
 
 interface LoginModalProps {
   users: UserAccount[];
   onClose: () => void;
-  onSuccess: (user: UserAccount, mode?: 'cloud' | 'local') => void;
+  onSuccess: (user: UserAccount) => void;
 }
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -34,35 +31,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
   const [captcha, setCaptcha] = useState(() => generateCaptcha());
   const [captchaInput, setCaptchaInput] = useState('');
   const [error, setError] = useState('');
-  const [googleLoading, setGoogleLoading] = useState(false);
-
-  const handleGoogleSignIn = async () => {
-    setError('');
-    setGoogleLoading(true);
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      const account = await resolveGoogleUser(cred.user);
-      if (!account) {
-        await signOut(auth);
-        setError(
-          `Email ${cred.user.email || ''} belum didaftarkan di daftar akses PANDAWA. Hubungi Super Admin (Maryati) di menu Pengaturan → Manajemen Akun.`
-        );
-        return;
-      }
-      onSuccess(account, 'cloud');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('popup-closed-by-user')) {
-        setError('Login Google dibatalkan.');
-      } else if (msg.includes('popup-blocked')) {
-        setError('Jendela login Google diblokir browser. Izinkan pop-up lalu ulangi.');
-      } else {
-        setError(msg.includes('dinonaktifkan') || msg.includes('terverifikasi') ? msg : 'Gagal masuk dengan Google. Silakan coba lagi.');
-      }
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
 
   const handleRoleSwitch = (role: UserRole) => {
     setSelectedRole(role);
@@ -102,7 +70,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
       return;
     }
 
-    onSuccess(found, 'local');
+    onSuccess(found);
   };
 
   return (
@@ -134,24 +102,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={googleLoading}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 transition-colors disabled:opacity-60"
-          >
-            {googleLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Cloud className="w-4 h-4" />}
-            {googleLoading ? 'Memverifikasi akun Google...' : 'Masuk dengan Akun Google'}
-          </button>
-
-          <div className="relative flex items-center">
-            <div className="flex-1 border-t border-slate-200" />
-            <span className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Atau Masuk dengan Akun Resmi
-            </span>
-            <div className="flex-1 border-t border-slate-200" />
-          </div>
-
           <div>
             <p className="text-xs font-semibold text-slate-700 mb-2">Pilih Peran Akses</p>
             <div className="grid grid-cols-2 gap-2">
