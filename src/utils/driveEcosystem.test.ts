@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildDriveFolderSpec,
+  calculateDocumentDuration,
   extractDriveFileId,
   getDocumentBadgeSummary,
   getEmployeeDocumentStatusBadges,
@@ -322,4 +323,69 @@ test('getEmployeeDocumentStatusBadges returns Berkas Terverifikasi, Tidak Sesuai
   assert.equal(byCat['STR/SIP']?.label, 'STR/SIP · Berkas Terverifikasi');
   assert.equal(byCat['SK CPNS/PPPK']?.status, 'mismatch');
   assert.equal(byCat['SK KGB']?.status, 'pending');
+});
+
+test('calculateDocumentDuration computes exact range duration and TMT-to-scan duration', () => {
+  // Full range: exact 5 years
+  const sipRange = calculateDocumentDuration('2024-05-27', '2029-05-27', '2026-12-31');
+  assert.equal(sipRange?.mode, 'range');
+  assert.equal(sipRange?.years, 5);
+  assert.equal(sipRange?.months, 0);
+  assert.equal(sipRange?.days, 0);
+  assert.equal(sipRange?.label, '5 tahun');
+
+  // Short range: 14 days
+  const cutiRange = calculateDocumentDuration('2026-03-01', '2026-03-15', '2026-12-31');
+  assert.equal(cutiRange?.mode, 'range');
+  assert.equal(cutiRange?.label, '14 hari');
+
+  // Same-day range: 1 day
+  const oneDay = calculateDocumentDuration('2026-03-01', '2026-03-01', '2026-12-31');
+  assert.equal(oneDay?.mode, 'range');
+  assert.equal(oneDay?.label, '1 hari');
+  assert.equal(oneDay?.totalDays, 1);
+
+  // Month-end borrowing across February 2026 (28 days)
+  const febSpan = calculateDocumentDuration('2026-01-31', '2026-03-01', '2026-12-31');
+  assert.equal(febSpan?.totalDays, 29);
+  assert.equal(febSpan?.label, '29 hari');
+
+  // TMT only: elapsed up to scan date
+  const sinceTmt = calculateDocumentDuration('2025-05-01', '', '2026-12-31T10:00:00.000Z');
+  assert.equal(sinceTmt?.mode, 'since_tmt');
+  assert.equal(sinceTmt?.endDateIso, '2026-12-31');
+  assert.equal(sinceTmt?.label, '1 tahun 7 bulan 30 hari');
+
+  // Future TMT relative to scan date
+  const futureTmt = calculateDocumentDuration('2027-02-01', '', '2026-12-31');
+  assert.equal(futureTmt?.mode, 'future');
+  assert.match(futureTmt?.label || '', /^Belum berjalan/);
+
+  // Reversed range
+  const invalidRange = calculateDocumentDuration('2026-05-10', '2026-05-01', '2026-12-31');
+  assert.equal(invalidRange?.mode, 'invalid');
+});
+
+test('reconcileScanResultWithEmployee populates lamaTertera and validation point automatically', () => {
+  const reconciled = reconcileScanResultWithEmployee(
+    SAMPLE_EMP,
+    {
+      jenisDokumen: 'SK CPNS',
+      kategoriTerdeteksi: 'SK CPNS/PPPK',
+      nomorSurat: '813.3/136/BKPSDM.KAB.KPG/2025',
+      tanggalSurat: '2025-04-28',
+      tmtBerlaku: '2025-05-01',
+      periodeBerakhir: '',
+      namaTertera: SAMPLE_EMP.nama,
+      nipTertera: SAMPLE_EMP.nip,
+      ringkasanValidator: 'SK CPNS terverifikasi.',
+      statusKecocokan: 'Cocok',
+      catatanKecocokan: 'Cocok',
+      poinValidasi: [],
+      scannedAt: '2026-12-31T11:00:00.000Z',
+    },
+    'SK CPNS.pdf'
+  );
+  assert.equal(reconciled.lamaTertera, '1 tahun 7 bulan 30 hari');
+  assert.ok(reconciled.poinValidasi.some((p) => p.includes('Lama: 1 tahun 7 bulan 30 hari')));
 });

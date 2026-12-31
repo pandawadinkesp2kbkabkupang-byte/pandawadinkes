@@ -46,6 +46,8 @@ export interface DocumentScanResult {
   tanggalSurat: string;
   tmtBerlaku: string;
   periodeBerakhir: string;
+  /** Durasi terhitung otomatis: TMT s.d. tanggal berakhir, atau TMT s.d. tanggal scan */
+  lamaTertera?: string;
   namaTertera: string;
   nipTertera: string;
   tanggalLahirTertera?: string;

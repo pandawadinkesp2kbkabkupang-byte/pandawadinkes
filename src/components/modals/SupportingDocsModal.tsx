@@ -16,6 +16,7 @@ import { formatCurrencyIdr, formatIndoDate } from '../../utils/calculations';
 import { getLocalDocPreview } from '../../utils/documentPreviewStore';
 import {
   buildDriveFolderSpec,
+  calculateDocumentDuration,
   getImpactedPandawaMenus,
   isValidDriveUrl,
 } from '../../utils/driveEcosystem';
@@ -328,6 +329,59 @@ export const SupportingDocsModal: React.FC<SupportingDocsModalProps> = ({
                             {activeDoc.scanResult.periodeBerakhir ? formatIndoDate(activeDoc.scanResult.periodeBerakhir) : '-'}
                           </p>
                         </div>
+                        {(() => {
+                          const dur = calculateDocumentDuration(
+                            activeDoc.scanResult.tmtBerlaku,
+                            activeDoc.scanResult.periodeBerakhir,
+                            activeDoc.scanResult.scannedAt
+                          );
+                          if (!dur && !activeDoc.scanResult.lamaTertera) return null;
+                          const isInvalid = dur?.mode === 'invalid';
+                          const isFuture = dur?.mode === 'future';
+                          return (
+                            <div
+                              className={`min-w-0 sm:col-span-2 xl:col-span-2 rounded-lg border p-2.5 ${
+                                isInvalid
+                                  ? 'border-red-200 bg-red-50/70'
+                                  : isFuture
+                                    ? 'border-amber-200 bg-amber-50/70'
+                                    : 'border-teal-200 bg-teal-50/50'
+                              }`}
+                            >
+                              <p
+                                className={`text-[10px] font-semibold uppercase tracking-wide ${
+                                  isInvalid
+                                    ? 'text-red-700'
+                                    : isFuture
+                                      ? 'text-amber-800'
+                                      : 'text-teal-800'
+                                }`}
+                              >
+                                Lama / Durasi
+                              </p>
+                              <p
+                                className={`font-bold mt-0.5 break-words ${
+                                  isInvalid
+                                    ? 'text-red-800'
+                                    : isFuture
+                                      ? 'text-amber-900'
+                                      : 'text-teal-950'
+                                }`}
+                              >
+                                {dur ? dur.label : activeDoc.scanResult.lamaTertera}
+                              </p>
+                              {dur && (
+                                <p className="text-[10px] text-slate-600 mt-0.5">
+                                  {dur.mode === 'range'
+                                    ? `Rentang dokumen (${formatIndoDate(activeDoc.scanResult.tmtBerlaku)} s.d. ${formatIndoDate(dur.endDateIso)})`
+                                    : dur.mode === 'since_tmt'
+                                      ? `Terhitung otomatis dari TMT s.d. tanggal scan (${formatIndoDate(dur.endDateIso)})`
+                                      : dur.note}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
                         <div className="min-w-0 sm:col-span-2 xl:col-span-2 rounded-lg border border-slate-200 bg-white p-2.5">
                           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                             Nama / NIP / Gol. Tertera

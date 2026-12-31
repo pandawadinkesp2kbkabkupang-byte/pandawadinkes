@@ -82,6 +82,155 @@ export function buildDriveFolderSpec(emp: Pick<Employee, 'nama' | 'nip' | 'tempa
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+export interface DocumentDurationInfo {
+  mode: 'range' | 'since_tmt' | 'future' | 'invalid';
+  years: number;
+  months: number;
+  days: number;
+  totalDays: number;
+  endDateIso: string;
+  label: string;
+  note: string;
+}
+
+function parseIsoUtc(iso: string): [number, number, number] | null {
+  if (!ISO_DATE_RE.test(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return [y, m, d];
+}
+
+function formatDurationYmd(years: number, months: number, days: number): string {
+  const parts: string[] = [];
+  if (years > 0) parts.push(`${years} tahun`);
+  if (months > 0) parts.push(`${months} bulan`);
+  if (days > 0) parts.push(`${days} hari`);
+  return parts.length > 0 ? parts.join(' ') : '0 hari';
+}
+
+function computeCalendarDiff(startIso: string, endIso: string): {
+  years: number;
+  months: number;
+  days: number;
+  totalDays: number;
+} {
+  const s = parseIsoUtc(startIso)!;
+  const e = parseIsoUtc(endIso)!;
+  const [sy, sm, sd] = s;
+  const [ey, em, ed] = e;
+  const startMs = Date.UTC(sy, sm - 1, sd);
+  const endMs = Date.UTC(ey, em - 1, ed);
+  const totalDays = Math.round((endMs - startMs) / 86_400_000);
+
+  let years = ey - sy;
+  let months = em - sm;
+  let days = ed - sd;
+  let refY = ey;
+  let refM = em;
+  while (days < 0) {
+    refM -= 1;
+    if (refM < 1) {
+      refM = 12;
+      refY -= 1;
+    }
+    const daysInPrev = new Date(Date.UTC(refY, refM, 0)).getUTCDate();
+    days += daysInPrev;
+    months -= 1;
+  }
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+  return { years, months, days, totalDays };
+}
+
+/**
+ * Calculates document duration strictly using UTC calendar dates:
+ * - If both TMT and end date exist: computes exact span from TMT s.d. end date.
+ * - If only TMT exists: computes elapsed span from TMT up to the scan date.
+ */
+export function calculateDocumentDuration(
+  tmtBerlaku?: string,
+  periodeBerakhir?: string,
+  referenceDateIso?: string
+): DocumentDurationInfo | null {
+  const startIso = String(tmtBerlaku || '').trim().slice(0, 10);
+  if (!parseIsoUtc(startIso)) return null;
+
+  const endRaw = String(periodeBerakhir || '').trim().slice(0, 10);
+  if (endRaw && parseIsoUtc(endRaw)) {
+    if (endRaw < startIso) {
+      return {
+        mode: 'invalid',
+        years: 0,
+        months: 0,
+        days: 0,
+        totalDays: 0,
+        endDateIso: endRaw,
+        label: 'Tanggal akhir lebih awal dari TMT',
+        note: 'Periksa kembali rentang tanggal mulai dan selesai pada dokumen.',
+      };
+    }
+    if (endRaw === startIso) {
+      return {
+        mode: 'range',
+        years: 0,
+        months: 0,
+        days: 1,
+        totalDays: 1,
+        endDateIso: endRaw,
+        label: '1 hari',
+        note: 'Rentang tanggal pada dokumen (mulai & selesai di hari yang sama)',
+      };
+    }
+    const diff = computeCalendarDiff(startIso, endRaw);
+    return {
+      mode: 'range',
+      ...diff,
+      endDateIso: endRaw,
+      label: formatDurationYmd(diff.years, diff.months, diff.days),
+      note: `Rentang dokumen (${startIso} s.d. ${endRaw})`,
+    };
+  }
+
+  const fallbackRef = new Date().toISOString().slice(0, 10);
+  const refCand = String(referenceDateIso || '').trim().slice(0, 10);
+  const refIso = parseIsoUtc(refCand) ? refCand : fallbackRef;
+
+  if (refIso < startIso) {
+    const diff = computeCalendarDiff(refIso, startIso);
+    return {
+      mode: 'future',
+      ...diff,
+      endDateIso: refIso,
+      label: `Belum berjalan (mulai ${formatDurationYmd(diff.years, diff.months, diff.days)} lagi)`,
+      note: `TMT (${startIso}) berada setelah tanggal scan (${refIso})`,
+    };
+  }
+
+  if (refIso === startIso) {
+    return {
+      mode: 'since_tmt',
+      years: 0,
+      months: 0,
+      days: 0,
+      totalDays: 0,
+      endDateIso: refIso,
+      label: '0 hari (mulai tepat pada tanggal scan)',
+      note: `Terhitung dari TMT (${startIso}) s.d. tanggal scan (${refIso})`,
+    };
+  }
+
+  const diff = computeCalendarDiff(startIso, refIso);
+  return {
+    mode: 'since_tmt',
+    ...diff,
+    endDateIso: refIso,
+    label: formatDurationYmd(diff.years, diff.months, diff.days),
+    note: `Otomatis terhitung dari TMT s.d. tanggal scan (${refIso})`,
+  };
+}
+
 const VALID_CATEGORIES = new Set<DocumentCategory>([
   'SK CPNS/PPPK',
   'SK KGB',
@@ -287,9 +436,19 @@ export function reconcileScanResultWithEmployee(
     raw.statusKepegawaianTertera ||
     (kategori === 'SK CPNS/PPPK' ? (isPppk ? 'PPPK' : isCpns ? 'CPNS' : '') : '');
 
+  const durationInfo = calculateDocumentDuration(
+    raw.tmtBerlaku,
+    raw.periodeBerakhir,
+    raw.scannedAt
+  );
+  if (durationInfo && !poinValidasi.some((p) => p.toLowerCase().startsWith('lama:'))) {
+    poinValidasi.push(`Lama: ${durationInfo.label} (${durationInfo.note})`);
+  }
+
   return {
     ...raw,
     kategoriTerdeteksi: kategori,
+    ...(durationInfo ? { lamaTertera: durationInfo.label } : {}),
     golonganTertera: cleanGol,
     pangkatTertera: derivedPangkat,
     tanggalLahirTertera: derivedBirth,

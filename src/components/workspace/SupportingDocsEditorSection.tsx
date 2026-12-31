@@ -34,6 +34,7 @@ import {
 } from '../../utils/documentPreviewStore';
 import {
   buildDriveFolderSpec,
+  calculateDocumentDuration,
   getImpactedPandawaMenus,
   isValidDriveUrl,
   mapScanToEmployeePatch,
@@ -107,6 +108,7 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
     jabatan: '',
     unitKerja: '',
     tmtBerlaku: '',
+    periodeBerakhir: '',
     gajiLama: '',
     gajiBaru: '',
   });
@@ -304,6 +306,7 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
       jabatan: existing?.jabatanTertera || formState.jabatan || employee.jabatan || '',
       unitKerja: existing?.unitKerjaTertera || formState.tempatBertugas || employee.tempatBertugas || '',
       tmtBerlaku: existing?.tmtBerlaku || formState.tmtKgbTerakhir || employee.tmtKgbTerakhir || '',
+      periodeBerakhir: existing?.periodeBerakhir || '',
       gajiLama: String(existing?.gajiLamaTertera || formState.gajiPokok || employee.gajiPokok || ''),
       gajiBaru: String(existing?.gajiBaruTertera || ''),
     });
@@ -319,6 +322,7 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
     const jabClean = manualDraft.jabatan.trim();
     const unitClean = manualDraft.unitKerja.trim();
     const tmtClean = manualDraft.tmtBerlaku.trim();
+    const endClean = manualDraft.periodeBerakhir.trim();
     const nomorClean = manualDraft.nomorSurat.trim();
     const cat = activeDoc.kategoriDokumen;
     const mergedEmployee: Employee = { ...employee, ...formState } as Employee;
@@ -329,7 +333,7 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
       nomorSurat: nomorClean || '-',
       tanggalSurat: '',
       tmtBerlaku: tmtClean,
-      periodeBerakhir: '',
+      periodeBerakhir: endClean,
       namaTertera: mergedEmployee.nama,
       nipTertera: mergedEmployee.nip,
       golonganTertera: golClean,
@@ -346,13 +350,16 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
         jabClean ? `Jabatan: ${jabClean}` : '',
         unitClean ? `Unit Kerja: ${unitClean}` : '',
         tmtClean ? `TMT Berlaku: ${formatIndoDate(tmtClean)}` : 'TMT belum diisi',
+        endClean ? `Berlaku s.d.: ${formatIndoDate(endClean)}` : '',
       ].filter(Boolean),
       saranPembaruan: {
         ...(cat === 'SK CPNS/PPPK' ? { tmtCpns: tmtClean } : {}),
         ...(cat === 'SK KGB' ? { tmtKgbTerakhir: tmtClean } : {}),
         ...(cat === 'SK Pangkat' ? { tmtPangkatTerakhir: tmtClean } : {}),
         ...(cat === 'SK Mutasi/SPPT' ? { spptTanggal: tmtClean } : {}),
-        ...(cat === 'Izin/Tugas Belajar' ? { tubelMulai: tmtClean } : {}),
+        ...(cat === 'Izin/Tugas Belajar' ? { tubelMulai: tmtClean, ...(endClean ? { tubelSelesai: endClean } : {}) } : {}),
+        ...(cat === 'STR/SIP' && endClean ? { strBerlakuSampai: endClean } : {}),
+        ...(cat === 'SK CPNS/PPPK' && endClean ? { kontrakBerakhir: endClean } : {}),
         ...(gajiBaruNum > 0 ? { gajiPokok: gajiBaruNum } : {}),
         ...(golClean ? { golRuang: golClean } : {}),
         ...(jabClean ? { jabatan: jabClean } : {}),
@@ -767,7 +774,7 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                          TMT Berlaku / TMT KGB Baru
+                          TMT Berlaku / Mulai
                         </label>
                         <input
                           type="date"
@@ -775,6 +782,29 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
                           onChange={(e) => setManualDraft((d) => ({ ...d, tmtBerlaku: e.target.value }))}
                           className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-xs"
                         />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                          Berlaku Sampai / Selesai (Opsional)
+                        </label>
+                        <input
+                          type="date"
+                          value={manualDraft.periodeBerakhir}
+                          onChange={(e) => setManualDraft((d) => ({ ...d, periodeBerakhir: e.target.value }))}
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-xs"
+                        />
+                        {(() => {
+                          const manualDur = calculateDocumentDuration(
+                            manualDraft.tmtBerlaku,
+                            manualDraft.periodeBerakhir
+                          );
+                          if (!manualDur) return null;
+                          return (
+                            <p className="text-[10px] text-teal-800 font-semibold mt-0.5">
+                              Lama: {manualDur.label}
+                            </p>
+                          );
+                        })()}
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
@@ -945,6 +975,60 @@ export const SupportingDocsEditorSection: React.FC<SupportingDocsEditorSectionPr
                                 {scan.periodeBerakhir ? formatIndoDate(scan.periodeBerakhir) : '-'}
                               </span>
                             </div>
+
+                            {(() => {
+                              const dur = calculateDocumentDuration(
+                                scan.tmtBerlaku,
+                                scan.periodeBerakhir,
+                                scan.scannedAt
+                              );
+                              if (!dur && !scan.lamaTertera) return null;
+                              const isInvalid = dur?.mode === 'invalid';
+                              const isFuture = dur?.mode === 'future';
+                              return (
+                                <div
+                                  className={`min-w-0 sm:col-span-2 lg:col-span-2 rounded-lg border p-2.5 ${
+                                    isInvalid
+                                      ? 'border-red-200 bg-red-50/70'
+                                      : isFuture
+                                        ? 'border-amber-200 bg-amber-50/70'
+                                        : 'border-teal-200 bg-teal-50/50'
+                                  }`}
+                                >
+                                  <span
+                                    className={`block text-[10px] font-semibold uppercase tracking-wide mb-0.5 ${
+                                      isInvalid
+                                        ? 'text-red-700'
+                                        : isFuture
+                                          ? 'text-amber-800'
+                                          : 'text-teal-800'
+                                    }`}
+                                  >
+                                    Lama / Durasi
+                                  </span>
+                                  <span
+                                    className={`font-bold text-xs break-words block ${
+                                      isInvalid
+                                        ? 'text-red-800'
+                                        : isFuture
+                                          ? 'text-amber-900'
+                                          : 'text-teal-950'
+                                    }`}
+                                  >
+                                    {dur ? dur.label : scan.lamaTertera}
+                                  </span>
+                                  {dur && (
+                                    <span className="block text-[10px] text-slate-600 mt-0.5">
+                                      {dur.mode === 'range'
+                                        ? `Rentang dokumen (${formatIndoDate(scan.tmtBerlaku)} s.d. ${formatIndoDate(dur.endDateIso)})`
+                                        : dur.mode === 'since_tmt'
+                                          ? `Terhitung otomatis dari TMT s.d. tanggal scan (${formatIndoDate(dur.endDateIso)})`
+                                          : dur.note}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
 
                             <div className="min-w-0 sm:col-span-2 lg:col-span-2 rounded-lg border border-slate-200/90 bg-white p-2.5">
                               <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">
