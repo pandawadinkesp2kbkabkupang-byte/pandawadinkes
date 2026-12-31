@@ -23,7 +23,7 @@ export default {
       }
     }
 
-    // 2. Endpoint Scan Dokumen SK KGB / SPMT / KP (Kompatibel Semua Model + Auto-Fallback)
+    // 2. Endpoint Scan Universal Semua Jenis Berkas (PDF / Foto / Scan) + Auto-Fallback Multi-Model
     if (url.pathname === "/api/scan-document" && request.method === "POST") {
       if (!env.GEMINI_API_KEY) {
         return Response.json({ ok: false, error: "GEMINI_API_KEY belum terpasang di Cloudflare Secrets." }, { status: 400 });
@@ -31,16 +31,32 @@ export default {
       try {
         const body: any = await request.json();
         const candidate = body.base64 || body.fileData || body.dataUrl || body.data || body.image || body.file || body.content || Object.values(body).find((v: any) => typeof v === "string" && v.length > 200) || "";
+        let mimeType = body.mimeType || body.type || "";
+        const dataUrlMatch = String(candidate).match(/^data:([^;]+);base64,/);
+        if (dataUrlMatch && !mimeType) mimeType = dataUrlMatch[1];
+        if (!mimeType) mimeType = "application/pdf";
         const rawBase64 = String(candidate).replace(/^data:[^;]+;base64,/, "");
-        const mimeType = body.mimeType || "application/pdf";
+
         if (!rawBase64) {
           return Response.json({ ok: false, error: "Data file kosong." }, { status: 400 });
         }
 
-        const prompt = "Ekstrak data kepegawaian dari dokumen SK/SPMT/Sertifikat ini ke dalam format JSON murni dengan kunci: nama (string), nip (string 18 digit tanpa spasi), golongan (string misal III/a atau IX), nomor_sk (string), tmt (string YYYY-MM-DD), gaji_pokok (number bulat tanpa titik/koma), ringkasan (string singkat isi dokumen). Jika tidak ditemukan isi null.";
+        const prompt = `Anda adalah mesin OCR & validator dokumen kepegawaian ASN/Non-ASN Indonesia yang sangat teliti. Baca seluruh teks maupun gambar scan di dalam dokumen ini (bisa berupa SK CPNS, SK PNS, SK KGB, SK Kenaikan Pangkat, SPMT, Surat Tugas Belajar, Surat Izin Cuti, SK Mutasi, STR, SIP, Sertifikat Diklat/ACLS, Ijazah, atau dokumen kepegawaian lainnya).
+Ekstrak informasi ke dalam JSON murni dengan struktur wajib berikut:
+- jenis_dokumen: string (sebutkan jenis berkas secara spesifik, misal "SK CPNS", "SK KGB", "SK Kenaikan Pangkat", "SPMT", "Surat Izin Tugas Belajar", "Surat Cuti", "STR / SIP", "Sertifikat Pelatihan", dll)
+- nomor_sk: string (nomor surat / nomor SK / nomor sertifikat lengkap di kepala/judul dokumen, atau null)
+- nama: string (nama lengkap pegawai beserta gelar yang tercantum di dokumen, atau null)
+- nip: string (18 digit NIP/NI PPPK tanpa spasi jika ada, atau null)
+- golongan: string (golongan/ruang seperti II/c, III/a, III/b, IV/a, atau Golongan PPPK seperti VII, IX, X jika tercantum, atau null)
+- tmt: string (tanggal mulai berlaku / TMT / tanggal mulai cuti / tanggal mulai tubel / tanggal terbit dalam format YYYY-MM-DD, atau null)
+- tmt_selesai: string (tanggal selesai / berlaku sampai dengan untuk Tubel, Cuti, STR, SIP dalam format YYYY-MM-DD, atau null)
+- gaji_pokok: number (angka bulat gaji pokok baru dalam Rupiah tanpa titik/koma jika tercantum di SK, atau 0)
+- unit_kerja: string (nama Puskesmas / Bidang / instansi penempatan jika tercantum, atau null)
+- ringkasan: string (1 kalimat ringkas kesimpulan isi dokumen untuk catatan validator).`;
+
         const models = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.5-flash", "gemini-2.5-flash-lite"];
         const host = "generativelanguage" + ".googleapis.com";
-        let lastError = "Semua model sedang sibuk/limit.";
+        let lastError = "Semua model AI sedang sibuk/limit.";
 
         for (const model of models) {
           const endpoint = `https://${host}/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
@@ -62,13 +78,32 @@ export default {
           if (geminiRes.ok) {
             const textOut = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
             const parsed = JSON.parse(textOut);
+            const hasCoreData = Boolean(parsed.nama || parsed.nip || parsed.nomor_sk || parsed.tmt);
+            const hasilLengkap = {
+              ...parsed,
+              jenisDokumen: parsed.jenis_dokumen || "Dokumen Kepegawaian",
+              jenisTerbaca: parsed.jenis_dokumen || "Dokumen Kepegawaian",
+              nomorSurat: parsed.nomor_sk || "",
+              nomorSk: parsed.nomor_sk || "",
+              noSk: parsed.nomor_sk || "",
+              tmtMulai: parsed.tmt || "",
+              tmtBerlaku: parsed.tmt || "",
+              tmtSelesai: parsed.tmt_selesai || "-",
+              namaTertera: parsed.nama || "",
+              nipTertera: parsed.nip || "",
+              golonganTertera: parsed.golongan || "",
+              gajiPokok: Number(parsed.gaji_pokok) || 0,
+              gajiBaru: Number(parsed.gaji_pokok) || 0,
+              unitKerja: parsed.unit_kerja || "",
+              statusValidasi: hasCoreData ? "Valid · Data Terbaca" : "Perlu Verifikasi Manual",
+              catatan: parsed.ringkasan || "Dokumen berhasil dipindai."
+            };
             return Response.json({
               ok: true,
               modelUsed: model,
-              data: parsed,
-              ...parsed,
-              gajiPokok: parsed.gaji_pokok,
-              nomorSk: parsed.nomor_sk
+              ...hasilLengkap,
+              data: hasilLengkap,
+              result: hasilLengkap
             });
           }
           lastError = geminiJson?.error?.message || lastError;
