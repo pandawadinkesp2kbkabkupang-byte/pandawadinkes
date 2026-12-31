@@ -382,6 +382,21 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
                 </p>
               </div>
             </div>
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    localStorage.removeItem('pandawa_dinkesp2kb_state_v2');
+                    sessionStorage.clear();
+                  } catch (e) {}
+                  window.location.reload();
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-800 hover:bg-teal-700 text-amber-300 border border-teal-600 text-xs font-bold transition-colors"
+              >
+                🔄 Sinkronisasi Paksa / Bersihkan Cache Perangkat Ini
+              </button>
+            </div>
           </div>
 
           {currentUser.role === 'super_admin' && (
