@@ -474,9 +474,10 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         <div className="h-[3px] w-full bg-gradient-to-r from-amber-400 via-teal-300 to-amber-500" />
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2.5 sm:gap-8">
           <a href="#beranda" className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 lg:flex-initial shrink group">
-            <span className="inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/95 p-1 shadow-sm ring-1 ring-white/30 shrink-0 transition-transform duration-200 group-hover:scale-[1.03]">
-              <KupangCrestLogo className="w-full h-full" />
-            </span>
+            <KupangCrestLogo
+              onDark
+              className="w-9 h-9 sm:w-11 sm:h-11 shrink-0 transition-transform duration-200 group-hover:scale-[1.04]"
+            />
             <div className="min-w-0 leading-tight">
               <p className="text-[11px] sm:text-[12.5px] font-bold tracking-wide text-white leading-[1.26] line-clamp-2 sm:max-w-[330px] drop-shadow-xs">
                 Dinas Kesehatan, Pengendalian Penduduk dan Keluarga Berencana Kabupaten Kupang
@@ -522,7 +523,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
 
           <div className="flex items-center gap-3 shrink-0">
             <div className="hidden sm:flex shrink-0">
-              <PandawaLogo onDark className="w-9 h-9 shrink-0 ring-1 ring-white/25" />
+              <PandawaLogo onDark className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
             </div>
             <button
               type="button"
@@ -1404,7 +1405,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-12 gap-8">
           <div className="md:col-span-6 space-y-3">
             <div className="flex items-center gap-3">
-              <KupangCrestLogo className="w-10 h-10 shrink-0" />
+              <KupangCrestLogo onDark className="w-10 h-10 shrink-0" />
               <PandawaLogo onDark className="w-10 h-10 shrink-0" />
               <div>
                 <p className="text-sm font-bold text-white">PANDAWA</p>
