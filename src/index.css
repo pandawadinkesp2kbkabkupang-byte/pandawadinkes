@@ -30,6 +30,20 @@ html {
   -webkit-backdrop-filter: blur(12px);
 }
 
+/* Layered modern deep emerald-teal & warm gold atmospheric portal header */
+.portal-header-bg {
+  background-color: #063735;
+  background-image:
+    radial-gradient(620px 140px at 14% 0%, rgba(45, 212, 191, 0.24), transparent 70%),
+    radial-gradient(520px 140px at 88% 15%, rgba(245, 158, 11, 0.22), transparent 68%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(112deg, #042f2e 0%, #0b4f4a 42%, #0f766e 76%, #0c4a47 100%);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
 /* Smooth horizontal marquee for public announcement ticker */
 @keyframes pandawa-marquee {
   0% {

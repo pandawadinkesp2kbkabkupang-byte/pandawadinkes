@@ -441,33 +441,66 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   const currentArticle = articles[slideIdx] || articles[0];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Official Header: Kupang Crest Left | Nav Center | PANDAWA Logo & Login Right */}
-      <header className="sticky top-0 z-40 glass-panel border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 sm:gap-5">
-          <a href="#beranda" className="flex items-center gap-2.5 min-w-0 shrink">
-            <KupangCrestLogo className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col overflow-x-clip">
+      {/* Official Header: Modern Deep Teal-Emerald Atmospheric Backdrop */}
+      <header className="sticky top-0 z-40 portal-header-bg border-b border-teal-400/20 shadow-lg shadow-teal-950/20">
+        <div className="h-[3px] w-full bg-gradient-to-r from-amber-400 via-teal-300 to-amber-500" />
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2.5 sm:gap-8">
+          <a href="#beranda" className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 lg:flex-initial shrink group">
+            <span className="inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/95 p-1 shadow-sm ring-1 ring-white/30 shrink-0 transition-transform duration-200 group-hover:scale-[1.03]">
+              <KupangCrestLogo className="w-full h-full" />
+            </span>
             <div className="min-w-0 leading-tight">
-              <p className="text-[11px] sm:text-xs font-bold tracking-normal text-slate-900 leading-[1.25] line-clamp-2 max-w-[280px] sm:max-w-[330px]">
+              <p className="text-[11px] sm:text-[12.5px] font-bold tracking-wide text-white leading-[1.26] line-clamp-2 sm:max-w-[330px] drop-shadow-xs">
                 Dinas Kesehatan, Pengendalian Penduduk dan Keluarga Berencana Kabupaten Kupang
               </p>
             </div>
           </a>
 
-          <nav className="hidden lg:flex items-center gap-5 text-[13px] font-medium text-slate-600 shrink-0" aria-label="Navigasi Portal Publik">
-            <a href="#layanan" className="hover:text-teal-800 transition-colors whitespace-nowrap shrink-0">Alur Layanan</a>
-            <a href="#sebaran" className="hover:text-teal-800 transition-colors whitespace-nowrap shrink-0">36 Unit Kerja</a>
-            <a href="#statistik" className="hover:text-teal-800 transition-colors whitespace-nowrap shrink-0">Statistik</a>
-            <a href="#peta" className="hover:text-teal-800 transition-colors whitespace-nowrap shrink-0">Peta Faskes</a>
-            <a href="#galeri" className="hover:text-teal-800 transition-colors whitespace-nowrap shrink-0">Galeri</a>
+          <nav
+            className="hidden lg:flex items-center gap-6 text-[13px] font-semibold text-teal-50/90 tracking-wide shrink-0"
+            aria-label="Navigasi Portal Publik"
+          >
+            <a
+              href="#layanan"
+              className="py-1 border-b-2 border-transparent hover:text-amber-300 hover:border-amber-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              Alur Layanan
+            </a>
+            <a
+              href="#sebaran"
+              className="py-1 border-b-2 border-transparent hover:text-amber-300 hover:border-amber-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              36 Unit Kerja
+            </a>
+            <a
+              href="#statistik"
+              className="py-1 border-b-2 border-transparent hover:text-amber-300 hover:border-amber-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              Statistik
+            </a>
+            <a
+              href="#peta"
+              className="py-1 border-b-2 border-transparent hover:text-amber-300 hover:border-amber-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              Peta Faskes
+            </a>
+            <a
+              href="#galeri"
+              className="py-1 border-b-2 border-transparent hover:text-amber-300 hover:border-amber-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              Galeri
+            </a>
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
-            <PandawaLogo className="w-9 h-9 hidden sm:block shrink-0" />
+            <div className="hidden sm:flex shrink-0">
+              <PandawaLogo onDark className="w-9 h-9 shrink-0 ring-1 ring-white/25" />
+            </div>
             <button
               type="button"
               onClick={onOpenLogin}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-700 text-white text-xs sm:text-sm font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-amber-300 shadow-sm shadow-black/20 transition-colors whitespace-nowrap shrink-0"
             >
               <Lock className="w-3.5 h-3.5" />
               Masuk Ruang Kerja
@@ -476,8 +509,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         </div>
 
         {/* Running Text Ticker */}
-        <div className="bg-teal-900 text-teal-50 border-t border-teal-800/80 overflow-hidden h-8 flex items-center">
-          <div className="px-3 sm:px-4 h-full flex items-center bg-amber-500 text-slate-950 text-[11px] font-bold tracking-wide shrink-0 z-10">
+        <div className="bg-slate-950/90 text-teal-50 border-t border-teal-400/20 overflow-hidden h-8 flex items-center">
+          <div className="px-3 sm:px-4 h-full flex items-center bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 text-[11px] font-extrabold tracking-wide shrink-0 z-10">
             INFO KEPEGAWAIAN
           </div>
           <div className="overflow-hidden flex-1">
@@ -827,7 +860,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </div>
 
               {/* Cluster Filter Tabs */}
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 self-start lg:self-auto">
+              <div className="inline-flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 self-start lg:self-auto max-w-full">
                 {(
                   [
                     ['ALL', 'Semua (36 Unit)'],
@@ -1011,7 +1044,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </h2>
             </div>
 
-            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 border border-slate-300/70 self-start lg:self-auto">
+            <div className="inline-flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 border border-slate-300/70 self-start lg:self-auto max-w-full">
               {(
                 [
                   ['ALL', 'Semua Unit'],
