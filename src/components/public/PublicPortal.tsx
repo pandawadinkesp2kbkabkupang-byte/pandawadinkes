@@ -3,19 +3,26 @@ import {
   Activity,
   ArrowRight,
   Award,
+  BarChart3,
+  Battery,
   Building2,
   ChevronLeft,
   ChevronRight,
   Database,
+  FileCheck2,
   FlaskConical,
   GraduationCap,
+  Home,
   Hospital,
   Landmark,
   Lock,
   MapPin,
   Scale,
   ShieldCheck,
+  Signal,
+  User,
   Users,
+  Wifi,
   X,
 } from 'lucide-react';
 import { ChartConfiguration } from 'chart.js';
@@ -109,7 +116,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     const male = list.filter((e) => e.jenisKelamin === 'L').length;
     const female = list.filter((e) => e.jenisKelamin === 'P').length;
     const highEd = list.filter((e) => {
-      const p = e.pendidikan.toUpperCase();
+      const p = String(e.pendidikan || '').toUpperCase();
       return p.includes('S1') || p.includes('D4') || p.includes('PROFESI') || p.includes('SP') || p.includes('S2') || p.includes('S3');
     }).length;
 
@@ -141,7 +148,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
       return m;
     }
     for (const e of employees) {
-      m.set(e.tempatBertugas, (m.get(e.tempatBertugas) || 0) + 1);
+      const unit = String(e.tempatBertugas || 'Tidak Diketahui');
+      m.set(unit, (m.get(unit) || 0) + 1);
     }
     return m;
   }, [employees, publicSummary]);
@@ -194,11 +202,15 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
 
   const ageSplineChartConfig = useMemo<ChartConfiguration>(() => {
     const labels = ['< 30 Thn', '30–39 Thn', '40–49 Thn', '50–55 Thn', '≥ 56 Thn'];
-    const maleBins = activeBucket ? [...activeBucket.ageMale] : [0, 0, 0, 0, 0];
-    const femaleBins = activeBucket ? [...activeBucket.ageFemale] : [0, 0, 0, 0, 0];
+    const hasValidAgeBins =
+      activeBucket &&
+      Array.isArray(activeBucket.ageMale) &&
+      Array.isArray(activeBucket.ageFemale);
+    const maleBins = hasValidAgeBins ? [...activeBucket.ageMale] : [0, 0, 0, 0, 0];
+    const femaleBins = hasValidAgeBins ? [...activeBucket.ageFemale] : [0, 0, 0, 0, 0];
     const currentYear = new Date().getFullYear();
 
-    if (!activeBucket) {
+    if (!hasValidAgeBins) {
       for (const e of filteredStatEmployees) {
         const y = parseInt((e.tanggalLahir || '').slice(0, 4), 10);
         if (!Number.isFinite(y) || y < 1945 || y > currentYear) continue;
@@ -297,7 +309,13 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     const labMap: Record<string, number> = { D3: 0, 'D4/S1': 0, 'Profesi/Sp': 0, 'S2/S3': 0, Lainnya: 0 };
     const pkmMap: Record<string, number> = { D3: 0, 'D4/S1': 0, 'Profesi/Sp': 0, 'S2/S3': 0, Lainnya: 0 };
 
-    if (activeBucket) {
+    const hasValidEduBins =
+      activeBucket &&
+      Array.isArray(activeBucket.eduDinkes) &&
+      Array.isArray(activeBucket.eduLab) &&
+      Array.isArray(activeBucket.eduPkm);
+
+    if (hasValidEduBins) {
       keys.forEach((k, idx) => {
         dinkesMap[k] = activeBucket.eduDinkes[idx] || 0;
         labMap[k] = activeBucket.eduLab[idx] || 0;
@@ -305,7 +323,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
       });
     } else {
       for (const e of filteredStatEmployees) {
-        const p = e.pendidikan.toUpperCase();
+        const p = String(e.pendidikan || '').toUpperCase();
         const bucket = p.includes('D3')
           ? 'D3'
           : p.includes('PROFESI') || p.includes('SP')
@@ -407,7 +425,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
       'Non-ASN / Lainnya': 0,
     };
 
-    if (activeBucket) {
+    if (activeBucket && Array.isArray(activeBucket.ranks)) {
       const orderedKeys = Object.keys(bins);
       orderedKeys.forEach((k, idx) => {
         bins[k] = activeBucket.ranks[idx] || 0;
@@ -476,7 +494,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         },
       },
     };
-  }, [filteredStatEmployees]);
+  }, [filteredStatEmployees, activeBucket]);
 
   const currentArticle = articles[slideIdx] || articles[0];
 
@@ -605,86 +623,240 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           </div>
         </section>
 
-        {/* Alur Layanan Digital Kepegawaian (Tata Bahasa Birokratif & Desain Elegan) */}
-        <section id="layanan" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
-          <div className="max-w-3xl mb-10">
-            <p className="text-xs font-semibold tracking-wider uppercase text-teal-700">
-              Tata Laksana &amp; Alur Layanan Kepegawaian
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 headline-balance tracking-tight">
-              Standar Pengelolaan Administrasi Kepegawaian Terpadu Berbasis Data Resmi
-            </h2>
-            <p className="text-sm text-slate-600 mt-2.5 leading-relaxed max-w-2xl">
-              Rangkaian mekanisme pembinaan, pengendalian, dan pelaporan administrasi ASN maupun Non-ASN
-              secara tertib, akuntabel, dan terdokumentasi di lingkungan Dinas Kesehatan, Pengendalian Penduduk
-              dan Keluarga Berencana Kabupaten Kupang.
-            </p>
-          </div>
+        {/* Tata Laksana & Alur Layanan Kepegawaian — Split Mobile Showcase + Open 2x2 Grid */}
+        <section id="layanan" className="scroll-mt-28 bg-white overflow-hidden">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-22">
+            {/* Centered Two-Tone Editorial Header */}
+            <div className="max-w-3xl mx-auto text-center mb-12 sm:mb-16">
+              <p className="text-xs font-semibold tracking-wider uppercase text-teal-700">
+                Tata Laksana &amp; Alur Layanan Kepegawaian
+              </p>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 mt-2.5 headline-balance tracking-tight leading-tight">
+                Standar Pengelolaan{' '}
+                <span className="text-teal-700">Administrasi Kepegawaian</span> Terpadu Berbasis{' '}
+                <span className="text-teal-700">Data Resmi</span>
+              </h2>
+              <p className="text-sm sm:text-[15px] text-slate-600 mt-3.5 leading-relaxed max-w-2xl mx-auto">
+                Rangkaian mekanisme pembinaan, pengendalian, dan pelaporan administrasi ASN maupun Non-ASN
+                secara tertib, akuntabel, dan terdokumentasi di lingkungan Dinas Kesehatan, Pengendalian Penduduk
+                dan Keluarga Berencana Kabupaten Kupang.
+              </p>
+            </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                num: '01',
-                stage: 'TAHAP PENGHIMPUNAN',
-                icon: Database,
-                title: 'Konsolidasi & Validasi Data 16 Kolom',
-                desc: 'Penghimpunan, penyesuaian standar format, serta verifikasi struktur data kepegawaian dari seluruh satuan kerja secara terintegrasi guna mewujudkan satu data yang valid dan mutakhir.',
-              },
-              {
-                num: '02',
-                stage: 'TAHAP PENGENDALIAN',
-                icon: ShieldCheck,
-                title: 'Pemantauan Dini Hak & Masa Berlaku',
-                desc: 'Pengawasan berkala terhadap jatuh tempo Kenaikan Gaji Berkala (KGB), Kenaikan Pangkat (KP), masa berlaku STR Tenaga Kesehatan, kontrak PPPK, dan proyeksi Batas Usia Pensiun.',
-              },
-              {
-                num: '03',
-                stage: 'TAHAP PERENCANAAN',
-                icon: Scale,
-                title: 'Analisis Beban Kerja & Penataan SDMK',
-                desc: 'Penghitungan kebutuhan riil pegawai berbasis ABK dan Renbut dengan pengecualian status Tugas Belajar sebagai dasar perumusan kebijakan redistribusi dan pemerataan tenaga.',
-              },
-              {
-                num: '04',
-                stage: 'TAHAP PELAPORAN',
-                icon: Landmark,
-                title: 'Sinergi Administrasi & Sub Bagian Keuangan',
-                desc: 'Penerbitan nota pengantar penetapan KGB beserta rincian perbandingan gaji pokok yang terhubung langsung guna mendukung ketepatan pencairan hak pegawai oleh bendahara gaji.',
-              },
-            ].map((step) => {
-              const Icon = step.icon;
-              return (
-                <article
-                  key={step.num}
-                  className="group relative bg-white border border-slate-200/90 hover:border-teal-600/45 rounded-2xl p-6 flex flex-col shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden"
-                >
-                  {/* Elegant top accent hairline */}
-                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-900 via-teal-600 to-amber-500 opacity-85 group-hover:opacity-100 transition-opacity" />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+              {/* Left Column: Realistic Mobile Portal Preview over Soft Overlapping Emerald Circles */}
+              <div className="lg:col-span-5 relative flex items-center justify-center py-4">
+                {/* Soft overlapping circular backdrop */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute w-72 h-72 sm:w-84 sm:h-84 rounded-full bg-teal-600/18 -translate-x-5 translate-y-2"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute w-64 h-64 sm:w-76 sm:h-76 rounded-full bg-emerald-600/22 translate-x-6 translate-y-7"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute w-76 h-76 sm:w-[340px] sm:h-[340px] rounded-full border border-teal-200/70"
+                />
 
-                  <div className="flex items-start justify-between gap-3 mb-6 pt-1">
-                    {/* Architectural double-framed icon box */}
-                    <div className="p-1 rounded-xl bg-gradient-to-br from-teal-100/90 via-white to-amber-100/80 border border-teal-200/60 shadow-xs">
-                      <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-teal-900 via-teal-800 to-teal-700 text-amber-300 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform duration-300">
-                        <Icon className="w-5 h-5 stroke-[1.9]" />
-                      </div>
+                {/* Smartphone Frame */}
+                <div className="relative z-10 w-full max-w-[300px] sm:max-w-[316px] rounded-[2.5rem] border-[7px] border-slate-900 bg-white shadow-2xl overflow-hidden">
+                  {/* Status Bar & Dynamic Notch */}
+                  <div className="px-5 pt-2.5 pb-1.5 flex items-center justify-between text-[10px] font-semibold text-slate-800 bg-white">
+                    <span className="tabular-nums">09:30</span>
+                    <span aria-hidden="true" className="w-16 h-3.5 rounded-full bg-slate-900" />
+                    <div className="flex items-center gap-1 text-slate-700" aria-hidden="true">
+                      <Signal className="w-3 h-3" />
+                      <Wifi className="w-3 h-3" />
+                      <Battery className="w-3.5 h-3.5" />
                     </div>
-                    <span className="font-mono text-2xl font-extrabold text-slate-200 group-hover:text-teal-700/35 tabular-nums tracking-tight transition-colors select-none">
-                      {step.num}
-                    </span>
                   </div>
 
-                  <p className="text-[10px] font-bold tracking-[0.12em] text-teal-700 uppercase">
-                    {step.stage}
-                  </p>
-                  <h3 className="text-[15px] font-bold text-slate-900 mt-1.5 leading-snug">
-                    {step.title}
-                  </h3>
-                  <p className="text-[13px] text-slate-600 mt-2.5 leading-relaxed flex-1">
-                    {step.desc}
-                  </p>
-                </article>
-              );
-            })}
+                  {/* In-App Mini Header */}
+                  <div className="px-4 py-2 flex items-center justify-between border-b border-slate-100">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <PandawaLogo className="w-5 h-5 shrink-0" />
+                      <span className="text-xs font-extrabold text-slate-900 truncate">
+                        PANDAWA Hari Ini
+                      </span>
+                    </div>
+                    <a
+                      href="#statistik"
+                      className="text-[11px] font-bold text-teal-700 hover:text-teal-900 shrink-0"
+                    >
+                      Semua Info
+                    </a>
+                  </div>
+
+                  {/* In-App Feed Body */}
+                  <div className="p-3.5 space-y-3 bg-white">
+                    {/* Featured Spotlight Card */}
+                    {articles[0] ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedArticle(articles[0])}
+                        className="group relative block w-full h-32 rounded-xl overflow-hidden text-left bg-slate-900 shadow-xs"
+                      >
+                        <img
+                          src={articles[0].gambar}
+                          alt={articles[0].judul}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent" />
+                        <div className="absolute top-2 left-2.5 right-2.5 flex items-center justify-between text-[9px] font-bold">
+                          <span className="px-2 py-0.5 rounded-md bg-teal-600/95 text-white">
+                            {articles[0].kategori}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-slate-900/70 text-white font-mono tabular-nums">
+                            1 / {articles.length}
+                          </span>
+                        </div>
+                        <p className="absolute bottom-2.5 left-2.5 right-2.5 text-[11px] font-bold text-white leading-snug line-clamp-2">
+                          {articles[0].judul}
+                        </p>
+                      </button>
+                    ) : (
+                      <div className="relative w-full h-32 rounded-xl overflow-hidden bg-teal-950">
+                        <img
+                          src={ASSETS.heroKupang}
+                          alt={settings.namaInstansi}
+                          className="w-full h-full object-cover opacity-80"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-teal-950/90 via-transparent to-transparent" />
+                        <p className="absolute bottom-2.5 left-3 right-3 text-[11px] font-bold text-white leading-snug">
+                          {settings.namaInstansi}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Compact Recent Updates List */}
+                    <div className="divide-y divide-slate-100">
+                      {articles.slice(1, 4).map((art) => (
+                        <button
+                          key={art.id}
+                          type="button"
+                          onClick={() => setSelectedArticle(art)}
+                          className="w-full py-2.5 first:pt-1 last:pb-1 flex items-center justify-between gap-2.5 text-left hover:bg-slate-50/80 rounded-lg px-1 transition-colors"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-bold text-slate-900 leading-snug line-clamp-2">
+                              {art.judul}
+                            </p>
+                            <p className="text-[9.5px] text-slate-500 mt-0.5 truncate">
+                              {art.kategori} · {formatIndoDate(art.tanggal)}
+                            </p>
+                          </div>
+                          <img
+                            src={art.gambar}
+                            alt={art.judul}
+                            referrerPolicy="no-referrer"
+                            className="w-11 h-11 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-100"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* In-App Bottom Navigation Bar */}
+                  <div className="border-t border-slate-100 bg-slate-50/90 px-2 pt-2 pb-1.5">
+                    <div className="grid grid-cols-5 gap-1 text-center">
+                      <a
+                        href="#beranda"
+                        className="flex flex-col items-center gap-0.5 text-teal-700 font-bold"
+                      >
+                        <Home className="w-3.5 h-3.5" />
+                        <span className="text-[9px]">Beranda</span>
+                      </a>
+                      <a
+                        href="#layanan"
+                        className="flex flex-col items-center gap-0.5 text-slate-500 hover:text-teal-700"
+                      >
+                        <FileCheck2 className="w-3.5 h-3.5" />
+                        <span className="text-[9px]">Layanan</span>
+                      </a>
+                      <a
+                        href="#sebaran"
+                        className="flex flex-col items-center gap-0.5 text-slate-500 hover:text-teal-700"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        <span className="text-[9px]">Sebaran</span>
+                      </a>
+                      <a
+                        href="#statistik"
+                        className="flex flex-col items-center gap-0.5 text-slate-500 hover:text-teal-700"
+                      >
+                        <BarChart3 className="w-3.5 h-3.5" />
+                        <span className="text-[9px]">Statistik</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={onOpenLogin}
+                        className="flex flex-col items-center gap-0.5 text-slate-500 hover:text-teal-700"
+                      >
+                        <User className="w-3.5 h-3.5" />
+                        <span className="text-[9px]">Masuk</span>
+                      </button>
+                    </div>
+                    <div aria-hidden="true" className="w-20 h-1 rounded-full bg-slate-300 mx-auto mt-2" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Clean Borderless 2x2 Grid with Soft Mint Rounded-Square Icon Boxes */}
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-10">
+                {[
+                  {
+                    num: '01',
+                    stage: 'TAHAP PENGHIMPUNAN',
+                    icon: Database,
+                    title: 'Konsolidasi & Validasi Data 16 Kolom',
+                    desc: 'Penghimpunan, penyesuaian standar format, serta verifikasi struktur data kepegawaian dari seluruh satuan kerja secara terintegrasi guna mewujudkan satu data yang valid dan mutakhir.',
+                  },
+                  {
+                    num: '02',
+                    stage: 'TAHAP PENGENDALIAN',
+                    icon: ShieldCheck,
+                    title: 'Pemantauan Dini Hak & Masa Berlaku',
+                    desc: 'Pengawasan berkala terhadap jatuh tempo Kenaikan Gaji Berkala (KGB), Kenaikan Pangkat (KP), masa berlaku STR Tenaga Kesehatan, kontrak PPPK, dan proyeksi Batas Usia Pensiun.',
+                  },
+                  {
+                    num: '03',
+                    stage: 'TAHAP PERENCANAAN',
+                    icon: Scale,
+                    title: 'Analisis Beban Kerja & Penataan SDMK',
+                    desc: 'Penghitungan kebutuhan riil pegawai berbasis ABK dan Renbut dengan pengecualian status Tugas Belajar sebagai dasar perumusan kebijakan redistribusi dan pemerataan tenaga.',
+                  },
+                  {
+                    num: '04',
+                    stage: 'TAHAP PELAPORAN',
+                    icon: Landmark,
+                    title: 'Sinergi Administrasi & Sub Bagian Keuangan',
+                    desc: 'Penerbitan nota pengantar penetapan KGB beserta rincian perbandingan gaji pokok yang terhubung langsung guna mendukung ketepatan pencairan hak pegawai oleh bendahara gaji.',
+                  },
+                ].map((step) => {
+                  const Icon = step.icon;
+                  return (
+                    <article key={step.num} className="group flex flex-col items-start">
+                      {/* Soft pastel emerald/teal rounded-square icon box */}
+                      <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-teal-100/90 text-teal-700 flex items-center justify-center mb-4 group-hover:bg-teal-700 group-hover:text-white group-hover:border-teal-700 transition-colors duration-200">
+                        <Icon className="w-5 h-5 stroke-[1.9]" />
+                      </div>
+                      <p className="text-[11px] font-bold tracking-wider uppercase text-teal-700">
+                        {step.num} · {step.stage}
+                      </p>
+                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                        {step.desc}
+                      </p>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
 

@@ -117,6 +117,8 @@
         "tanggalLahir": { "type": "string", "maxLength": 20 },
         "jenisKelamin": { "type": "string", "enum": ["L", "P"] },
         "nip": { "type": "string", "maxLength": 40 },
+        "nik": { "type": "string", "maxLength": 32 },
+        "npwp": { "type": "string", "maxLength": 40 },
         "pangkat": { "type": "string", "maxLength": 100 },
         "golRuang": { "type": "string", "maxLength": 30 },
         "jabatan": { "type": "string", "maxLength": 180 },
@@ -136,7 +138,9 @@
         "strBerlakuSampai": { "type": "string", "maxLength": 20 },
         "kontrakBerakhir": { "type": "string", "maxLength": 20 },
         "gajiPokok": { "type": "number" },
-        "telepon": { "type": "string", "maxLength": 40 }
+        "telepon": { "type": "string", "maxLength": 40 },
+        "driveFolderUrl": { "type": "string", "maxLength": 500 },
+        "dokumenPendukung": { "type": "array", "description": "Maksimal 12 metadata berkas pendukung, tautan Google Drive, dan hasil scan validator." }
       },
       "required": ["id", "no", "nama", "jenisKelamin", "nip", "jabatan", "tempatBertugas", "statusKepegawaian", "bupAge", "gajiPokok"]
     },

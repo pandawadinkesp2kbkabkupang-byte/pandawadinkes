@@ -191,6 +191,24 @@ service cloud.firestore {
         && data.grantedAt == request.time;
     }
 
+    function isValidSupportingDocs(docs) {
+      return docs is list
+        && docs.size() <= 12
+        && (
+          docs.size() == 0
+          || (
+            docs[0] is map
+            && docs[0].keys().hasAll(['id', 'namaBerkas', 'mimeType', 'ukuranByte', 'kategoriDokumen', 'tanggalUnggah'])
+            && docs[0].id is string && docs[0].id.size() >= 1 && docs[0].id.size() <= 128
+            && docs[0].namaBerkas is string && docs[0].namaBerkas.size() >= 1 && docs[0].namaBerkas.size() <= 220
+            && docs[0].mimeType is string && docs[0].mimeType.size() <= 80
+            && docs[0].ukuranByte is number && docs[0].ukuranByte >= 0 && docs[0].ukuranByte <= 20000000
+            && docs[0].kategoriDokumen is string && docs[0].kategoriDokumen.size() <= 60
+            && docs[0].tanggalUnggah is string && docs[0].tanggalUnggah.size() <= 30
+          )
+        );
+    }
+
     function isValidEmployee(data) {
       return data.keys().hasAll([
           'id', 'no', 'nama', 'tanggalLahir', 'jenisKelamin', 'nip',
@@ -201,12 +219,13 @@ service cloud.firestore {
           'kontrakBerakhir', 'gajiPokok', 'telepon'
         ])
         && data.keys().hasOnly([
-          'id', 'no', 'nama', 'tanggalLahir', 'jenisKelamin', 'nip',
+          'id', 'no', 'nama', 'tanggalLahir', 'jenisKelamin', 'nip', 'nik', 'npwp',
           'pangkat', 'golRuang', 'jabatan', 'pendidikan', 'jurusan',
           'tmtCpns', 'tubelMulai', 'tubelSelesai', 'spptTanggal', 'spptAsal',
           'tempatBertugas', 'keterangan', 'statusKepegawaian', 'bupAge',
           'tmtKgbTerakhir', 'tmtPangkatTerakhir', 'strBerlakuSampai',
-          'kontrakBerakhir', 'gajiPokok', 'telepon'
+          'kontrakBerakhir', 'gajiPokok', 'telepon',
+          'driveFolderUrl', 'dokumenPendukung'
         ])
         && isValidId(data.id)
         && data.no is number && data.no >= 0 && data.no <= 100000
@@ -214,6 +233,8 @@ service cloud.firestore {
         && isValidDateStr(data.tanggalLahir)
         && data.jenisKelamin in ['L', 'P']
         && data.nip is string && data.nip.size() <= 40
+        && isOptString(data, 'nik', 32)
+        && isOptString(data, 'npwp', 40)
         && data.pangkat is string && data.pangkat.size() <= 100
         && data.golRuang is string && data.golRuang.size() <= 30
         && data.jabatan is string && data.jabatan.size() <= 180
@@ -233,7 +254,9 @@ service cloud.firestore {
         && isValidDateStr(data.strBerlakuSampai)
         && isValidDateStr(data.kontrakBerakhir)
         && data.gajiPokok is number && data.gajiPokok >= 0 && data.gajiPokok <= 100000000
-        && data.telepon is string && data.telepon.size() <= 40;
+        && data.telepon is string && data.telepon.size() <= 40
+        && isOptString(data, 'driveFolderUrl', 500)
+        && (!('dokumenPendukung' in data) || isValidSupportingDocs(data.dokumenPendukung));
     }
 
     function isValidAbkPosition(data) {
@@ -494,12 +517,13 @@ service cloud.firestore {
         && incoming().id == existing().id
         && (
           (isKepegawaian() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'no', 'nama', 'tanggalLahir', 'jenisKelamin', 'nip',
+            'no', 'nama', 'tanggalLahir', 'jenisKelamin', 'nip', 'nik', 'npwp',
             'pangkat', 'golRuang', 'jabatan', 'pendidikan', 'jurusan',
             'tmtCpns', 'tubelMulai', 'tubelSelesai', 'spptTanggal', 'spptAsal',
             'tempatBertugas', 'keterangan', 'statusKepegawaian', 'bupAge',
             'tmtKgbTerakhir', 'tmtPangkatTerakhir', 'strBerlakuSampai',
-            'kontrakBerakhir', 'gajiPokok', 'telepon'
+            'kontrakBerakhir', 'gajiPokok', 'telepon',
+            'driveFolderUrl', 'dokumenPendukung'
           ]))
           || (isKeuangan() && incoming().diff(existing()).affectedKeys().hasOnly(['tmtKgbTerakhir', 'gajiPokok']))
         );

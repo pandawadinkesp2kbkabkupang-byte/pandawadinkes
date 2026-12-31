@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Cloud, Eye, EyeOff, Loader2, Lock, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { signInWithPopup, signOut } from 'firebase/auth';
 import { UserAccount, UserRole } from '../../types';
@@ -28,18 +28,13 @@ function generateCaptcha() {
 
 export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSuccess }) => {
   const [selectedRole, setSelectedRole] = useState<UserRole>('super_admin');
-  const [username, setUsername] = useState('superadmin');
-  const [password, setPassword] = useState('123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [captcha, setCaptcha] = useState(() => generateCaptcha());
   const [captchaInput, setCaptchaInput] = useState('');
   const [error, setError] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
-
-  const defaultUserForRole = useMemo(
-    () => users.find((u) => u.role === selectedRole && u.aktif),
-    [users, selectedRole]
-  );
 
   const handleGoogleSignIn = async () => {
     setError('');
@@ -71,11 +66,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
 
   const handleRoleSwitch = (role: UserRole) => {
     setSelectedRole(role);
-    const match = users.find((u) => u.role === role && u.aktif);
-    if (match) {
-      setUsername(match.username);
-      setPassword(match.password);
-    }
     setError('');
   };
 
@@ -157,7 +147,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
           <div className="relative flex items-center">
             <div className="flex-1 border-t border-slate-200" />
             <span className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Atau Mode Demo Lokal
+              Atau Masuk dengan Akun Resmi
             </span>
             <div className="flex-1 border-t border-slate-200" />
           </div>
@@ -180,18 +170,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
                 </button>
               ))}
             </div>
-            {defaultUserForRole && (
-              <div className="mt-2 space-y-1 text-[11px] text-slate-500">
-                <p>
-                  Akun demo: <strong className="text-slate-800">{defaultUserForRole.nama}</strong> ·{' '}
-                  <span className="font-mono text-slate-700">{defaultUserForRole.username}</span> · sandi:{' '}
-                  <span className="font-mono text-slate-700">{defaultUserForRole.password}</span>
-                </p>
-                <p className="text-teal-800 font-medium leading-snug">
-                  {ROLE_ACCESS_SUMMARY[selectedRole]}
-                </p>
-              </div>
-            )}
+            <p className="mt-2 text-[11px] text-teal-800 font-medium leading-snug">
+              {ROLE_ACCESS_SUMMARY[selectedRole]}
+            </p>
           </div>
 
           <div className="space-y-3">
@@ -202,6 +183,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
               <input
                 id="login-username"
                 type="text"
+                placeholder="Masukkan nama pengguna"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
@@ -217,6 +199,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
                 <input
                   id="login-password"
                   type={showPass ? 'text' : 'password'}
+                  placeholder="Masukkan kata sandi"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"

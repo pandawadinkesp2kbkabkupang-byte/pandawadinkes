@@ -23,6 +23,11 @@ import {
 } from '../../types';
 import { ASSETS } from '../../data/seed';
 import { DINKES_UNITS, PUSKESMAS_UNITS, UNITS } from '../../data/units';
+import {
+  DATABASE_ANJAB_ASLI_ENTRIES,
+  OFFICIAL_ANJAB_DECREE_REF,
+  REKAP_PETA_JABATAN_SHEETS,
+} from '../../data/databaseAnjabAsli';
 import { formatIndoDate } from '../../utils/calculations';
 import { exportCsvFile } from '../../utils/csvExport';
 import { exportJsonBackup, parseJsonBackup } from '../../utils/storage';
@@ -97,7 +102,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
   // User creation form
   const [uName, setUName] = useState('');
   const [uUsername, setUUsername] = useState('');
-  const [uPass, setUPass] = useState('123');
+  const [uPass, setUPass] = useState('');
   const [uRole, setURole] = useState<UserRole>('admin_kepegawaian');
   const [uJabatan, setUJabatan] = useState('Staf Kepegawaian');
   const [uUnit, setUUnit] = useState('ALL');
@@ -285,7 +290,8 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
             <h3 className="text-sm font-bold text-slate-900">Unduh Backup Database JSON</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Mengekspor seluruh Master Pegawai ({state.employees.length}), Peta Jabatan ABK ({state.abkPositions.length}),
-              Cuti, Mutasi, KGB, Artikel, dan Log dalam satu berkas JSON utuh.
+              Cuti, Mutasi, KGB, Artikel, dan Log dalam satu berkas JSON utuh. Acuan resmi bawaan:{' '}
+              {DATABASE_ANJAB_ASLI_ENTRIES.length} formasi Anjab-ABK &amp; {REKAP_PETA_JABATAN_SHEETS.length} sheet rekap ({OFFICIAL_ANJAB_DECREE_REF}).
             </p>
             <button
               type="button"
@@ -303,7 +309,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
             <h3 className="text-sm font-bold text-slate-900">Pulihkan (Restore) dari JSON</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Unggah berkas cadangan JSON PANDAWA-DINKESP2KB untuk mengganti state lokal saat ini secara aman.
+              Unggah berkas cadangan JSON PANDAWA-DINKESP2KB untuk memulihkan basis data saat ini secara aman.
             </p>
             <input ref={restoreInputRef} type="file" accept=".json" className="hidden" onChange={handleRestoreFile} />
             <button
@@ -317,9 +323,9 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">Reset Data Awal</h3>
+            <h3 className="text-sm font-bold text-slate-900">Pulihkan Data Acuan</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kembalikan data ke kondisi awal simulasi 36 unit kerja Kabupaten Kupang{cloudMode ? ' (lokal & cloud)' : ''}.
+              Kembalikan basis data 36 unit kerja Kabupaten Kupang ke data acuan instansi{cloudMode ? ' (perangkat & cloud)' : ''}.
             </p>
             <button
               type="button"
@@ -330,7 +336,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50"
             >
               <RotateCcw className="w-4 h-4" />
-              Reset ke Data Standar
+              Pulihkan Data Acuan
             </button>
           </div>
 
@@ -346,14 +352,14 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
                       ? 'Sinkronisasi Penuh ke Server Cloud (Belum Terhubung)'
                       : cloudInitialized === true
                         ? 'Sinkronisasi Penuh ke Server Cloud (Aktif)'
-                        : 'Database Cloud Baru Siap Diinisialisasi'}
+                        : 'Sinkronisasi Data ke Server Cloud Siap Dijalankan'}
                   </h4>
                   <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">
                     {!cloudMode
-                      ? 'Saat ini Anda masih berada di Mode Lokal. Klik tombol di kanan untuk masuk dengan akun Google Super Admin (pandawadinkesp2kbkabkupang@gmail.com) agar data dapat diunggah ke cloud.'
+                      ? 'Hubungkan akun Google Super Admin (pandawadinkesp2kbkabkupang@gmail.com) agar seluruh basis data terhubung dan tersinkronisasi secara permanen ke server cloud.'
                       : cloudInitialized === true
-                        ? `Database cloud sudah terhubung dan sinkron lintas perangkat (${state.employees.length} pegawai, ${state.abkPositions.length} formasi ABK). Anda dapat mengunggah ulang seluruh data lokal kapan saja bila diperlukan.`
-                        : `Unggah data awal saat ini (${state.employees.length} pegawai, ${state.abkPositions.length} formasi ABK, artikel, galeri, dan pengaturan) sekali saja agar otomatis tampil sama di semua perangkat & 26 Puskesmas.`}
+                        ? `Basis data cloud sudah terhubung dan tersinkron lintas perangkat (${state.employees.length} pegawai, ${state.abkPositions.length} formasi ABK). Anda dapat menyinkronkan ulang seluruh data kapan saja bila diperlukan.`
+                        : `Unggah seluruh basis data saat ini (${state.employees.length} pegawai, ${state.abkPositions.length} formasi ABK, artikel, galeri, dan pengaturan) ke server cloud agar otomatis tampil seragam di semua perangkat Dinas Kesehatan & 26 Puskesmas.`}
                   </p>
                 </div>
               </div>
@@ -372,7 +378,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
                   <UploadCloud className="w-4 h-4" />
-                  {migrating || cloudMigrating ? 'Mengunggah...' : 'Unggah Data Awal ke Cloud'}
+                  {migrating || cloudMigrating ? 'Mengunggah...' : 'Unggah & Sinkronkan ke Cloud'}
                 </button>
               ) : (
                 <button
@@ -505,7 +511,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
             <h4 className="text-sm font-bold text-slate-900">Tambah Akun Baru</h4>
             <input type="text" required placeholder="Nama Lengkap" value={uName} onChange={(e) => setUName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
             <input type="text" required placeholder="Username" value={uUsername} onChange={(e) => setUUsername(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono" />
-            <input type="text" placeholder="Kata Sandi" value={uPass} onChange={(e) => setUPass(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+            <input type="text" required placeholder="Kata Sandi" value={uPass} onChange={(e) => setUPass(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
             <input type="text" placeholder="Jabatan" value={uJabatan} onChange={(e) => setUJabatan(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Peran Akses</label>
@@ -529,7 +535,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
                 Cakupan Unit Kerja / Instansi
               </label>
               <select
-                aria-label="Cakupan unit kerja akun lokal"
+                aria-label="Cakupan unit kerja akun"
                 disabled={uRole === 'super_admin'}
                 value={uRole === 'super_admin' ? 'ALL' : uUnit}
                 onChange={(e) => setUUnit(e.target.value)}
@@ -560,7 +566,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
             </div>
             <button type="submit" className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-teal-700 text-white font-semibold hover:bg-teal-800">
               <Plus className="w-3.5 h-3.5" />
-              Simpan Akun Lokal
+              Simpan Akun Pengguna
             </button>
           </form>
 
@@ -907,7 +913,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
               <div className="flex items-center gap-2.5 text-red-800">
                 <AlertCircle className="w-5 h-5 shrink-0" />
                 <div>
-                  <h3 className="text-sm font-bold leading-tight">Konfirmasi Reset Data Standar</h3>
+                  <h3 className="text-sm font-bold leading-tight">Konfirmasi Pemulihan Data Acuan</h3>
                   <p className="text-[11px] text-red-700">Mencegah penghapusan tidak disengaja</p>
                 </div>
               </div>
@@ -923,7 +929,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
             <div className="p-5 space-y-4 text-xs">
               <p className="text-slate-700 leading-relaxed">
                 Tindakan ini akan mengganti seluruh data saat ini (<strong>{state.employees.length}</strong> pegawai,
-                ABK, Cuti, Mutasi, dan KGB) kembali ke data simulasi awal. Disarankan mengunduh backup JSON terlebih dahulu.
+                ABK, Cuti, Mutasi, dan KGB) kembali ke data acuan instansi. Disarankan mengunduh backup JSON terlebih dahulu.
               </p>
               <button
                 type="button"

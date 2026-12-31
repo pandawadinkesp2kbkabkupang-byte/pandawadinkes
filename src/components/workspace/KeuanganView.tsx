@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Download, Printer, Search, Send, Wallet } from 'lucide-react';
+import { CheckCircle2, Download, Paperclip, Printer, Search, Send, Wallet } from 'lucide-react';
 import { AppSettings, Employee, KgbSyncRecord } from '../../types';
 import {
   calculateKgbSalary,
@@ -9,8 +9,10 @@ import {
   getEmployeeCluster,
   getNextKgbDate,
 } from '../../utils/calculations';
+import { getDocumentBadgeSummary } from '../../utils/driveEcosystem';
 import { exportCsvFile } from '../../utils/csvExport';
 import { PrintDocumentModal } from '../modals/PrintDocumentModal';
+import { SupportingDocsModal } from '../modals/SupportingDocsModal';
 
 interface KeuanganViewProps {
   employees: Employee[];
@@ -33,6 +35,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
   const [search, setSearch] = useState('');
   const [clusterFilter, setClusterFilter] = useState<'ALL' | 'DINKES' | 'UPTD'>('ALL');
   const [printTarget, setPrintTarget] = useState<{ emp: Employee; tmt: string; newSalary: number; nomor: string } | null>(null);
+  const [docsInspectEmp, setDocsInspectEmp] = useState<Employee | null>(null);
 
   const candidates = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -48,6 +51,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
         return (
           e.nama.toLowerCase().includes(q) ||
           e.nip.toLowerCase().includes(q) ||
+          e.jabatan.toLowerCase().includes(q) ||
           e.tempatBertugas.toLowerCase().includes(q)
         );
       })
@@ -71,10 +75,11 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
   const handleExportKgbCsv = () => {
     exportCsvFile(
       `Rekonsiliasi_KGB_Keuangan_${cutOffDate}.csv`,
-      ['Nama Pegawai', 'NIP', 'Golongan', 'Unit Kerja', 'TMT KGB Baru', 'Sisa Hari', 'Gaji Lama', 'Gaji Baru', 'Selisih', 'Status'],
+      ['Nama Pegawai', 'NIP', 'Jabatan', 'Golongan', 'Unit Kerja', 'TMT KGB Baru', 'Sisa Hari', 'Gaji Lama', 'Gaji Baru', 'Selisih', 'Status'],
       candidates.map(({ emp, nextTmt, sisaHari, newSalary, delta, synced }) => [
         emp.nama,
         emp.nip,
+        emp.jabatan,
         emp.golRuang,
         emp.tempatBertugas,
         nextTmt,
@@ -205,6 +210,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                       <p className="font-mono text-[11px] text-slate-500 tabular-nums">
                         {emp.nip} · Gol. {emp.golRuang}
                       </p>
+                      <p className="text-[11px] text-slate-600 truncate max-w-[210px]">{emp.jabatan}</p>
                     </td>
                     <td className="py-3 px-4 text-slate-700 max-w-[180px] truncate">{emp.tempatBertugas}</td>
                     <td className="py-3 px-4 font-mono tabular-nums whitespace-nowrap">
@@ -224,6 +230,19 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                     </td>
                     <td className="py-3 px-4 font-semibold whitespace-nowrap text-slate-800">{statusLabel}</td>
                     <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                      {(() => {
+                        const docSum = getDocumentBadgeSummary(emp);
+                        return docSum.total > 0 || emp.driveFolderUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => setDocsInspectEmp(emp)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-700 text-teal-800 font-semibold hover:bg-teal-50"
+                          >
+                            <Paperclip className="w-3 h-3" />
+                            Berkas ({docSum.total})
+                          </button>
+                        ) : null;
+                      })()}
                       {!synced && (
                         <button
                           type="button"
@@ -272,6 +291,15 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
             nomorSurat: printTarget.nomor,
           }}
           onClose={() => setPrintTarget(null)}
+        />
+      )}
+
+      {docsInspectEmp && (
+        <SupportingDocsModal
+          employee={docsInspectEmp}
+          focusCategory="SK KGB"
+          title={`Verifikasi Berkas SK KGB · ${docsInspectEmp.nama}`}
+          onClose={() => setDocsInspectEmp(null)}
         />
       )}
     </div>

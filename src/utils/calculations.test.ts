@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aggregateTopAbkDeficits,
+  applyJabatanRenameToEmployees,
   buildEarlyWarnings,
   calculateKgbSalary,
   calculateRemainingAnnualLeave,
@@ -11,12 +13,18 @@ import {
   findDuplicateEmployeeIds,
   generateSpptRecommendations,
   getBupDate,
+  getEmployeeCluster,
   getNextGolongan,
   getNextKgbDate,
   isTubelActive,
   normalizeJabatan,
   parseUniversalDate,
+  reconcileAbkPositionsWithEmployees,
+  resolveKelasJabatan,
+  sortDuk,
 } from './calculations';
+import { buildUnifiedJabatanOptions } from '../data/jabatanCatalog';
+import { normalizeStoredEmployee } from './storage';
 import { AbkPosition, CutiRecord, Employee } from '../types';
 import {
   canAccessSection,
@@ -296,4 +304,132 @@ test('auditEmployeeData detects duplicate NIP, format error, unknown unit, missi
   assert.ok(codes.has('TANGGAL_TIDAK_WAJAR'));
   assert.ok(dirtyReport.healthScore < 100);
   assert.equal(dirtyReport.cleanEmployees, 0);
+});
+
+test('Master Pegawai Jabatan edits auto-sync to Peta Jabatan ABK and rename propagates two-way', () => {
+  const basePositions: AbkPosition[] = [
+    {
+      id: 'abk-pkm-tarus-prw',
+      unitId: 'pkm-tarus',
+      unitName: 'Puskesmas Tarus',
+      cluster: 'PUSKESMAS',
+      jabatan: 'Perawat Mahir',
+      kelasJabatan: 7,
+      standarAbk: 2,
+      kuotaKemenkes: 1,
+      usulanFormasi: 1,
+    },
+  ];
+  const employees = [
+    makeEmp({ id: 'e1', tempatBertugas: 'Puskesmas Tarus', jabatan: 'Perawat Ahli Pertama' }),
+    makeEmp({ id: 'e2', nip: '198801012015032001', tempatBertugas: 'Puskesmas Tarus', jabatan: 'JF Perawat Mahir' }),
+  ];
+
+  // 1. reconcileAbkPositionsWithEmployees adds the newly edited Jabatan once with a Firestore-safe ID
+  const rec = reconcileAbkPositionsWithEmployees(basePositions, employees, [
+    { id: 'pkm-tarus', name: 'Puskesmas Tarus', cluster: 'PUSKESMAS' },
+  ]);
+  assert.equal(rec.added.length, 1);
+  assert.equal(rec.added[0].jabatan, 'Perawat Ahli Pertama');
+  assert.equal(rec.added[0].unitId, 'pkm-tarus');
+  assert.match(rec.added[0].id, /^[a-zA-Z0-9_-]+$/);
+
+  // 2. computeAbkRows surfaces the edited Jabatan automatically even on un-reconciled arrays
+  const rows = computeAbkRows(basePositions, employees, '2026-12-29');
+  const firstRow = rows.find((r) => r.jabatan === 'Perawat Ahli Pertama');
+  assert.ok(firstRow);
+  assert.equal(firstRow.eksistingAktif, 1);
+  assert.equal(firstRow.isAutoSynced, true);
+
+  // 3. applyJabatanRenameToEmployees syncs Peta Jabatan rename back to Master Pegawai
+  const renamed = applyJabatanRenameToEmployees(
+    employees,
+    'Puskesmas Tarus',
+    'Perawat Ahli Pertama',
+    'Perawat Ahli Muda'
+  );
+  assert.equal(renamed.updated.length, 1);
+  assert.equal(renamed.employees[0].jabatan, 'Perawat Ahli Muda');
+  assert.equal(renamed.employees[1].jabatan, 'JF Perawat Mahir');
+});
+
+test('resolveKelasJabatan and reconcileAbkPositionsWithEmployees use official Kepbup 652 KL', () => {
+  assert.equal(resolveKelasJabatan('Statistisi Ahli Pertama', 'Dinas Kesehatan'), 8);
+  assert.equal(resolveKelasJabatan('Statistisi Ahli Muda', 'Dinas Kesehatan'), 9);
+  assert.equal(resolveKelasJabatan('Perawat Ahli Pertama', 'Puskesmas Tarus'), 8);
+  assert.equal(resolveKelasJabatan('Dokter Ahli Muda', 'Puskesmas Tarus'), 10);
+
+  const rec = reconcileAbkPositionsWithEmployees(
+    [],
+    [
+      makeEmp({ id: 's1', tempatBertugas: 'Dinas Kesehatan', jabatan: 'Statistisi Ahli Pertama' }),
+      makeEmp({ id: 'p1', nip: '199101012020122001', tempatBertugas: 'Puskesmas Tarus', jabatan: 'Psikolog Klinis Ahli Pertama' }),
+    ],
+    [
+      { id: 'dinkes', name: 'Dinas Kesehatan', cluster: 'DINKES' },
+      { id: 'pkm-tarus', name: 'Puskesmas Tarus', cluster: 'PUSKESMAS' },
+    ]
+  );
+  assert.equal(rec.added.length, 2);
+  const stat = rec.added.find((a) => a.jabatan === 'Statistisi Ahli Pertama');
+  const psiko = rec.added.find((a) => a.jabatan === 'Psikolog Klinis Ahli Pertama');
+  assert.equal(stat?.kelasJabatan, 8);
+  assert.equal(psiko?.kelasJabatan, 8);
+});
+
+test('aggregateTopAbkDeficits merges JF prefix variants accurately for Dashboard chart', () => {
+  const top = aggregateTopAbkDeficits([
+    { jabatan: 'Perawat Mahir', selisih: -2 },
+    { jabatan: 'JF Perawat Mahir', selisih: -3 },
+    { jabatan: 'Bidan Terampil', selisih: -4 },
+    { jabatan: 'Dokter Ahli Muda', selisih: 2 },
+  ], 6);
+  assert.equal(top.length, 2);
+  assert.equal(top[0].label, 'Perawat Mahir');
+  assert.equal(top[0].deficit, 5);
+  assert.equal(top[1].label, 'Bidan Terampil');
+  assert.equal(top[1].deficit, 4);
+});
+
+test('buildUnifiedJabatanOptions combines 191 official formations without duplicates', () => {
+  const options = buildUnifiedJabatanOptions(
+    [{ jabatan: 'perawat ahli pertama' }, { jabatan: 'Koordinator Lapangan Khusus' }],
+    [{ jabatan: 'Dokter Ahli Muda' }]
+  );
+  assert.ok(options.includes('Psikolog Klinis Ahli Pertama'));
+  assert.ok(options.includes('Statistisi Ahli Muda'));
+  assert.ok(options.includes('Koordinator Lapangan Khusus'));
+  const lowerMatches = options.filter((o) => o.toLowerCase() === 'perawat ahli pertama');
+  assert.equal(lowerMatches.length, 1);
+});
+
+test('partial or nullish employee fields are normalized and handled safely without throwing', () => {
+  const dirtyRaw = {
+    id: 'legacy-1',
+    nama: null,
+    pendidikan: undefined,
+    tempatBertugas: undefined,
+    jabatan: null,
+    nip: undefined,
+    tanggalLahir: undefined,
+    golRuang: undefined,
+    gajiPokok: 'not-a-number',
+  };
+  const normalized = normalizeStoredEmployee(dirtyRaw, 0);
+  assert.ok(normalized);
+  assert.equal(normalized.id, 'legacy-1');
+  assert.equal(normalized.nama, 'Tanpa Nama');
+  assert.equal(normalized.pendidikan, '');
+  assert.equal(normalized.tempatBertugas, '');
+  assert.equal(normalized.gajiPokok, 0);
+
+  // Helpers handle partial objects safely even if un-normalized
+  const partialEmp = dirtyRaw as unknown as Employee;
+  assert.equal(getEmployeeCluster(partialEmp.tempatBertugas), 'DINKES');
+  assert.equal(normalizeJabatan(partialEmp.jabatan), '');
+  assert.equal(getNextGolongan(partialEmp.golRuang), null);
+  assert.deepEqual(findDuplicateEmployeeIds([partialEmp]), []);
+  assert.doesNotThrow(() => computeAbkRows([], [normalized], '2026-12-29'));
+  assert.doesNotThrow(() => buildEarlyWarnings([normalized], [], [], '2026-12-29'));
+  assert.doesNotThrow(() => sortDuk([normalized, makeEmp()]));
 });

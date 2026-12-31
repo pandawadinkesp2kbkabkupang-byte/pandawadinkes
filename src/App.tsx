@@ -18,13 +18,19 @@ import {
   WorkspaceSection,
 } from './types';
 import { loadState, resetToSeedState, saveState } from './utils/storage';
+import { UNITS } from './data/units';
 import {
+  applyJabatanRenameToEmployees,
   buildEarlyWarnings,
   getNextGolongan,
   normalizeJabatan,
   PANGKAT_BY_GOLONGAN,
+  reconcileAbkPositionsWithEmployees,
   SpptRecommendation,
 } from './utils/calculations';
+import { AnjabPreviewItem, mergeAnjabItemsIntoAbk } from './utils/anjabParser';
+import { saveExtractedWorksheetsBatch } from './utils/anjabWorksheet';
+import { reconcileStateWithMasterEmployees } from './utils/masterSync';
 import {
   canAccessSection,
   canDeleteAllEmployees,
@@ -50,8 +56,12 @@ import { isQuotaError } from './firebase/errors';
 import { PublicSummary } from './firebase/publicSummary';
 import {
   deleteArticleFromCloud,
+  deleteCutiBatchFromCloud,
   deleteEmployeesBatchFromCloud,
   deleteGalleryFromCloud,
+  deleteKgbBatchFromCloud,
+  deleteKpBatchFromCloud,
+  deleteMutasiBatchFromCloud,
   deleteStaffAccessFromCloud,
   pushFullStateToCloud,
   replaceAllAbkInCloud,
@@ -63,13 +73,16 @@ import {
   syncPublicSummaryToCloud,
   toggleStaffAccessInCloud,
   updateEmployeeKgbOnlyInCloud,
+  upsertAbkBatchToCloud,
   upsertAbkToCloud,
   upsertArticleToCloud,
+  upsertCutiBatchToCloud,
   upsertCutiToCloud,
   upsertEmployeesBatchToCloud,
   upsertEmployeeToCloud,
   upsertGalleryToCloud,
   upsertKgbToCloud,
+  upsertKpBatchToCloud,
   upsertKpToCloud,
   upsertMutasiBatchToCloud,
   upsertMutasiToCloud,
@@ -92,6 +105,9 @@ export default function App() {
   const [cloudInitialized, setCloudInitialized] = useState<boolean | null>(null);
   const cloudInitializedRef = useRef<boolean | null>(null);
   const [cloudMigrating, setCloudMigrating] = useState(false);
+  const cloudSyncAttemptedRef = useRef<string>('');
+  const loadedCloudColsRef = useRef<Set<string>>(new Set());
+  const [cloudCollectionsReady, setCloudCollectionsReady] = useState(false);
   const [publicSummary, setPublicSummary] = useState<PublicSummary | null>(null);
   const [staffAccessList, setStaffAccessList] = useState<StaffAccessRecord[]>([]);
   const [showLogin, setShowLogin] = useState(false);
@@ -99,12 +115,8 @@ export default function App() {
   const [serviceSubTab, setServiceSubTab] = useState<ServiceSubTab>('kp');
   const [cutOffDate, setCutOffDate] = useState('2026-12-29');
   const [pegawaiInitialSearch, setPegawaiInitialSearch] = useState('');
+  const [abkInitialSearch, setAbkInitialSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
-
-  // Persist every state change to LocalStorage + JSON auto-backup cache
-  useEffect(() => {
-    saveState(state);
-  }, [state]);
 
   // Startup Firestore connectivity validation + public non-PII portal sync
   useEffect(() => {
@@ -200,19 +212,36 @@ export default function App() {
   // Live RBAC-scoped Firestore workspace sync (strictly gated on authReady & cloud login)
   useEffect(() => {
     if (!authReady || authMode !== 'cloud' || !cloudUid || !cloudRole) return;
+    loadedCloudColsRef.current = new Set();
+    setCloudCollectionsReady(false);
+    cloudSyncAttemptedRef.current = '';
+    const markLoaded = (col: string) => {
+      loadedCloudColsRef.current.add(col);
+      if (
+        loadedCloudColsRef.current.has('employees') &&
+        loadedCloudColsRef.current.has('cuti') &&
+        loadedCloudColsRef.current.has('mutasi') &&
+        loadedCloudColsRef.current.has('kp') &&
+        loadedCloudColsRef.current.has('kgb')
+      ) {
+        setCloudCollectionsReady(true);
+      }
+    };
     const unsub = subscribeWorkspaceData(cloudRole, {
       onInitializedMeta: (initialized) => {
         cloudInitializedRef.current = initialized;
         setCloudInitialized(initialized);
       },
-      onEmployees: (employees) =>
+      onEmployees: (employees) => {
+        markLoaded('employees');
         setState((prev) => ({
           ...prev,
           employees:
             cloudInitializedRef.current === false && employees.length === 0
               ? prev.employees
               : employees,
-        })),
+        }));
+      },
       onAbk: (abkPositions) =>
         setState((prev) => ({
           ...prev,
@@ -221,36 +250,44 @@ export default function App() {
               ? prev.abkPositions
               : abkPositions,
         })),
-      onCuti: (cutiRecords) =>
+      onCuti: (cutiRecords) => {
+        markLoaded('cuti');
         setState((prev) => ({
           ...prev,
           cutiRecords:
             cloudInitializedRef.current === false && cutiRecords.length === 0
               ? prev.cutiRecords
               : cutiRecords,
-        })),
-      onMutasi: (mutasiRecords) =>
+        }));
+      },
+      onMutasi: (mutasiRecords) => {
+        markLoaded('mutasi');
         setState((prev) => ({
           ...prev,
           mutasiRecords:
             cloudInitializedRef.current === false && mutasiRecords.length === 0
               ? prev.mutasiRecords
               : mutasiRecords,
-        })),
-      onKp: (kpLogs) =>
+        }));
+      },
+      onKp: (kpLogs) => {
+        markLoaded('kp');
         setState((prev) => ({
           ...prev,
           kpLogs:
             cloudInitializedRef.current === false && kpLogs.length === 0 ? prev.kpLogs : kpLogs,
-        })),
-      onKgb: (kgbRecords) =>
+        }));
+      },
+      onKgb: (kgbRecords) => {
+        markLoaded('kgb');
         setState((prev) => ({
           ...prev,
           kgbRecords:
             cloudInitializedRef.current === false && kgbRecords.length === 0
               ? prev.kgbRecords
               : kgbRecords,
-        })),
+        }));
+      },
       onSettings: (settingsPatch) =>
         setState((prev) => ({ ...prev, settings: { ...prev.settings, ...settingsPatch } })),
       onActivityLogs: (activityLogs) =>
@@ -290,10 +327,10 @@ export default function App() {
     if (!isCloud || currentUser?.role !== 'super_admin') return;
     setCloudMigrating(true);
     try {
-      await pushFullStateToCloud(state, true);
+      await pushFullStateToCloud(syncedState, true);
       cloudInitializedRef.current = true;
       setCloudInitialized(true);
-      showToast('Seluruh data berhasil diunggah ke server cloud dan kini sinkron di semua perangkat.');
+      showToast('Seluruh data yang tersinkronisasi berhasil diunggah ke server cloud.');
     } catch (err) {
       reportCloudError(err);
     } finally {
@@ -301,10 +338,97 @@ export default function App() {
     }
   };
 
+  // Single Source of Truth: guarantee every linked record in Cuti, Mutasi, KP, and KGB
+  // belongs to an existing employee in Master Pegawai with live nama/NIP/unit.
+  const syncedMasterResult = useMemo(
+    () =>
+      reconcileStateWithMasterEmployees({
+        employees: state.employees,
+        cutiRecords: state.cutiRecords,
+        mutasiRecords: state.mutasiRecords,
+        kpLogs: state.kpLogs,
+        kgbRecords: state.kgbRecords,
+      }),
+    [state.employees, state.cutiRecords, state.mutasiRecords, state.kpLogs, state.kgbRecords]
+  );
+
+  const syncedState = useMemo<AppState>(
+    () =>
+      syncedMasterResult.changed
+        ? {
+            ...state,
+            cutiRecords: syncedMasterResult.cutiRecords,
+            mutasiRecords: syncedMasterResult.mutasiRecords,
+            kpLogs: syncedMasterResult.kpLogs,
+            kgbRecords: syncedMasterResult.kgbRecords,
+          }
+        : state,
+    [state, syncedMasterResult]
+  );
+
+  // Persist every reconciled state change to LocalStorage + JSON auto-backup cache
+  useEffect(() => {
+    saveState(syncedState);
+  }, [syncedState]);
+
+  // Automatic one-shot cloud repair when pre-existing Firestore orphans/mismatches are detected
+  // for Super Admin (strictly gated until all 5 linked collections have loaded their first snapshot).
+  useEffect(() => {
+    if (!isCloud || cloudRole !== 'super_admin' || cloudInitialized !== true || !cloudCollectionsReady) return;
+    if (!syncedMasterResult.changed) return;
+    const sig = [
+      ...syncedMasterResult.removedIds.cuti.map((id) => `dc:${id}`),
+      ...syncedMasterResult.removedIds.mutasi.map((id) => `dm:${id}`),
+      ...syncedMasterResult.removedIds.kp.map((id) => `dp:${id}`),
+      ...syncedMasterResult.removedIds.kgb.map((id) => `dg:${id}`),
+      ...syncedMasterResult.updated.cuti.map((r) => `uc:${r.id}:${r.employeeId}:${r.namaPegawai}:${r.nip}:${r.unit}`),
+      ...syncedMasterResult.updated.mutasi.map((r) => `um:${r.id}:${r.employeeId}:${r.namaPegawai}:${r.nip}:${r.unitAsal}`),
+      ...syncedMasterResult.updated.kp.map((r) => `up:${r.id}:${r.employeeId}:${r.namaPegawai}:${r.nip}`),
+      ...syncedMasterResult.updated.kgb.map((r) => `ug:${r.id}:${r.employeeId}`),
+    ]
+      .sort()
+      .join('|');
+    if (!sig || cloudSyncAttemptedRef.current === sig) return;
+    cloudSyncAttemptedRef.current = sig;
+
+    const jobs: Promise<unknown>[] = [];
+    if (syncedMasterResult.removedIds.cuti.length > 0) {
+      jobs.push(deleteCutiBatchFromCloud(syncedMasterResult.removedIds.cuti));
+    }
+    if (syncedMasterResult.removedIds.mutasi.length > 0) {
+      jobs.push(deleteMutasiBatchFromCloud(syncedMasterResult.removedIds.mutasi));
+    }
+    if (syncedMasterResult.removedIds.kp.length > 0) {
+      jobs.push(deleteKpBatchFromCloud(syncedMasterResult.removedIds.kp));
+    }
+    if (syncedMasterResult.removedIds.kgb.length > 0) {
+      jobs.push(deleteKgbBatchFromCloud(syncedMasterResult.removedIds.kgb));
+    }
+    if (syncedMasterResult.updated.cuti.length > 0) {
+      jobs.push(upsertCutiBatchToCloud(syncedMasterResult.updated.cuti));
+    }
+    if (syncedMasterResult.updated.mutasi.length > 0) {
+      jobs.push(upsertMutasiBatchToCloud(syncedMasterResult.updated.mutasi));
+    }
+    if (syncedMasterResult.updated.kp.length > 0) {
+      jobs.push(upsertKpBatchToCloud(syncedMasterResult.updated.kp));
+    }
+    if (syncedMasterResult.updated.kgb.length > 0) {
+      jobs.push(...syncedMasterResult.updated.kgb.map((rec) => upsertKgbToCloud(rec)));
+    }
+    void Promise.all(jobs)
+      .then(() => {
+        showToast(
+          `Sinkronisasi otomatis: ${syncedMasterResult.removedCount} entri yatim dibersihkan & ${syncedMasterResult.updatedCount} entri diselaraskan dengan Master Pegawai.`
+        );
+      })
+      .catch(reportCloudError);
+  }, [isCloud, cloudRole, cloudInitialized, cloudCollectionsReady, syncedMasterResult, showToast, reportCloudError]);
+
   const scopedUnit = useMemo(() => getScopedUnit(currentUser), [currentUser]);
   const scopedState = useMemo(
-    () => (currentUser ? scopeStateForUser(state, currentUser) : state),
-    [state, currentUser]
+    () => (currentUser ? scopeStateForUser(syncedState, currentUser) : syncedState),
+    [syncedState, currentUser]
   );
 
   const warningCount = useMemo(
@@ -330,25 +454,49 @@ export default function App() {
     }
     setActiveSection(section);
     if (subTab) setServiceSubTab(subTab);
-    if (section === 'pegawai' && searchQuery) setPegawaiInitialSearch(searchQuery);
-    else if (section !== 'pegawai') setPegawaiInitialSearch('');
+    if (section === 'pegawai' && searchQuery) {
+      setPegawaiInitialSearch(searchQuery);
+      setAbkInitialSearch('');
+    } else if (section === 'abk' && searchQuery) {
+      setAbkInitialSearch(searchQuery);
+      setPegawaiInitialSearch('');
+    } else {
+      if (section !== 'pegawai') setPegawaiInitialSearch('');
+      if (section !== 'abk') setAbkInitialSearch('');
+    }
   };
 
   // === Master Pegawai Mutations ===
   const handleAddEmployee = (emp: Employee) => {
     const safeEmp = scopedUnit ? { ...emp, tempatBertugas: scopedUnit } : emp;
     const nextEmployees = [safeEmp, ...state.employees].map((e, i) => ({ ...e, no: i + 1 }));
-    setState((prev) => ({
-      ...prev,
-      employees: [safeEmp, ...prev.employees].map((e, i) => ({ ...e, no: i + 1 })),
-      activityLogs: appendLog(prev, 'Master Pegawai', 'Tambah Pegawai', `${safeEmp.nama} (${safeEmp.tempatBertugas})`),
-    }));
+    const { positions: nextAbk, added: addedAbk } = reconcileAbkPositionsWithEmployees(
+      state.abkPositions,
+      nextEmployees,
+      UNITS
+    );
+    setState((prev) => {
+      const mergedEmps = [safeEmp, ...prev.employees].map((e, i) => ({ ...e, no: i + 1 }));
+      const rec = reconcileAbkPositionsWithEmployees(prev.abkPositions, mergedEmps, UNITS);
+      return {
+        ...prev,
+        employees: mergedEmps,
+        abkPositions: rec.positions,
+        activityLogs: appendLog(prev, 'Master Pegawai', 'Tambah Pegawai', `${safeEmp.nama} (${safeEmp.tempatBertugas})`),
+      };
+    });
     if (isCloud) {
-      void upsertEmployeeToCloud({ ...safeEmp, no: 1 })
-        .then(() => syncPublicSummaryToCloud(nextEmployees))
-        .catch(reportCloudError);
+      const jobs: Promise<unknown>[] = [
+        upsertEmployeeToCloud({ ...safeEmp, no: 1 }).then(() => syncPublicSummaryToCloud(nextEmployees)),
+        ...addedAbk.map((pos) => upsertAbkToCloud(pos)),
+      ];
+      void Promise.all(jobs).catch(reportCloudError);
     }
-    showToast(`Pegawai "${safeEmp.nama}" berhasil ditambahkan.`);
+    showToast(
+      addedAbk.length > 0
+        ? `Pegawai "${safeEmp.nama}" ditambahkan & jabatan baru disinkronkan ke Peta Jabatan.`
+        : `Pegawai "${safeEmp.nama}" berhasil ditambahkan.`
+    );
   };
 
   const handleUpdateEmployee = (id: string, patch: Partial<Employee>, note?: string) => {
@@ -361,11 +509,37 @@ export default function App() {
     const safePatch = scopedUnit ? { ...patch, tempatBertugas: scopedUnit } : patch;
     const nextEmployees = state.employees.map((e) => (e.id === id ? { ...e, ...safePatch } : e));
     const updatedTarget = nextEmployees.find((e) => e.id === id);
+    const { added: addedAbk } = reconcileAbkPositionsWithEmployees(
+      state.abkPositions,
+      nextEmployees,
+      UNITS
+    );
+    const syncedLinked = reconcileStateWithMasterEmployees({
+      employees: nextEmployees,
+      cutiRecords: state.cutiRecords,
+      mutasiRecords: state.mutasiRecords,
+      kpLogs: state.kpLogs,
+      kgbRecords: state.kgbRecords,
+    });
     setState((prev) => {
       const target = prev.employees.find((e) => e.id === id);
+      const mergedEmps = prev.employees.map((e) => (e.id === id ? { ...e, ...safePatch } : e));
+      const rec = reconcileAbkPositionsWithEmployees(prev.abkPositions, mergedEmps, UNITS);
+      const linked = reconcileStateWithMasterEmployees({
+        employees: mergedEmps,
+        cutiRecords: prev.cutiRecords,
+        mutasiRecords: prev.mutasiRecords,
+        kpLogs: prev.kpLogs,
+        kgbRecords: prev.kgbRecords,
+      });
       return {
         ...prev,
-        employees: prev.employees.map((e) => (e.id === id ? { ...e, ...safePatch } : e)),
+        employees: mergedEmps,
+        abkPositions: rec.positions,
+        cutiRecords: linked.cutiRecords,
+        mutasiRecords: linked.mutasiRecords,
+        kpLogs: linked.kpLogs,
+        kgbRecords: linked.kgbRecords,
         activityLogs: appendLog(
           prev,
           'Master Pegawai',
@@ -375,11 +549,28 @@ export default function App() {
       };
     });
     if (isCloud && updatedTarget && targetBefore) {
-      void upsertEmployeeToCloud(updatedTarget)
-        .then(() => syncPublicSummaryToCloud(nextEmployees))
-        .catch(reportCloudError);
+      const jobs: Promise<unknown>[] = [
+        upsertEmployeeToCloud(updatedTarget).then(() => syncPublicSummaryToCloud(nextEmployees)),
+        ...addedAbk.map((pos) => upsertAbkToCloud(pos)),
+      ];
+      if (currentUser?.role === 'super_admin') {
+        if (syncedLinked.updated.cuti.length > 0) {
+          jobs.push(upsertCutiBatchToCloud(syncedLinked.updated.cuti));
+        }
+        if (syncedLinked.updated.mutasi.length > 0) {
+          jobs.push(upsertMutasiBatchToCloud(syncedLinked.updated.mutasi));
+        }
+        if (syncedLinked.updated.kp.length > 0) {
+          jobs.push(upsertKpBatchToCloud(syncedLinked.updated.kp));
+        }
+      }
+      void Promise.all(jobs).catch(reportCloudError);
     }
-    showToast('Data pegawai berhasil diperbarui dan disinkronkan ke ABK.');
+    showToast(
+      addedAbk.length > 0
+        ? `Data pegawai diperbarui & disinkronkan ke Peta Jabatan serta seluruh layanan.`
+        : 'Data pegawai berhasil diperbarui dan disinkronkan ke seluruh menu.'
+    );
   };
 
   const handleDeleteEmployees = (ids: string[]) => {
@@ -391,19 +582,53 @@ export default function App() {
     const nextEmployees = state.employees
       .filter((e) => !idSet.has(e.id))
       .map((e, i) => ({ ...e, no: i + 1 }));
-    setState((prev) => ({
-      ...prev,
-      employees: prev.employees
+    const cutiToDelete = state.cutiRecords.filter((r) => idSet.has(r.employeeId)).map((r) => r.id);
+    const mutasiToDelete = state.mutasiRecords.filter((r) => idSet.has(r.employeeId)).map((r) => r.id);
+    const kpToDelete = state.kpLogs.filter((r) => idSet.has(r.employeeId)).map((r) => r.id);
+    const kgbToDelete = state.kgbRecords.filter((r) => idSet.has(r.employeeId)).map((r) => r.id);
+    const totalCascade =
+      cutiToDelete.length + mutasiToDelete.length + kpToDelete.length + kgbToDelete.length;
+
+    setState((prev) => {
+      const filteredEmps = prev.employees
         .filter((e) => !idSet.has(e.id))
-        .map((e, i) => ({ ...e, no: i + 1 })),
-      activityLogs: appendLog(prev, 'Master Pegawai', 'Hapus Data', `${ids.length} entri pegawai dihapus.`),
-    }));
+        .map((e, i) => ({ ...e, no: i + 1 }));
+      const linked = reconcileStateWithMasterEmployees({
+        employees: filteredEmps,
+        cutiRecords: prev.cutiRecords,
+        mutasiRecords: prev.mutasiRecords,
+        kpLogs: prev.kpLogs,
+        kgbRecords: prev.kgbRecords,
+      });
+      return {
+        ...prev,
+        employees: filteredEmps,
+        cutiRecords: linked.cutiRecords,
+        mutasiRecords: linked.mutasiRecords,
+        kpLogs: linked.kpLogs,
+        kgbRecords: linked.kgbRecords,
+        activityLogs: appendLog(
+          prev,
+          'Master Pegawai',
+          'Hapus Data',
+          `${ids.length} entri pegawai dihapus${totalCascade > 0 ? ` (${totalCascade} catatan layanan terkait disinkronkan)` : ''}.`
+        ),
+      };
+    });
     if (isCloud) {
-      void deleteEmployeesBatchFromCloud(ids)
-        .then(() => syncPublicSummaryToCloud(nextEmployees))
-        .catch(reportCloudError);
+      void Promise.all([
+        deleteEmployeesBatchFromCloud(ids).then(() => syncPublicSummaryToCloud(nextEmployees)),
+        deleteCutiBatchFromCloud(cutiToDelete),
+        deleteMutasiBatchFromCloud(mutasiToDelete),
+        deleteKpBatchFromCloud(kpToDelete),
+        deleteKgbBatchFromCloud(kgbToDelete),
+      ]).catch(reportCloudError);
     }
-    showToast(`${ids.length} data pegawai berhasil dihapus.`);
+    showToast(
+      totalCascade > 0
+        ? `${ids.length} pegawai & ${totalCascade} catatan layanan terkait berhasil dihapus serentak.`
+        : `${ids.length} data pegawai berhasil dihapus.`
+    );
   };
 
   const handleDeleteAllEmployees = () => {
@@ -412,22 +637,34 @@ export default function App() {
       return;
     }
     const idsToDelete = state.employees.map((e) => e.id);
+    const cutiToDelete = state.cutiRecords.map((r) => r.id);
+    const mutasiToDelete = state.mutasiRecords.map((r) => r.id);
+    const kpToDelete = state.kpLogs.map((r) => r.id);
+    const kgbToDelete = state.kgbRecords.map((r) => r.id);
     setState((prev) => ({
       ...prev,
       employees: [],
+      cutiRecords: [],
+      mutasiRecords: [],
+      kpLogs: [],
+      kgbRecords: [],
       activityLogs: appendLog(
         prev,
         'Master Pegawai',
         'Hapus Semua Data',
-        `Seluruh ${prev.employees.length} data pegawai dikosongkan oleh Super Admin.`
+        `Seluruh ${prev.employees.length} data pegawai & catatan layanan terkait dikosongkan oleh Super Admin.`
       ),
     }));
     if (isCloud) {
-      void deleteEmployeesBatchFromCloud(idsToDelete)
-        .then(() => syncPublicSummaryToCloud([]))
-        .catch(reportCloudError);
+      void Promise.all([
+        deleteEmployeesBatchFromCloud(idsToDelete).then(() => syncPublicSummaryToCloud([])),
+        deleteCutiBatchFromCloud(cutiToDelete),
+        deleteMutasiBatchFromCloud(mutasiToDelete),
+        deleteKpBatchFromCloud(kpToDelete),
+        deleteKgbBatchFromCloud(kgbToDelete),
+      ]).catch(reportCloudError);
     }
-    showToast('Seluruh data Master Pegawai berhasil dikosongkan.');
+    showToast('Seluruh data Master Pegawai dan catatan layanan terkait berhasil dikosongkan.');
   };
 
   const handleBulkSppt = (ids: string[], unitTujuan: string, tanggal: string) => {
@@ -461,26 +698,39 @@ export default function App() {
         keterangan: `SPPT massal dari ${e.tempatBertugas}`,
       };
     });
-    setState((prev) => ({
-      ...prev,
-      employees: updatedEmployees,
-      mutasiRecords: [...newMutasi, ...prev.mutasiRecords],
-      activityLogs: appendLog(
-        prev,
-        'Master Pegawai',
-        'SPPT Massal',
-        `${ids.length} pegawai dipindahkan ke ${unitTujuan}.`
-      ),
-    }));
+    const { added: addedAbk } = reconcileAbkPositionsWithEmployees(
+      state.abkPositions,
+      updatedEmployees,
+      UNITS
+    );
+    setState((prev) => {
+      const abkRec = reconcileAbkPositionsWithEmployees(prev.abkPositions, updatedEmployees, UNITS);
+      return {
+        ...prev,
+        employees: updatedEmployees,
+        abkPositions: abkRec.positions,
+        mutasiRecords: [...newMutasi, ...prev.mutasiRecords],
+        activityLogs: appendLog(
+          prev,
+          'Master Pegawai',
+          'SPPT Massal',
+          `${ids.length} pegawai dipindahkan ke ${unitTujuan}${abkRec.added.length > 0 ? ` (+${abkRec.added.length} formasi Peta Jabatan)` : ''}.`
+        ),
+      };
+    });
     if (isCloud) {
       const changedEmps = updatedEmployees.filter((e) => idSet.has(e.id));
-      void Promise.all([
+      const jobs: Promise<unknown>[] = [
         upsertEmployeesBatchToCloud(changedEmps),
         upsertMutasiBatchToCloud(newMutasi),
         syncPublicSummaryToCloud(updatedEmployees),
-      ]).catch(reportCloudError);
+      ];
+      if (addedAbk.length > 0) {
+        jobs.push(upsertAbkBatchToCloud(addedAbk));
+      }
+      void Promise.all(jobs).catch(reportCloudError);
     }
-    showToast(`SPPT massal diterapkan untuk ${ids.length} pegawai ke ${unitTujuan}.`);
+    showToast(`SPPT massal diterapkan untuk ${ids.length} pegawai ke ${unitTujuan} dan disinkronkan ke Peta Jabatan.`);
   };
 
   const handleImportEmployees = (list: Employee[], sheetName: string) => {
@@ -493,48 +743,178 @@ export default function App() {
       return;
     }
     const merged = [...state.employees, ...allowedList].map((e, i) => ({ ...e, no: i + 1 }));
-    setState((prev) => ({
-      ...prev,
-      employees: [...prev.employees, ...allowedList].map((e, i) => ({ ...e, no: i + 1 })),
-      activityLogs: appendLog(
-        prev,
-        'Master Pegawai',
-        'Impor Excel',
-        `Mengimpor ${allowedList.length} pegawai dari sheet "${sheetName}"${skippedOtherUnit > 0 ? ` (${skippedOtherUnit} baris unit lain dilewati)` : ''}.`
-      ),
-    }));
+    const { added: addedAbk } = reconcileAbkPositionsWithEmployees(
+      state.abkPositions,
+      merged,
+      UNITS
+    );
+    setState((prev) => {
+      const mergedEmps = [...prev.employees, ...allowedList].map((e, i) => ({ ...e, no: i + 1 }));
+      const rec = reconcileAbkPositionsWithEmployees(prev.abkPositions, mergedEmps, UNITS);
+      return {
+        ...prev,
+        employees: mergedEmps,
+        abkPositions: rec.positions,
+        activityLogs: appendLog(
+          prev,
+          'Master Pegawai',
+          'Impor Excel',
+          `Mengimpor ${allowedList.length} pegawai dari sheet "${sheetName}"${skippedOtherUnit > 0 ? ` (${skippedOtherUnit} baris unit lain dilewati)` : ''}.`
+        ),
+      };
+    });
     if (skippedOtherUnit > 0) {
       showToast(`${allowedList.length} pegawai ${scopedUnit} diimpor (${skippedOtherUnit} baris unit lain dilewati).`);
     }
     if (isCloud) {
       const startNo = state.employees.length + 1;
       const toUpload = allowedList.map((e, i) => ({ ...e, no: startNo + i }));
-      void upsertEmployeesBatchToCloud(toUpload)
-        .then(() => syncPublicSummaryToCloud(merged))
-        .catch(reportCloudError);
+      void Promise.all([
+        upsertEmployeesBatchToCloud(toUpload).then(() => syncPublicSummaryToCloud(merged)),
+        ...addedAbk.map((pos) => upsertAbkToCloud(pos)),
+      ]).catch(reportCloudError);
     }
   };
 
   // === ABK & Renbut Mutations ===
-  const handleUpdateAbk = (id: string, patch: Partial<AbkPosition>) => {
+  const handleUpdateAbk = (
+    id: string,
+    patch: Partial<AbkPosition>,
+    options?: { syncEmployees?: boolean; basePosition?: AbkPosition }
+  ) => {
     if (!currentUser || !canEditAbk(currentUser.role)) {
       showToast('Akses ditolak: peran Anda hanya memiliki izin baca pada Peta Jabatan & ABK.');
       return;
     }
-    const existing = state.abkPositions.find((p) => p.id === id);
+    const existing = state.abkPositions.find((p) => p.id === id) || options?.basePosition;
     if (!existing) return;
     if (scopedUnit && !isUnitAllowed(currentUser, existing.unitName)) {
       showToast(`Akses ditolak: Anda hanya dapat mengubah ABK milik ${scopedUnit}.`);
       return;
     }
-    const safePatch = scopedUnit ? { ...patch, unitName: scopedUnit } : patch;
+    const safePatch: Partial<AbkPosition> = scopedUnit
+      ? { ...patch, unitName: scopedUnit, unitId: existing.unitId, cluster: existing.cluster }
+      : patch;
+    const nextPos: AbkPosition = { ...existing, ...safePatch };
+    const existsInState = state.abkPositions.some((p) => p.id === id);
+
+    const jabatanChanged =
+      typeof safePatch.jabatan === 'string' &&
+      safePatch.jabatan.trim() !== '' &&
+      normalizeJabatan(safePatch.jabatan) !== normalizeJabatan(existing.jabatan);
+
+    if (jabatanChanged) {
+      const targetUnitNorm = nextPos.unitName.trim().toLowerCase();
+      const targetJabNorm = normalizeJabatan(nextPos.jabatan);
+      const conflict = state.abkPositions.find(
+        (p) =>
+          p.id !== id &&
+          p.unitName.trim().toLowerCase() === targetUnitNorm &&
+          normalizeJabatan(p.jabatan) === targetJabNorm
+      );
+      if (conflict) {
+        showToast(
+          `Jabatan "${nextPos.jabatan}" di ${nextPos.unitName} sudah ada di Peta Jabatan.`
+        );
+        return;
+      }
+    }
+
+    const renameResult =
+      jabatanChanged && options?.syncEmployees
+        ? applyJabatanRenameToEmployees(
+            state.employees,
+            existing.unitName,
+            existing.jabatan,
+            safePatch.jabatan!
+          )
+        : { employees: state.employees, updated: [] };
+
+    setState((prev) => {
+      const nextPositions = existsInState
+        ? prev.abkPositions.map((p) => (p.id === id ? nextPos : p))
+        : [...prev.abkPositions, nextPos];
+      const nextEmps =
+        jabatanChanged && options?.syncEmployees
+          ? applyJabatanRenameToEmployees(
+              prev.employees,
+              existing.unitName,
+              existing.jabatan,
+              safePatch.jabatan!
+            ).employees
+          : prev.employees;
+      return {
+        ...prev,
+        abkPositions: nextPositions,
+        employees: nextEmps,
+        activityLogs: jabatanChanged
+          ? appendLog(
+              prev,
+              'Peta Jabatan & ABK',
+              'Ubah Formasi Jabatan',
+              `${existing.unitName}: "${existing.jabatan}" → "${nextPos.jabatan}"${
+                renameResult.updated.length > 0
+                  ? ` (${renameResult.updated.length} pegawai disinkronkan)`
+                  : ''
+              }`
+            )
+          : prev.activityLogs,
+      };
+    });
+
+    if (isCloud) {
+      const jobs: Promise<unknown>[] = [upsertAbkToCloud(nextPos)];
+      if (renameResult.updated.length > 0) {
+        jobs.push(
+          upsertEmployeesBatchToCloud(renameResult.updated).then(() =>
+            syncPublicSummaryToCloud(renameResult.employees)
+          )
+        );
+      }
+      void Promise.all(jobs).catch(reportCloudError);
+    }
+
+    if (jabatanChanged) {
+      showToast(
+        renameResult.updated.length > 0
+          ? `Jabatan "${nextPos.jabatan}" disimpan & disinkronkan ke ${renameResult.updated.length} pegawai di Master Data.`
+          : `Formasi jabatan "${nextPos.jabatan}" pada Peta Jabatan & ABK berhasil diperbarui.`
+      );
+    }
+  };
+
+  const handleAddAbk = (pos: AbkPosition) => {
+    if (!currentUser || !canEditAbk(currentUser.role)) {
+      showToast('Akses ditolak: peran Anda hanya memiliki izin baca pada Peta Jabatan & ABK.');
+      return;
+    }
+    if (scopedUnit && !isUnitAllowed(currentUser, pos.unitName)) {
+      showToast(`Akses ditolak: Anda hanya dapat menambah formasi milik ${scopedUnit}.`);
+      return;
+    }
+    const duplicate = state.abkPositions.find(
+      (p) =>
+        p.unitName.trim().toLowerCase() === pos.unitName.trim().toLowerCase() &&
+        normalizeJabatan(p.jabatan) === normalizeJabatan(pos.jabatan)
+    );
+    if (duplicate) {
+      showToast(`Formasi "${pos.jabatan}" di ${pos.unitName} sudah tersedia di Peta Jabatan.`);
+      return;
+    }
     setState((prev) => ({
       ...prev,
-      abkPositions: prev.abkPositions.map((p) => (p.id === id ? { ...p, ...safePatch } : p)),
+      abkPositions: [...prev.abkPositions, pos],
+      activityLogs: appendLog(
+        prev,
+        'Peta Jabatan & ABK',
+        'Tambah Formasi Jabatan',
+        `${pos.unitName} · ${pos.jabatan} (KL ${pos.kelasJabatan}, ABK ${pos.standarAbk})`
+      ),
     }));
-    if (isCloud && existing) {
-      void upsertAbkToCloud({ ...existing, ...safePatch }).catch(reportCloudError);
+    if (isCloud) {
+      void upsertAbkToCloud(pos).catch(reportCloudError);
     }
+    showToast(`Formasi "${pos.jabatan}" berhasil ditambahkan ke Peta Jabatan & ABK.`);
   };
 
   const handleImportAbk = (positions: AbkPosition[], sheetName: string) => {
@@ -578,6 +958,63 @@ export default function App() {
         currentUser.role === 'super_admin'
       ).catch(reportCloudError);
     }
+  };
+
+  const handleMergeAnjabAbk = (items: AnjabPreviewItem[], sourceSummary: string) => {
+    if (!currentUser || !canEditAbk(currentUser.role)) {
+      showToast('Akses ditolak: peran Anda tidak diizinkan mengimpor data ABK.');
+      return;
+    }
+    const scopedItems = scopedUnit
+      ? items.map((it) => ({ ...it, unitName: scopedUnit }))
+      : items;
+    const { touchedPositions } = mergeAnjabItemsIntoAbk(state.abkPositions, scopedItems);
+    if (touchedPositions.length === 0) {
+      showToast('Tidak ada formasi valid yang dipilih untuk disimpan.');
+      return;
+    }
+    const extractedEntries = scopedItems
+      .filter(
+        (it) =>
+          it.include &&
+          it.extractedTasks &&
+          it.extractedTasks.length > 0 &&
+          (it.timeUnit === 'MENIT' || it.timeUnit === 'JAM')
+      )
+      .map((it) => ({
+        unitName: it.unitName,
+        namaJabatan: it.namaJabatan,
+        kelasJabatan: it.kelasJabatan,
+        timeUnit: it.timeUnit as 'MENIT' | 'JAM',
+        tasks: it.extractedTasks!,
+        sourceFileName: it.sourceFileName,
+        ikhtisarJabatan: it.extractedIkhtisar,
+        kodeJabatan: it.extractedKodeJabatan,
+      }));
+    const savedWorksheets = saveExtractedWorksheetsBatch(extractedEntries);
+    setState((prev) => {
+      const next = mergeAnjabItemsIntoAbk(prev.abkPositions, scopedItems);
+      return {
+        ...prev,
+        abkPositions: next.positions,
+        activityLogs: appendLog(
+          prev,
+          'Peta Jabatan & ABK',
+          'Impor Adaptif Anjab-ABK',
+          `${next.touchedPositions.length} formasi disinkronkan (${sourceSummary})${
+            savedWorksheets > 0 ? ` · ${savedWorksheets} lembar kerja 17 butir tersimpan` : ''
+          }.`
+        ),
+      };
+    });
+    if (isCloud) {
+      void upsertAbkBatchToCloud(touchedPositions).catch(reportCloudError);
+    }
+    showToast(
+      savedWorksheets > 0
+        ? `${touchedPositions.length} formasi & ${savedWorksheets} lembar kerja 17 butir berhasil disimpan ke Peta Jabatan.`
+        : `${touchedPositions.length} formasi Anjab-ABK berhasil disimpan & disinkronkan ke Peta Jabatan.`
+    );
   };
 
   const handleProposeSppt = (rec: SpptRecommendation) => {
@@ -758,19 +1195,31 @@ export default function App() {
       };
     });
     const updatedEmp = nextEmployees.find((e) => e.id === rec.employeeId);
-    setState((prev) => ({
-      ...prev,
-      mutasiRecords: prev.mutasiRecords.map((m) => (m.id === id ? updatedMutasi : m)),
-      employees: nextEmployees,
-      activityLogs: appendLog(
-        prev,
-        'Layanan ASN (Mutasi)',
-        'Terbitkan SK & Sinkron',
-        `${rec.namaPegawai} ditempatkan di ${rec.unitTujuan} (${rec.nomorSk}).`
-      ),
-    }));
+    const { added: addedAbk } = reconcileAbkPositionsWithEmployees(
+      state.abkPositions,
+      nextEmployees,
+      UNITS
+    );
+    setState((prev) => {
+      const abkRec = reconcileAbkPositionsWithEmployees(prev.abkPositions, nextEmployees, UNITS);
+      return {
+        ...prev,
+        mutasiRecords: prev.mutasiRecords.map((m) => (m.id === id ? updatedMutasi : m)),
+        employees: nextEmployees,
+        abkPositions: abkRec.positions,
+        activityLogs: appendLog(
+          prev,
+          'Layanan ASN (Mutasi)',
+          'Terbitkan SK & Sinkron',
+          `${rec.namaPegawai} ditempatkan di ${rec.unitTujuan} (${rec.nomorSk}).`
+        ),
+      };
+    });
     if (isCloud) {
-      const jobs: Promise<unknown>[] = [upsertMutasiToCloud(updatedMutasi)];
+      const jobs: Promise<unknown>[] = [
+        upsertMutasiToCloud(updatedMutasi),
+        ...addedAbk.map((pos) => upsertAbkToCloud(pos)),
+      ];
       if (updatedEmp) {
         jobs.push(upsertEmployeeToCloud(updatedEmp));
         jobs.push(syncPublicSummaryToCloud(nextEmployees));
@@ -1013,7 +1462,9 @@ export default function App() {
                 showToast(
                   mode === 'cloud'
                     ? `Selamat datang, ${user.nama}. Sinkronisasi Cloud aktif.`
-                    : `Selamat datang, ${user.nama} (Mode Demo Lokal).`
+                    : user.assignedUnit && user.assignedUnit !== 'ALL'
+                      ? `Selamat datang, ${user.nama} (${user.assignedUnit}).`
+                      : `Selamat datang, ${user.nama}.`
                 );
               }}
             />
@@ -1034,6 +1485,9 @@ export default function App() {
             setAuthMode('local');
             cloudInitializedRef.current = null;
             setCloudInitialized(null);
+            loadedCloudColsRef.current = new Set();
+            setCloudCollectionsReady(false);
+            cloudSyncAttemptedRef.current = '';
             setCurrentUser(null);
             showToast('Anda telah keluar ke Portal Publik.');
           }}
@@ -1053,6 +1507,7 @@ export default function App() {
             <MasterPegawaiView
               key={`${pegawaiInitialSearch}-${scopedUnit || 'ALL'}`}
               employees={scopedState.employees}
+              abkPositions={scopedState.abkPositions}
               settings={state.settings}
               cutOffDate={cutOffDate}
               userRole={currentUser.role}
@@ -1064,25 +1519,33 @@ export default function App() {
               onDeleteAllEmployees={handleDeleteAllEmployees}
               onBulkSppt={handleBulkSppt}
               onImportEmployees={handleImportEmployees}
+              onNavigate={handleNavigate}
               onToast={showToast}
             />
           )}
           {activeSection === 'abk' && canAccessSection(currentUser.role, 'abk') && (
             <AbkRenbutView
+              key={`${abkInitialSearch}-${scopedUnit || 'ALL'}`}
               abkPositions={scopedState.abkPositions}
               employees={scopedState.employees}
+              settings={state.settings}
               cutOffDate={cutOffDate}
               readOnly={!canEditAbk(currentUser.role)}
               assignedUnit={scopedUnit}
+              initialSearch={abkInitialSearch}
+              onAddAbk={handleAddAbk}
               onUpdateAbk={handleUpdateAbk}
               onImportAbk={handleImportAbk}
+              onMergeImportAbk={handleMergeAnjabAbk}
               onProposeSppt={handleProposeSppt}
+              onNavigate={handleNavigate}
               onToast={showToast}
             />
           )}
           {activeSection === 'layanan' && canAccessSection(currentUser.role, 'layanan') && (
             <LayananAsnView
               employees={scopedState.employees}
+              abkPositions={scopedState.abkPositions}
               cutiRecords={scopedState.cutiRecords}
               mutasiRecords={scopedState.mutasiRecords}
               kpLogs={scopedState.kpLogs}
@@ -1110,7 +1573,7 @@ export default function App() {
           )}
           {activeSection === 'pengaturan' && canAccessSection(currentUser.role, 'pengaturan') && (
             <PengaturanCmsView
-              state={state}
+              state={syncedState}
               currentUser={currentUser}
               cloudMode={isCloud}
               cloudInitialized={cloudInitialized}
@@ -1154,17 +1617,31 @@ export default function App() {
               onAddGallery={handleAddGallery}
               onDeleteGallery={handleDeleteGallery}
               onRestoreState={(next) => {
-                setState(next);
+                const linked = reconcileStateWithMasterEmployees({
+                  employees: next.employees,
+                  cutiRecords: next.cutiRecords,
+                  mutasiRecords: next.mutasiRecords,
+                  kpLogs: next.kpLogs,
+                  kgbRecords: next.kgbRecords,
+                });
+                const cleanNext: AppState = {
+                  ...next,
+                  cutiRecords: linked.cutiRecords,
+                  mutasiRecords: linked.mutasiRecords,
+                  kpLogs: linked.kpLogs,
+                  kgbRecords: linked.kgbRecords,
+                };
+                setState(cleanNext);
                 if (isCloud && currentUser.role === 'super_admin') {
-                  void pushFullStateToCloud(next, true)
+                  void pushFullStateToCloud(cleanNext, true)
                     .then(() => {
                       cloudInitializedRef.current = true;
                       setCloudInitialized(true);
-                      showToast('Database lokal & cloud berhasil dipulihkan.');
+                      showToast('Database lokal & cloud berhasil dipulihkan dan disinkronkan.');
                     })
                     .catch(reportCloudError);
                 } else {
-                  showToast('Database berhasil dipulihkan.');
+                  showToast('Database berhasil dipulihkan dan disinkronkan.');
                 }
               }}
               onResetState={() => {
@@ -1175,11 +1652,11 @@ export default function App() {
                     .then(() => {
                       cloudInitializedRef.current = true;
                       setCloudInitialized(true);
-                      showToast('Data lokal & cloud dikembalikan ke kondisi awal standar.');
+                      showToast('Basis data lokal & cloud telah dipulihkan ke data acuan instansi.');
                     })
                     .catch(reportCloudError);
                 } else {
-                  showToast('Data dikembalikan ke kondisi awal standar.');
+                  showToast('Basis data telah dipulihkan ke data acuan instansi.');
                 }
               }}
               onToast={showToast}

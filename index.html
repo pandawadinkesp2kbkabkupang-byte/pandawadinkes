@@ -32,9 +32,112 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <style>
+      html, body {
+        background-color: #f8fafc;
+        margin: 0;
+      }
+    </style>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-teal-700/20 selection:text-teal-900">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (function () {
+        window.__PANDAWA_MOUNTED__ = false;
+        var RETRY_KEY = 'pandawa_boot_retry';
+        var timer = null;
+
+        function hasRetried() {
+          try {
+            if (window.sessionStorage && window.sessionStorage.getItem(RETRY_KEY) === '1') {
+              return true;
+            }
+          } catch (e) {}
+          try {
+            return new URL(window.location.href).searchParams.has('_cb');
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function markRetried() {
+          try {
+            if (window.sessionStorage) window.sessionStorage.setItem(RETRY_KEY, '1');
+          } catch (e) {}
+        }
+
+        function reloadFresh() {
+          try {
+            var u = new URL(window.location.href);
+            u.searchParams.set('_cb', String(Date.now()));
+            window.location.replace(u.toString());
+          } catch (e) {
+            window.location.reload();
+          }
+        }
+
+        function renderRecoveryCard() {
+          var root = document.getElementById('root');
+          if (!root || window.__PANDAWA_MOUNTED__ || root.childElementCount > 0) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;font-family:\'Plus Jakarta Sans\',system-ui,sans-serif;color:#0f172a;">' +
+            '<div style="max-width:420px;width:100%;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 10px 25px -5px rgba(15,23,42,0.08);text-align:center;">' +
+            '<div style="width:44px;height:44px;border-radius:12px;background:#f0fdfa;border:1px solid #99f6e4;color:#0f766e;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;margin-bottom:12px;">P</div>' +
+            '<h2 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#0f172a;">PANDAWA Perlu Dimuat Ulang</h2>' +
+            '<p style="margin:0 0 18px;font-size:13px;line-height:1.5;color:#475569;">Koneksi modul antarmuka sempat terputus atau menggunakan cache lama. Klik tombol di bawah untuk memuat ulang versi terbaru.</p>' +
+            '<button id="pandawa-hard-reload" type="button" style="cursor:pointer;background:#0f766e;color:#ffffff;border:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600;font-family:inherit;">Muat Ulang Aplikasi</button>' +
+            '</div>' +
+            '</div>';
+          var btn = document.getElementById('pandawa-hard-reload');
+          if (btn) {
+            btn.onclick = function () {
+              try {
+                if (window.sessionStorage) {
+                  window.sessionStorage.removeItem(RETRY_KEY);
+                  window.sessionStorage.removeItem('pandawa_preload_retry');
+                }
+              } catch (e) {}
+              reloadFresh();
+            };
+          }
+        }
+
+        function recoverBoot() {
+          if (window.__PANDAWA_MOUNTED__) return;
+          if (!hasRetried()) {
+            markRetried();
+            reloadFresh();
+            return;
+          }
+          renderRecoveryCard();
+        }
+
+        function onPreMountErr() {
+          if (!window.__PANDAWA_MOUNTED__) recoverBoot();
+        }
+
+        window.__pandawaBootRecover = recoverBoot;
+        window.addEventListener('error', onPreMountErr);
+        window.addEventListener('unhandledrejection', onPreMountErr);
+        timer = window.setTimeout(function () {
+          if (!window.__PANDAWA_MOUNTED__) recoverBoot();
+        }, 8000);
+
+        window.__pandawaBootCleanup = function () {
+          if (timer) {
+            window.clearTimeout(timer);
+            timer = null;
+          }
+          window.removeEventListener('error', onPreMountErr);
+          window.removeEventListener('unhandledrejection', onPreMountErr);
+        };
+      })();
+    </script>
+    <script
+      id="pandawa-entry-script"
+      type="module"
+      src="/src/main.tsx"
+      onerror="window.__pandawaBootRecover && window.__pandawaBootRecover()"
+    ></script>
   </body>
 </html>

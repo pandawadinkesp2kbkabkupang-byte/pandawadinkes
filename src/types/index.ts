@@ -29,6 +29,60 @@ export interface UnitWork {
   headName?: string;
 }
 
+export type DocumentCategory =
+  | 'SK KGB'
+  | 'Izin/Tugas Belajar'
+  | 'Surat Cuti'
+  | 'SK Pangkat'
+  | 'STR/SIP'
+  | 'Lainnya';
+
+export interface DocumentScanResult {
+  jenisDokumen: string;
+  kategoriTerdeteksi: DocumentCategory;
+  nomorSurat: string;
+  tanggalSurat: string;
+  tmtBerlaku: string;
+  periodeBerakhir: string;
+  namaTertera: string;
+  nipTertera: string;
+  gajiLamaTertera?: number;
+  gajiBaruTertera?: number;
+  ringkasanValidator: string;
+  statusKecocokan: 'Cocok' | 'Perlu Verifikasi' | 'Tidak Sesuai';
+  catatanKecocokan: string;
+  poinValidasi: string[];
+  saranPembaruan?: {
+    tmtKgbTerakhir?: string;
+    gajiPokok?: number;
+    tubelMulai?: string;
+    tubelSelesai?: string;
+    tmtPangkatTerakhir?: string;
+    golRuang?: string;
+    pangkat?: string;
+    strBerlakuSampai?: string;
+    keterangan?: string;
+  };
+  scannedAt: string;
+}
+
+export interface SupportingDocument {
+  id: string;
+  namaBerkas: string;
+  mimeType: string;
+  ukuranByte: number;
+  kategoriDokumen: DocumentCategory;
+  tanggalUnggah: string;
+  /** Tautan berkas di Google Drive (siap integrasi API Drive & tautan manual) */
+  driveWebViewLink?: string;
+  /** ID berkas di Google Drive */
+  driveFileId?: string;
+  /** Pratinjau mini terkompresi untuk foto agar tetap tampil di menu Lihat */
+  previewThumbDataUrl?: string;
+  /** Hasil pembacaan mesin scan otomatis untuk validator */
+  scanResult?: DocumentScanResult;
+}
+
 export interface Employee {
   id: string;
   /** 1. No (computed or stored sequence) */
@@ -41,6 +95,10 @@ export interface Employee {
   jenisKelamin: 'L' | 'P';
   /** 5. NIP / NIPPPK / Kode */
   nip: string;
+  /** 5b. NIK (16 digit) */
+  nik?: string;
+  /** 5c. NPWP */
+  npwp?: string;
   /** 6. Pangkat */
   pangkat: string;
   /** 7. Gol.Ruang */
@@ -81,6 +139,10 @@ export interface Employee {
   gajiPokok: number;
   /** Optional phone */
   telepon: string;
+  /** Tautan folder Google Drive pribadi pegawai untuk arsip berkas & foto */
+  driveFolderUrl?: string;
+  /** Daftar berkas bukti dukung (SK KGB, Izin Belajar, Cuti, dll.) & hasil scan validator */
+  dokumenPendukung?: SupportingDocument[];
 }
 
 export interface AbkPosition {
@@ -93,6 +155,84 @@ export interface AbkPosition {
   standarAbk: number; // K
   kuotaKemenkes: number;
   usulanFormasi: number;
+}
+
+export type AnjabTimeUnitMode = 'MENIT' | 'JAM';
+
+export interface AnjabTaskRow {
+  id: string;
+  uraian: string;
+  hasilKerja: string;
+  jumlahHasil: number;
+  waktuPenyelesaian: number;
+  keterangan?: string;
+}
+
+/**
+ * Struktur Resmi 17 Butir Informasi Jabatan (PermenPAN-RB No. 1 Tahun 2020)
+ * terintegrasi dengan perhitungan ABK (JAM / 1.250 atau MENIT / 75.000).
+ */
+export interface AnjabWorksheetData {
+  /** 1.0 Nama Jabatan */
+  namaJabatan: string;
+  /** 2.0 Kode Jabatan */
+  kodeJabatan: string;
+  /** 3.0 Unit Kerja */
+  unitKerja: {
+    jptUtama: string;
+    jptMadya: string;
+    jptPratama: string;
+    administrator: string;
+    pengawas: string;
+    pelaksana: string;
+  };
+  /** 4.0 Ikhtisar Jabatan */
+  ikhtisarJabatan: string;
+  /** 5.0 Kualifikasi Jabatan */
+  kualifikasiJabatan: {
+    pendidikanFormal: string;
+    pendidikanPelatihan: string;
+    pengalamanKerja: string;
+  };
+  /** 6.0 Tugas Pokok & Beban Kerja */
+  timeUnitMode: AnjabTimeUnitMode;
+  wke: number; // 1250 (JAM) atau 75000 (MENIT)
+  tugasPokok: AnjabTaskRow[];
+  /** 7.0 Hasil Kerja */
+  hasilKerjaRingkasan: string;
+  /** 8.0 Bahan Kerja */
+  bahanKerja: string;
+  /** 9.0 Perangkat Kerja */
+  perangkatKerja: string;
+  /** 10.0 Tanggung Jawab */
+  tanggungJawab: string;
+  /** 11.0 Wewenang */
+  wewenang: string;
+  /** 12.0 Korelasi Jabatan */
+  korelasiJabatan: string;
+  /** 13.0 Kondisi Lingkungan Kerja */
+  kondisiLingkunganKerja: string;
+  /** 14.0 Risiko Bahaya */
+  risikoBahaya: string;
+  /** 15.0 Syarat Jabatan */
+  syaratJabatan: {
+    keterampilanKerja: string;
+    bakatKerja: string;
+    temperamenKerja: string;
+    minatKerja: string;
+    upayaFisik: string;
+    kondisiFisik: string;
+    fungsiPekerjaan: string;
+  };
+  /** 16.0 Prestasi Kerja yang Diharapkan */
+  prestasiKerja: string;
+  /** 17.0 Kelas Jabatan */
+  kelasJabatan: number;
+  /** Metadata sumber dokumen */
+  sourceFileName?: string;
+  sourceKind?: 'json_resmi' | 'excel_impor' | 'template_standar' | 'custom';
+  updatedAt?: string;
+  isCustomSaved?: boolean;
 }
 
 export interface CutiRecord {

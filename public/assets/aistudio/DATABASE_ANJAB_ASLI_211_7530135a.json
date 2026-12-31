@@ -1,0 +1,2810 @@
+{
+  "Kepala UPTD Puskesmas Fatukanutu": {
+    "jabatan": "Kepala UPTD Puskesmas Fatukanutu",
+    "unit_sumber": "ANALISA JABATAN DAN ANALISA KEBUTUHAN PUSKESMAS 2026",
+    "iktisar": "Memimpin UPTD  dan melaksanakan kegiatan teknis operasional diwilayah kerjanya dalam memberikan layanan kesehatan bagi masyarakat di wilayah kerja nya",
+    "pendidikan": "S-1 (Strata-Satu)",
+    "pengalaman": "-",
+    "kelas_jabatan": "9",
+    "satuan_default": "JAM",
+    "total_desimal": 0.8096,
+    "abk_bulat": 1,
+    "tugas": [
+      {
+        "no": 1,
+        "uraian": "Mengoordinasikan dan mengendalikan semua kegiatan penyelenggaraan layanan di UPTD Perlindungan Perempuan dan Anak Kelas B",
+        "hasil": "Dokumen",
+        "jumlah": 2.0,
+        "waktu": 121.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 2,
+        "uraian": "Menyusun Program Kerja UPTD Perlindungan Perempuan dan Anak Kelas B",
+        "hasil": "Dokumen",
+        "jumlah": 20.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 3,
+        "uraian": "Menyusun Rekomendasi hasil pengelolaan kasus",
+        "hasil": "Dokumen",
+        "jumlah": 8.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      }
+    ]
+  },
+  "Penata Kependudukan dan Keluarga Berencana Madya": {
+    "jabatan": "Penata Kependudukan dan Keluarga Berencana Madya",
+    "unit_sumber": "1.JF DI BAWAH KADINKESP2KB",
+    "iktisar": "menyiapkan, mengkaji, merumuskan kebijakan, analisis, evaluasi data dan informasi kependudukan dan keluarga berencana untuk kepentingan pengolahan data dan informasi kependudukan, keluarga berencana, kesehatan reproduksi, keluarga sejahtera dan pemberdayaan keluarga sesuai dengan prosedur dan ketentuan yang berlaku sebagai bahan untuk penyajian data dan informasi kependudukan yang akurat.",
+    "pendidikan": "0.0576",
+    "pengalaman": "-",
+    "kelas_jabatan": "11",
+    "satuan_default": "JAM",
+    "total_desimal": 1.3248,
+    "abk_bulat": 1,
+    "tugas": [
+      {
+        "no": 1,
+        "uraian": "Melakukan advokasi kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 2,
+        "uraian": "Melakukan uji publik panduan pelaksanaan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 3,
+        "uraian": "Memvalidasi rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 4,
+        "uraian": "Melakukan analisis dan penilaian segmentasi wilayah pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 5,
+        "uraian": "Melakukan monitoring penyelenggaraan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 6,
+        "uraian": "Melakukan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 7,
+        "uraian": "Memvalidasi hasil monitoring dan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 8,
+        "uraian": "Melakukan validasi terkait penambahan atau penghapusan wilayah administratif dalam pelaksanaan program pembangunan keluarga, kependudukan, dan keluarga berencana",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 9,
+        "uraian": "Melakukan uji petik rancangan instrumen indeks pembangunan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 10,
+        "uraian": "Menganalisis data parameter perencanaan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 11,
+        "uraian": "Menganalisis rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana pemerintah daerah;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 12,
+        "uraian": "Menganalisis kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana nasional dan daerah;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 13,
+        "uraian": "Menelaah sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 14,
+        "uraian": "Memvalidasi sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 15,
+        "uraian": "Mengevaluasi sistem kerja sama pendidikan kependudukan/keluarga/Keluarga Berencana dan Kesehatan Reproduksi berencana jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 16,
+        "uraian": "Melakukan analisis ketersediaan data sarana penunjang pelayanan KB;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 17,
+        "uraian": "Mengevaluasi fasilitasi terhadap pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 18,
+        "uraian": "Mengevaluasi kesiapan fasilitas kesehatan dalam memberikan pelayanan Keluarga Berencana",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 19,
+        "uraian": "Menelaah isu pembangunan keluarga, kependudukan, atau keluarga berencana di media luar jaringan dan dalam jaringan;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 20,
+        "uraian": "Melakukan bimbingan teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 21,
+        "uraian": "Melakukan fasilitasi teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 22,
+        "uraian": "Melakukan advokasi pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 23,
+        "uraian": "Menelaah kerjasama kemitraan Program pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 72.0,
+        "wke": 1250.0
+      }
+    ]
+  },
+  "JF Penata Kependudukan dan Keluarga Berencana pertama": {
+    "jabatan": "JF Penata Kependudukan dan Keluarga Berencana pertama",
+    "unit_sumber": "7.BIDANG KB, KETAHANAN DAN KESEJAHTERAAN",
+    "iktisar": "Memimpin dan melaksanakan penyusunan analisis, evaluasi data dan informasi kependudukan dan keluarga berencana untuk kepentingan pengolahan data dan informasi kependudukan, keluarga berencana, kesehatan reproduksi, keluarga sejahtera dan pemberdayaan keluarga sesuai dengan prosedur dan ketentuan yang berlaku sebagai bahan untuk penyajian data dan informasi kependudukan yang akurat.",
+    "pendidikan": "0.022",
+    "pengalaman": "-",
+    "kelas_jabatan": "8",
+    "satuan_default": "JAM",
+    "total_desimal": 1.6324,
+    "abk_bulat": 2,
+    "tugas": [
+      {
+        "no": 1,
+        "uraian": "Menyusun rumusan substansi teknis pengaturan alternatif pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Rumusan Substansi",
+        "jumlah": 1.0,
+        "waktu": 121.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 2,
+        "uraian": "Menyusun rekomendasi substansi teknis pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Rekomendasi Substansi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 3,
+        "uraian": "Melakukan advokasi kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Kebijakan Teknis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 4,
+        "uraian": "Menyusun konsep panduan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Kebijakan Teknis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 5,
+        "uraian": "Menyusun instrumen uji publik panduan pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 38.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 6,
+        "uraian": "Melakukan uji publik panduan pelaksanaan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 38.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 7,
+        "uraian": "Menyusun rencana aksi pelaksanaan peta jalan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 8,
+        "uraian": "Memvalidasi rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 9,
+        "uraian": "Menyusun kebutuhan program pembangunan keluarga, kependudukan, dan keluarga berencana melalui Dana Alokasi Khusus Fisik dan Bantuan Operasional Keluarga Berencana;",
+        "hasil": "Data Kebutuhan",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 10,
+        "uraian": "Menyusun Rencana Aksi Pencapaian Kinerja pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 11,
+        "uraian": "Melakukan analisis dan penilaian segmentasi wilayah pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 12,
+        "uraian": "Melakukan analisis pemanfaatan data program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 13,
+        "uraian": "Melakukan monitoring penyelenggaraan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Monitoring",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 14,
+        "uraian": "Melakukan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 15,
+        "uraian": "Memvalidasi hasil monitoring dan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Monev",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 16,
+        "uraian": "Melakukan validasi terkait penambahan atau penghapusan wilayah administratif dalam pelaksanaan program pembangunan keluarga, kependudukan, dan keluarga berencana",
+        "hasil": "Laporan Validasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 17,
+        "uraian": "Menyusun materi pembinaan ketahanan keluarga balita dan anak, remaja, keluarga remaja, lansia, keluarga lansia atau pemberdayaan ekonomi keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 18,
+        "uraian": "Melakukan uji petik rancangan instrumen indeks pembangunan keluarga;",
+        "hasil": "Laporan Uji Petik",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 19,
+        "uraian": "Menganalisis media promosi dan Komunikasi, Informasi dan Edukasi pembangunan Keluarga;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 20,
+        "uraian": "Menyusun policy brief hasil pengendalian lapangan terkait pembangunan keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 21,
+        "uraian": "Menganalisis data parameter perencanaan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 22,
+        "uraian": "Menganalisis rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana pemerintah daerah;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 23,
+        "uraian": "Menganalisis kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana nasional dan daerah;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 24,
+        "uraian": "Menyusun sistem pelaksanaan penyelarasan kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana di tingkat desa;",
+        "hasil": "Laporan Pelaksanaan",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 25,
+        "uraian": "Menyusun profil perkembangan kependudukan dan keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 26,
+        "uraian": "Menyusun rancangan kajian dampak perkembangan kependudukan dan keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 27,
+        "uraian": "Menyusun sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana jalur pendidikan formal;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 28,
+        "uraian": "Menelaah sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan",
+        "hasil": "Ringkasan Data",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 29,
+        "uraian": "Memvalidasi sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan formal;",
+        "hasil": "Laporan Validasi",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 30,
+        "uraian": "Mengevaluasi sistem kerja sama pendidikan kependudukan/keluarga/Keluarga Berencana dan Kesehatan Reproduksi berencana jalur pendidikan formal;",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 31,
+        "uraian": "Menginventarisasi bahan penyusunan materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana jalur pendidikan formal;",
+        "hasil": "Laporan Inventarisasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 32,
+        "uraian": "Menyusun materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana tingkat pendidikan perguruan tinggi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 33,
+        "uraian": "Menyusun materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana jalur pendidikan nonformal;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 34,
+        "uraian": "Menyusun desain/strategi advokasi/ Komunikasi Informasi Edukasi Keluarga Berencana Dan Kesehatan Reproduksi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 35,
+        "uraian": "Menyusun prototipe materi advokasi/ Komunikasi Informasi Edukasi Keluarga Berencana Dan Kesehatan Reproduksi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 36,
+        "uraian": "Menyusun bahan kajian pasar kontrasepsi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 37,
+        "uraian": "Menyusun rencana kebutuhan alat dan obat kontrasepsi di tingkat nasional/ provinsi/kabupaten/kota;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 38,
+        "uraian": "Menyusun rencana pendistribusian alat dan obat kontrasepsi di tingkat nasional/ provinsi/kabupaten/kota;",
+        "hasil": "Laporan Distribusi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 39,
+        "uraian": "Melakukan analisis ketersediaan data sarana penunjang pelayanan KB;",
+        "hasil": "Laporan Persediaan",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 40,
+        "uraian": "Melakukan Promosi Pelayanan Keluarga Berencana dan Kesehatan Reproduksi;",
+        "hasil": "Laporan Pelayanan",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 41,
+        "uraian": "Melakukan penggerakan dan Peningkatan Peran serta Organisasi Kemasyarakatan Tingkat Daerah Provinsi/Kabupaten/Kota dalam Pelaksanaan Pelayanan dan Pembinaan Kesertaan Keluarga Berencana;",
+        "hasil": "Laporan Pelayanan",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 42,
+        "uraian": "Menyusun strategi fasilitasi pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana dan fasilitas pelayanan Keluarga Berencana bergerak;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 43,
+        "uraian": "Mengevaluasi fasilitasi terhadap pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana;",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 44,
+        "uraian": "Menyusun mekanisme pembinaan program Keluarga Berencana wilayah khusus;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 45,
+        "uraian": "Menyusun mekanisme pembinaan program Keluarga Berencana peningkatan kesertaan Keluarga Berencana Pria;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 46,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi berbasis keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 47,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi berbasis institusi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 48,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi kelompok resiko tinggi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 49,
+        "uraian": "Menyusun kajian kualitas pelayanan Keluarga Berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 50,
+        "uraian": "Mengevaluasi kesiapan fasilitas kesehatan dalam memberikan pelayanan Keluarga Berencana",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 51,
+        "uraian": "Menyusun rencana perluasan akses pelayanan Keluarga Berencana dan Kesehatan Reproduksi",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 52,
+        "uraian": "Menelaah isu pembangunan keluarga, kependudukan, atau keluarga berencana di media luar jaringan dan dalam jaringan;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 53,
+        "uraian": "Menyusun sistem pengembangan kompetensi Penyuluh Keluarga Berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 54,
+        "uraian": "Menyusun mekanisme operasional penggerakan lini lapangan;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 55,
+        "uraian": "Menyusun sistem pengembangan Institusi Masyarakat Pedesaan atau Perkotaan;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 56,
+        "uraian": "Melakukan bimbingan teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 57,
+        "uraian": "Melakukan fasilitasi teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Fasilitasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 58,
+        "uraian": "Melakukan advokasi pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 59,
+        "uraian": "Menyusun sistem kerja sama dengan lembaga swadaya masyarakat, organisasi masyarakat dan organisasi lainnya terkait program kependudukan, keluarga berencana dan pembangunan keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 60,
+        "uraian": "Menyusun sistem kerja sama dengan swasta terkait program kependudukan, keluarga berencana dan pembangunan keluarga; dan",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 61,
+        "uraian": "Menelaah kerjasama kemitraan Program pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      }
+    ]
+  },
+  "Penata Kependudukan dan Keluarga Berencana Muda": {
+    "jabatan": "Penata Kependudukan dan Keluarga Berencana Muda",
+    "unit_sumber": "7.BIDANG KB, KETAHANAN DAN KESEJAHTERAAN",
+    "iktisar": "Memimpin dan melaksanakan penyusunan analisis, evaluasi data dan informasi kependudukan dan keluarga berencana untuk kepentingan pengolahan data dan informasi kependudukan, keluarga berencana, kesehatan reproduksi, keluarga sejahtera dan pemberdayaan keluarga sesuai dengan prosedur dan ketentuan yang berlaku sebagai bahan untuk penyajian data dan informasi kependudukan yang akurat.",
+    "pendidikan": "0.0192",
+    "pengalaman": "-",
+    "kelas_jabatan": "9",
+    "satuan_default": "JAM",
+    "total_desimal": 1.1712,
+    "abk_bulat": 1,
+    "tugas": [
+      {
+        "no": 1,
+        "uraian": "Menyusun rumusan substansi teknis pengaturan alternatif pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 2,
+        "uraian": "Menyusun rekomendasi substansi teknis pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 3,
+        "uraian": "Melakukan advokasi kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 4,
+        "uraian": "Menyusun konsep panduan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 5,
+        "uraian": "Menyusun instrumen uji publik panduan pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 6,
+        "uraian": "Melakukan uji publik panduan pelaksanaan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 7,
+        "uraian": "Menyusun rencana aksi pelaksanaan peta jalan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 8,
+        "uraian": "Memvalidasi rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 9,
+        "uraian": "Menyusun kebutuhan program pembangunan keluarga, kependudukan, dan keluarga berencana melalui Dana Alokasi Khusus Fisik dan Bantuan Operasional Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 10,
+        "uraian": "Menyusun Rencana Aksi Pencapaian Kinerja pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 11,
+        "uraian": "Melakukan analisis dan penilaian segmentasi wilayah pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 12,
+        "uraian": "Melakukan analisis pemanfaatan data program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 13,
+        "uraian": "Melakukan monitoring penyelenggaraan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 14,
+        "uraian": "Melakukan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 15,
+        "uraian": "Memvalidasi hasil monitoring dan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 16,
+        "uraian": "Melakukan validasi terkait penambahan atau penghapusan wilayah administratif dalam pelaksanaan program pembangunan keluarga, kependudukan, dan keluarga berencana",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 17,
+        "uraian": "Menyusun materi pembinaan ketahanan keluarga balita dan anak, remaja, keluarga remaja, lansia, keluarga lansia atau pemberdayaan ekonomi keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 18,
+        "uraian": "Melakukan uji petik rancangan instrumen indeks pembangunan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 19,
+        "uraian": "Menganalisis media promosi dan Komunikasi, Informasi dan Edukasi pembangunan Keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 20,
+        "uraian": "Menyusun policy brief hasil pengendalian lapangan terkait pembangunan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 21,
+        "uraian": "Menganalisis data parameter perencanaan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 22,
+        "uraian": "Menganalisis rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana pemerintah daerah;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 23,
+        "uraian": "Menganalisis kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana nasional dan daerah;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 24,
+        "uraian": "Menyusun sistem pelaksanaan penyelarasan kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana di tingkat desa;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 25,
+        "uraian": "Menyusun profil perkembangan kependudukan dan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 26,
+        "uraian": "Menyusun rancangan kajian dampak perkembangan kependudukan dan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 27,
+        "uraian": "Menyusun sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 28,
+        "uraian": "Menelaah sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 29,
+        "uraian": "Memvalidasi sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 30,
+        "uraian": "Mengevaluasi sistem kerja sama pendidikan kependudukan/keluarga/Keluarga Berencana dan Kesehatan Reproduksi berencana jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 31,
+        "uraian": "Menginventarisasi bahan penyusunan materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 32,
+        "uraian": "Menyusun materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana tingkat pendidikan perguruan tinggi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 33,
+        "uraian": "Menyusun materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana jalur pendidikan nonformal;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 34,
+        "uraian": "Menyusun desain/strategi advokasi/ Komunikasi Informasi Edukasi Keluarga Berencana Dan Kesehatan Reproduksi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 35,
+        "uraian": "Menyusun prototipe materi advokasi/ Komunikasi Informasi Edukasi Keluarga Berencana Dan Kesehatan Reproduksi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 36,
+        "uraian": "Menyusun bahan kajian pasar kontrasepsi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 37,
+        "uraian": "Menyusun rencana kebutuhan alat dan obat kontrasepsi di tingkat nasional/ provinsi/kabupaten/kota;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 38,
+        "uraian": "Menyusun rencana pendistribusian alat dan obat kontrasepsi di tingkat nasional/ provinsi/kabupaten/kota;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 39,
+        "uraian": "Melakukan analisis ketersediaan data sarana penunjang pelayanan KB;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 40,
+        "uraian": "Melakukan Promosi Pelayanan Keluarga Berencana dan Kesehatan Reproduksi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 41,
+        "uraian": "Melakukan penggerakan dan Peningkatan Peran serta Organisasi Kemasyarakatan Tingkat Daerah Provinsi/Kabupaten/Kota dalam Pelaksanaan Pelayanan dan Pembinaan Kesertaan Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 42,
+        "uraian": "Menyusun strategi fasilitasi pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana dan fasilitas pelayanan Keluarga Berencana bergerak;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 43,
+        "uraian": "Mengevaluasi fasilitasi terhadap pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 44,
+        "uraian": "Menyusun mekanisme pembinaan program Keluarga Berencana wilayah khusus;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 45,
+        "uraian": "Menyusun mekanisme pembinaan program Keluarga Berencana peningkatan kesertaan Keluarga Berencana Pria;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 46,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi berbasis keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 47,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi berbasis institusi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 48,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi kelompok resiko tinggi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 49,
+        "uraian": "Menyusun kajian kualitas pelayanan Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 50,
+        "uraian": "Mengevaluasi kesiapan fasilitas kesehatan dalam memberikan pelayanan Keluarga Berencana",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 51,
+        "uraian": "Menyusun rencana perluasan akses pelayanan Keluarga Berencana dan Kesehatan Reproduksi",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 52,
+        "uraian": "Menelaah isu pembangunan keluarga, kependudukan, atau keluarga berencana di media luar jaringan dan dalam jaringan;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 53,
+        "uraian": "Menyusun sistem pengembangan kompetensi Penyuluh Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 54,
+        "uraian": "Menyusun mekanisme operasional penggerakan lini lapangan;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 55,
+        "uraian": "Menyusun sistem pengembangan Institusi Masyarakat Pedesaan atau Perkotaan;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 56,
+        "uraian": "Melakukan bimbingan teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 57,
+        "uraian": "Melakukan fasilitasi teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 58,
+        "uraian": "Melakukan advokasi pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 59,
+        "uraian": "Menyusun sistem kerja sama dengan lembaga swadaya masyarakat, organisasi masyarakat dan organisasi lainnya terkait program kependudukan, keluarga berencana dan pembangunan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 60,
+        "uraian": "Menyusun sistem kerja sama dengan swasta terkait program kependudukan, keluarga berencana dan pembangunan keluarga; dan",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 61,
+        "uraian": "Menelaah kerjasama kemitraan Program pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 24.0,
+        "wke": 1250.0
+      }
+    ]
+  },
+  "JF Penata Kependudukan dan Keluarga Berencana pertama (8. BIDANG PENGENDALIAN PENDUDUK, PENYULUHAN DAN PENGGERAKAN)": {
+    "jabatan": "JF Penata Kependudukan dan Keluarga Berencana pertama",
+    "unit_sumber": "8. BIDANG PENGENDALIAN PENDUDUK, PENYULUHAN DAN PENGGERAKAN",
+    "iktisar": "Memimpin dan melaksanakan penyusunan analisis, evaluasi data dan informasi kependudukan dan keluarga berencana untuk kepentingan pengolahan data dan informasi kependudukan, keluarga berencana, kesehatan reproduksi, keluarga sejahtera dan pemberdayaan keluarga sesuai dengan prosedur dan ketentuan yang berlaku sebagai bahan untuk penyajian data dan informasi kependudukan yang akurat.",
+    "pendidikan": "Laporan",
+    "pengalaman": "-",
+    "kelas_jabatan": "8",
+    "satuan_default": "JAM",
+    "total_desimal": 1.6324,
+    "abk_bulat": 2,
+    "tugas": [
+      {
+        "no": 1,
+        "uraian": "Menyusun rumusan substansi teknis pengaturan alternatif pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Rumusan Substansi",
+        "jumlah": 1.0,
+        "waktu": 121.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 2,
+        "uraian": "Menyusun rekomendasi substansi teknis pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Rekomendasi Substansi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 3,
+        "uraian": "Melakukan advokasi kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Kebijakan Teknis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 4,
+        "uraian": "Menyusun konsep panduan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Kebijakan Teknis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 5,
+        "uraian": "Menyusun instrumen uji publik panduan pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 38.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 6,
+        "uraian": "Melakukan uji publik panduan pelaksanaan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 38.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 7,
+        "uraian": "Menyusun rencana aksi pelaksanaan peta jalan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 8,
+        "uraian": "Memvalidasi rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 9,
+        "uraian": "Menyusun kebutuhan program pembangunan keluarga, kependudukan, dan keluarga berencana melalui Dana Alokasi Khusus Fisik dan Bantuan Operasional Keluarga Berencana;",
+        "hasil": "Data Kebutuhan",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 10,
+        "uraian": "Menyusun Rencana Aksi Pencapaian Kinerja pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 11,
+        "uraian": "Melakukan analisis dan penilaian segmentasi wilayah pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 12,
+        "uraian": "Melakukan analisis pemanfaatan data program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 13,
+        "uraian": "Melakukan monitoring penyelenggaraan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Monitoring",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 14,
+        "uraian": "Melakukan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 15,
+        "uraian": "Memvalidasi hasil monitoring dan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Monev",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 16,
+        "uraian": "Melakukan validasi terkait penambahan atau penghapusan wilayah administratif dalam pelaksanaan program pembangunan keluarga, kependudukan, dan keluarga berencana",
+        "hasil": "Laporan Validasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 17,
+        "uraian": "Menyusun materi pembinaan ketahanan keluarga balita dan anak, remaja, keluarga remaja, lansia, keluarga lansia atau pemberdayaan ekonomi keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 18,
+        "uraian": "Melakukan uji petik rancangan instrumen indeks pembangunan keluarga;",
+        "hasil": "Laporan Uji Petik",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 19,
+        "uraian": "Menganalisis media promosi dan Komunikasi, Informasi dan Edukasi pembangunan Keluarga;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 20,
+        "uraian": "Menyusun policy brief hasil pengendalian lapangan terkait pembangunan keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 21,
+        "uraian": "Menganalisis data parameter perencanaan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 22,
+        "uraian": "Menganalisis rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana pemerintah daerah;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 23,
+        "uraian": "Menganalisis kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana nasional dan daerah;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 24,
+        "uraian": "Menyusun sistem pelaksanaan penyelarasan kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana di tingkat desa;",
+        "hasil": "Laporan Pelaksanaan",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 25,
+        "uraian": "Menyusun profil perkembangan kependudukan dan keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 26,
+        "uraian": "Menyusun rancangan kajian dampak perkembangan kependudukan dan keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 27,
+        "uraian": "Menyusun sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana jalur pendidikan formal;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 28,
+        "uraian": "Menelaah sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan",
+        "hasil": "Ringkasan Data",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 29,
+        "uraian": "Memvalidasi sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan formal;",
+        "hasil": "Laporan Validasi",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 30,
+        "uraian": "Mengevaluasi sistem kerja sama pendidikan kependudukan/keluarga/Keluarga Berencana dan Kesehatan Reproduksi berencana jalur pendidikan formal;",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 31,
+        "uraian": "Menginventarisasi bahan penyusunan materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana jalur pendidikan formal;",
+        "hasil": "Laporan Inventarisasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 32,
+        "uraian": "Menyusun materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana tingkat pendidikan perguruan tinggi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 33,
+        "uraian": "Menyusun materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana jalur pendidikan nonformal;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 34,
+        "uraian": "Menyusun desain/strategi advokasi/ Komunikasi Informasi Edukasi Keluarga Berencana Dan Kesehatan Reproduksi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 35,
+        "uraian": "Menyusun prototipe materi advokasi/ Komunikasi Informasi Edukasi Keluarga Berencana Dan Kesehatan Reproduksi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 36,
+        "uraian": "Menyusun bahan kajian pasar kontrasepsi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 37,
+        "uraian": "Menyusun rencana kebutuhan alat dan obat kontrasepsi di tingkat nasional/ provinsi/kabupaten/kota;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 38,
+        "uraian": "Menyusun rencana pendistribusian alat dan obat kontrasepsi di tingkat nasional/ provinsi/kabupaten/kota;",
+        "hasil": "Laporan Distribusi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 39,
+        "uraian": "Melakukan analisis ketersediaan data sarana penunjang pelayanan KB;",
+        "hasil": "Laporan Persediaan",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 40,
+        "uraian": "Melakukan Promosi Pelayanan Keluarga Berencana dan Kesehatan Reproduksi;",
+        "hasil": "Laporan Pelayanan",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 41,
+        "uraian": "Melakukan penggerakan dan Peningkatan Peran serta Organisasi Kemasyarakatan Tingkat Daerah Provinsi/Kabupaten/Kota dalam Pelaksanaan Pelayanan dan Pembinaan Kesertaan Keluarga Berencana;",
+        "hasil": "Laporan Pelayanan",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 42,
+        "uraian": "Menyusun strategi fasilitasi pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana dan fasilitas pelayanan Keluarga Berencana bergerak;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 43,
+        "uraian": "Mengevaluasi fasilitasi terhadap pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana;",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 44,
+        "uraian": "Menyusun mekanisme pembinaan program Keluarga Berencana wilayah khusus;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 45,
+        "uraian": "Menyusun mekanisme pembinaan program Keluarga Berencana peningkatan kesertaan Keluarga Berencana Pria;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 46,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi berbasis keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 47,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi berbasis institusi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 48,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi kelompok resiko tinggi;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 49,
+        "uraian": "Menyusun kajian kualitas pelayanan Keluarga Berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 50,
+        "uraian": "Mengevaluasi kesiapan fasilitas kesehatan dalam memberikan pelayanan Keluarga Berencana",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 51,
+        "uraian": "Menyusun rencana perluasan akses pelayanan Keluarga Berencana dan Kesehatan Reproduksi",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 52,
+        "uraian": "Menelaah isu pembangunan keluarga, kependudukan, atau keluarga berencana di media luar jaringan dan dalam jaringan;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 53,
+        "uraian": "Menyusun sistem pengembangan kompetensi Penyuluh Keluarga Berencana;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 54,
+        "uraian": "Menyusun mekanisme operasional penggerakan lini lapangan;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 55,
+        "uraian": "Menyusun sistem pengembangan Institusi Masyarakat Pedesaan atau Perkotaan;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 56,
+        "uraian": "Melakukan bimbingan teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Evaluasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 57,
+        "uraian": "Melakukan fasilitasi teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Fasilitasi",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 58,
+        "uraian": "Melakukan advokasi pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan Analisis",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 59,
+        "uraian": "Menyusun sistem kerja sama dengan lembaga swadaya masyarakat, organisasi masyarakat dan organisasi lainnya terkait program kependudukan, keluarga berencana dan pembangunan keluarga;",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 60,
+        "uraian": "Menyusun sistem kerja sama dengan swasta terkait program kependudukan, keluarga berencana dan pembangunan keluarga; dan",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 61,
+        "uraian": "Menelaah kerjasama kemitraan Program pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Ringkasan Data",
+        "jumlah": 1.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      }
+    ]
+  },
+  "Penata Kependudukan dan Keluarga Berencana Muda (8. BIDANG PENGENDALIAN PENDUDUK, PENYULUHAN DAN PENGGERAKAN)": {
+    "jabatan": "Penata Kependudukan dan Keluarga Berencana Muda",
+    "unit_sumber": "8. BIDANG PENGENDALIAN PENDUDUK, PENYULUHAN DAN PENGGERAKAN",
+    "iktisar": "Memimpin dan melaksanakan penyusunan analisis, evaluasi data dan informasi kependudukan dan keluarga berencana untuk kepentingan pengolahan data dan informasi kependudukan, keluarga berencana, kesehatan reproduksi, keluarga sejahtera dan pemberdayaan keluarga sesuai dengan prosedur dan ketentuan yang berlaku sebagai bahan untuk penyajian data dan informasi kependudukan yang akurat.",
+    "pendidikan": "0",
+    "pengalaman": "-",
+    "kelas_jabatan": "9",
+    "satuan_default": "JAM",
+    "total_desimal": 2.448,
+    "abk_bulat": 2,
+    "tugas": [
+      {
+        "no": 1,
+        "uraian": "Menyusun rumusan substansi teknis pengaturan alternatif pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 2,
+        "uraian": "Menyusun rekomendasi substansi teknis pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 3,
+        "uraian": "Melakukan advokasi kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 4,
+        "uraian": "Menyusun konsep panduan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 5,
+        "uraian": "Menyusun instrumen uji publik panduan pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 6,
+        "uraian": "Melakukan uji publik panduan pelaksanaan pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Dokumen",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 7,
+        "uraian": "Menyusun rencana aksi pelaksanaan peta jalan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 8,
+        "uraian": "Memvalidasi rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 9,
+        "uraian": "Menyusun kebutuhan program pembangunan keluarga, kependudukan, dan keluarga berencana melalui Dana Alokasi Khusus Fisik dan Bantuan Operasional Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 10,
+        "uraian": "Menyusun Rencana Aksi Pencapaian Kinerja pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 11,
+        "uraian": "Melakukan analisis dan penilaian segmentasi wilayah pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 12,
+        "uraian": "Melakukan analisis pemanfaatan data program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 13,
+        "uraian": "Melakukan monitoring penyelenggaraan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 14,
+        "uraian": "Melakukan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 15,
+        "uraian": "Memvalidasi hasil monitoring dan evaluasi penyelenggaraan program pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 16,
+        "uraian": "Melakukan validasi terkait penambahan atau penghapusan wilayah administratif dalam pelaksanaan program pembangunan keluarga, kependudukan, dan keluarga berencana",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 17,
+        "uraian": "Menyusun materi pembinaan ketahanan keluarga balita dan anak, remaja, keluarga remaja, lansia, keluarga lansia atau pemberdayaan ekonomi keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 18,
+        "uraian": "Melakukan uji petik rancangan instrumen indeks pembangunan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 19,
+        "uraian": "Menganalisis media promosi dan Komunikasi, Informasi dan Edukasi pembangunan Keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 20,
+        "uraian": "Menyusun policy brief hasil pengendalian lapangan terkait pembangunan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 21,
+        "uraian": "Menganalisis data parameter perencanaan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 22,
+        "uraian": "Menganalisis rencana kerja program pembangunan keluarga, kependudukan, atau keluarga berencana pemerintah daerah;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 23,
+        "uraian": "Menganalisis kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana nasional dan daerah;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 24,
+        "uraian": "Menyusun sistem pelaksanaan penyelarasan kebijakan pembangunan keluarga, kependudukan, atau keluarga berencana di tingkat desa;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 25,
+        "uraian": "Menyusun profil perkembangan kependudukan dan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 26,
+        "uraian": "Menyusun rancangan kajian dampak perkembangan kependudukan dan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 27,
+        "uraian": "Menyusun sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 28,
+        "uraian": "Menelaah sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 29,
+        "uraian": "Memvalidasi sistem kerja sama pendidikan kependudukan/keluarga/keluarga berencana melalui jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 30,
+        "uraian": "Mengevaluasi sistem kerja sama pendidikan kependudukan/keluarga/Keluarga Berencana dan Kesehatan Reproduksi berencana jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 31,
+        "uraian": "Menginventarisasi bahan penyusunan materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana jalur pendidikan formal;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 32,
+        "uraian": "Menyusun materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana tingkat pendidikan perguruan tinggi;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 33,
+        "uraian": "Menyusun materi pendidikan pembangunan keluarga, kependudukan, atau keluarga berencana jalur pendidikan nonformal;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 34,
+        "uraian": "Menyusun desain/strategi advokasi/ Komunikasi Informasi Edukasi Keluarga Berencana Dan Kesehatan Reproduksi;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 35,
+        "uraian": "Menyusun prototipe materi advokasi/ Komunikasi Informasi Edukasi Keluarga Berencana Dan Kesehatan Reproduksi;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 36,
+        "uraian": "Menyusun bahan kajian pasar kontrasepsi;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 37,
+        "uraian": "Menyusun rencana kebutuhan alat dan obat kontrasepsi di tingkat nasional/ provinsi/kabupaten/kota;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 38,
+        "uraian": "Menyusun rencana pendistribusian alat dan obat kontrasepsi di tingkat nasional/ provinsi/kabupaten/kota;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 39,
+        "uraian": "Melakukan analisis ketersediaan data sarana penunjang pelayanan KB;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 40,
+        "uraian": "Melakukan Promosi Pelayanan Keluarga Berencana dan Kesehatan Reproduksi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 41,
+        "uraian": "Melakukan penggerakan dan Peningkatan Peran serta Organisasi Kemasyarakatan Tingkat Daerah Provinsi/Kabupaten/Kota dalam Pelaksanaan Pelayanan dan Pembinaan Kesertaan Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 42,
+        "uraian": "Menyusun strategi fasilitasi pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana dan fasilitas pelayanan Keluarga Berencana bergerak;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 43,
+        "uraian": "Mengevaluasi fasilitasi terhadap pelayanan Keluarga Berencana di fasilitas kesehatan, jaringan dan jejaring serta tempat pelayanan Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 44,
+        "uraian": "Menyusun mekanisme pembinaan program Keluarga Berencana wilayah khusus;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 45,
+        "uraian": "Menyusun mekanisme pembinaan program Keluarga Berencana peningkatan kesertaan Keluarga Berencana Pria;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 46,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi berbasis keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 47,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi berbasis institusi;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 48,
+        "uraian": "Menyusun mekanisme pembinaan kesehatan reproduksi kelompok resiko tinggi;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 49,
+        "uraian": "Menyusun kajian kualitas pelayanan Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 50,
+        "uraian": "Mengevaluasi kesiapan fasilitas kesehatan dalam memberikan pelayanan Keluarga Berencana",
+        "hasil": "Laporan",
+        "jumlah": 26.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 51,
+        "uraian": "Menyusun rencana perluasan akses pelayanan Keluarga Berencana dan Kesehatan Reproduksi",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 52,
+        "uraian": "Menelaah isu pembangunan keluarga, kependudukan, atau keluarga berencana di media luar jaringan dan dalam jaringan;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 53,
+        "uraian": "Menyusun sistem pengembangan kompetensi Penyuluh Keluarga Berencana;",
+        "hasil": "Laporan",
+        "jumlah": 1.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 54,
+        "uraian": "Menyusun mekanisme operasional penggerakan lini lapangan;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 55,
+        "uraian": "Menyusun sistem pengembangan Institusi Masyarakat Pedesaan atau Perkotaan;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 56,
+        "uraian": "Melakukan bimbingan teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 26.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 57,
+        "uraian": "Melakukan fasilitasi teknis pelaksanaan kebijakan teknis pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 58,
+        "uraian": "Melakukan advokasi pengaturan pembangunan keluarga, kependudukan, atau keluarga berencana;",
+        "hasil": "Laporan",
+        "jumlah": 10.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 59,
+        "uraian": "Menyusun sistem kerja sama dengan lembaga swadaya masyarakat, organisasi masyarakat dan organisasi lainnya terkait program kependudukan, keluarga berencana dan pembangunan keluarga;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 60,
+        "uraian": "Menyusun sistem kerja sama dengan swasta terkait program kependudukan, keluarga berencana dan pembangunan keluarga; dan",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 61,
+        "uraian": "Menelaah kerjasama kemitraan Program pembangunan keluarga, kependudukan, atau keluarga berencana",
+        "hasil": "Laporan",
+        "jumlah": 12.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      }
+    ]
+  },
+  "Ahli Pertama Statistisi": {
+    "jabatan": "Ahli Pertama Statistisi",
+    "unit_sumber": "8. BIDANG PENGENDALIAN PENDUDUK, PENYULUHAN DAN PENGGERAKAN",
+    "iktisar": "Melaksanakan Kegiatan merancang, mengumpulkan, menganalisa, mentabulasikan dan menyusun laporan.",
+    "pendidikan": "S-1 (Strata-Satu) Kesehatan, statistik, Administrasi",
+    "pengalaman": "-",
+    "kelas_jabatan": "8",
+    "satuan_default": "JAM",
+    "total_desimal": 1.7562,
+    "abk_bulat": 2,
+    "tugas": [
+      {
+        "no": 1,
+        "uraian": "Menyusun kuesioner kertas untuk pengumpulan Data;",
+        "hasil": "Dokumen",
+        "jumlah": 0.0,
+        "waktu": 121.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 2,
+        "uraian": "Menyusun program entri Data dengan validasi;",
+        "hasil": "Dokumen",
+        "jumlah": 10.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 3,
+        "uraian": "Menyusun kuesioner elektronik untukpengumpulan Data;",
+        "hasil": "Dokumen",
+        "jumlah": 4.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 4,
+        "uraian": "Melaksanakan analisa data dan informasi keluarga sesuai dengan ketentuan sebagai bahan pengambilan keputusan",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 27.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 5,
+        "uraian": "Menyusun instrumen pemilihan sampel;",
+        "hasil": "Laporan",
+        "jumlah": 10.0,
+        "waktu": 38.5,
+        "wke": 1250.0
+      },
+      {
+        "no": 6,
+        "uraian": "Membangun sistem pengumpulan Data administratif;",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 38.5,
+        "wke": 1251.0
+      },
+      {
+        "no": 7,
+        "uraian": "Mengelola kerangka sampel unit usaha;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1252.0
+      },
+      {
+        "no": 8,
+        "uraian": "Menyusun daftar alokasi petugas, instrumen,dan perlengkapan pengumpulan Data;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1253.0
+      },
+      {
+        "no": 9,
+        "uraian": "Mengelola Data petugas lapangan;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1254.0
+      },
+      {
+        "no": 10,
+        "uraian": "Melakukan pemutakhiran batas-batas, legenda,dan objek pada peta wilayah yang kompleks;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1255.0
+      },
+      {
+        "no": 11,
+        "uraian": "Melakukan digitasi batas-batas wilayah petapada media komputer;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1256.0
+      },
+      {
+        "no": 12,
+        "uraian": "Melakukan pengumpulan Data sekunder padainstitusi",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 38.5,
+        "wke": 1257.0
+      },
+      {
+        "no": 13,
+        "uraian": "Melakukan pengumpulan Data kuantitatifmenggunakan kuesioner kertas;",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 38.5,
+        "wke": 1258.0
+      },
+      {
+        "no": 14,
+        "uraian": "Melakukan validasi Data hasil entri;",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 38.5,
+        "wke": 1259.0
+      },
+      {
+        "no": 15,
+        "uraian": "Melakukan validasi Data hasil scanning atau data capture;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1260.0
+      },
+      {
+        "no": 16,
+        "uraian": "Melakukan pengelolaan dokumen hasilpengumpulan Data;",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 38.5,
+        "wke": 1261.0
+      },
+      {
+        "no": 17,
+        "uraian": "Melakukan proses integrasi raw data hasil kegiatan pengumpulan Data;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1262.0
+      },
+      {
+        "no": 18,
+        "uraian": "Menyusun tabulasi indikator Statistik sederhana menggunakan program",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 38.5,
+        "wke": 1263.0
+      },
+      {
+        "no": 19,
+        "uraian": "Melakukan proses finalisasi raw data menjadiData mikro;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1264.0
+      },
+      {
+        "no": 20,
+        "uraian": "Menyusun outline dan template buku publikasi Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1265.0
+      },
+      {
+        "no": 21,
+        "uraian": "Menyusun outline dan template naskah ringkasan eksekutif atau berita resmi Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1266.0
+      },
+      {
+        "no": 22,
+        "uraian": "Menyusun outline dan template leaflet, poster,peta tematik, infografis, atau video grafis Kegiatan Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 12.0,
+        "waktu": 38.5,
+        "wke": 1267.0
+      },
+      {
+        "no": 23,
+        "uraian": "Menyusun analisis Data Statistik deskriptif tingkat lanjutan",
+        "hasil": "Laporan",
+        "jumlah": 12.0,
+        "waktu": 38.5,
+        "wke": 1268.0
+      },
+      {
+        "no": 24,
+        "uraian": "Menyusun analisis Data Statistik inferensi tingkat dasar;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1269.0
+      },
+      {
+        "no": 25,
+        "uraian": "Menyusun materi metodologi Kegiatan Statistik pada bahan publikasi Statistik",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1270.0
+      },
+      {
+        "no": 26,
+        "uraian": "Menyusun buku publikasi hasil Kegiatan Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1271.0
+      },
+      {
+        "no": 27,
+        "uraian": "Menyusun ringkasan eksekutif atau berita resmi Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1272.0
+      },
+      {
+        "no": 28,
+        "uraian": "Menyusun leaflet, poster, peta tematik, atau infografis hasil Kegiatan Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1273.0
+      },
+      {
+        "no": 29,
+        "uraian": "Mengelola dokumentasi produk publikasi hasil Kegiatan Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1274.0
+      },
+      {
+        "no": 30,
+        "uraian": "Melakukan pelayanan diseminasi Statistik kepada pengguna Data;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1275.0
+      },
+      {
+        "no": 31,
+        "uraian": "Melakukan pemutakhiran metadata indicator Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1276.0
+      },
+      {
+        "no": 32,
+        "uraian": "Melakukan pemutakhiran metadata variable Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1277.0
+      },
+      {
+        "no": 33,
+        "uraian": "Melakukan pemutakhiran metadata Kegiatan Statistik; dan",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1278.0
+      },
+      {
+        "no": 34,
+        "uraian": "Melakukan pemutakhiran katalog produk diseminasi Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 38.5,
+        "wke": 1277.0
+      }
+    ]
+  },
+  "Ahli Pertama Statistisi (8. BIDANG PENGENDALIAN PENDUDUK, PENYULUHAN DAN PENGGERAKAN)": {
+    "jabatan": "Ahli Pertama Statistisi",
+    "unit_sumber": "8. BIDANG PENGENDALIAN PENDUDUK, PENYULUHAN DAN PENGGERAKAN",
+    "iktisar": "Melaksanakan Kegiatan merancang, mengumpulkan, menganalisa, mentabulasikan dan menyusun laporan.",
+    "pendidikan": "S-1 (Strata-Satu) Kesehatan, Administrasi, Statistik",
+    "pengalaman": "2",
+    "kelas_jabatan": "9",
+    "satuan_default": "JAM",
+    "total_desimal": 1.6704,
+    "abk_bulat": 2,
+    "tugas": [
+      {
+        "no": 1,
+        "uraian": "Menyusun kuesioner kertas untuk pengumpulan Data;",
+        "hasil": "Dokumen",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 2,
+        "uraian": "Menyusun program entri Data dengan validasi;",
+        "hasil": "Dokumen",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 3,
+        "uraian": "Menyusun kuesioner elektronik untukpengumpulan Data;",
+        "hasil": "Dokumen",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 4,
+        "uraian": "Melaksanakan analisa data dan informasi keluarga sesuai dengan ketentuan sebagai bahan pengambilan keputusan",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 5,
+        "uraian": "Menyusun instrumen pemilihan sampel;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 6,
+        "uraian": "Membangun sistem pengumpulan Data administratif;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 7,
+        "uraian": "Mengelola kerangka sampel unit usaha;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 8,
+        "uraian": "Menyusun daftar alokasi petugas, instrumen,dan perlengkapan pengumpulan Data;",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 9,
+        "uraian": "Mengelola Data petugas lapangan;",
+        "hasil": "Laporan",
+        "jumlah": 12.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 10,
+        "uraian": "Melakukan pemutakhiran batas-batas, legenda,dan objek pada peta wilayah yang kompleks;",
+        "hasil": "Laporan",
+        "jumlah": 3.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 11,
+        "uraian": "Melakukan digitasi batas-batas wilayah petapada media komputer;",
+        "hasil": "Laporan",
+        "jumlah": 3.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 12,
+        "uraian": "Melakukan pengumpulan Data sekunder padainstitusi",
+        "hasil": "Laporan",
+        "jumlah": 12.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 13,
+        "uraian": "Melakukan pengumpulan Data kuantitatifmenggunakan kuesioner kertas;",
+        "hasil": "Laporan",
+        "jumlah": 12.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 14,
+        "uraian": "Melakukan validasi Data hasil entri;",
+        "hasil": "Laporan",
+        "jumlah": 12.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 15,
+        "uraian": "Melakukan validasi Data hasil scanning atau data capture;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 16,
+        "uraian": "Melakukan pengelolaan dokumen hasilpengumpulan Data;",
+        "hasil": "Laporan",
+        "jumlah": 2.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 17,
+        "uraian": "Melakukan proses integrasi raw data hasil kegiatan pengumpulan Data;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 18,
+        "uraian": "Menyusun tabulasi indikator Statistik sederhana menggunakan program",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 19,
+        "uraian": "Melakukan proses finalisasi raw data menjadiData mikro;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 20,
+        "uraian": "Menyusun outline dan template buku publikasi Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 21,
+        "uraian": "Menyusun outline dan template naskah ringkasan eksekutif atau berita resmi Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 22,
+        "uraian": "Menyusun outline dan template leaflet, poster,peta tematik, infografis, atau video grafis Kegiatan Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 23,
+        "uraian": "Menyusun analisis Data Statistik deskriptif tingkat lanjutan",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 24,
+        "uraian": "Menyusun analisis Data Statistik inferensi tingkat dasar;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 25,
+        "uraian": "Menyusun materi metodologi Kegiatan Statistik pada bahan publikasi Statistik",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 26,
+        "uraian": "Menyusun buku publikasi hasil Kegiatan Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 27,
+        "uraian": "Menyusun ringkasan eksekutif atau berita resmi Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 28,
+        "uraian": "Menyusun leaflet, poster, peta tematik, atau infografis hasil Kegiatan Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 29,
+        "uraian": "Mengelola dokumentasi produk publikasi hasil Kegiatan Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 30,
+        "uraian": "Melakukan pelayanan diseminasi Statistik kepada pengguna Data;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 31,
+        "uraian": "Melakukan pemutakhiran metadata indicator Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 32,
+        "uraian": "Melakukan pemutakhiran metadata variable Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 33,
+        "uraian": "Melakukan pemutakhiran metadata Kegiatan Statistik; dan",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      },
+      {
+        "no": 34,
+        "uraian": "Melakukan pemutakhiran katalog produk diseminasi Statistik;",
+        "hasil": "Laporan",
+        "jumlah": 0.0,
+        "waktu": 36.0,
+        "wke": 1250.0
+      }
+    ]
+  }
+}

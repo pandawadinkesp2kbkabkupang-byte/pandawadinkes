@@ -1,34 +1,188 @@
-import { AppState } from '../types';
+import { AbkPosition, AppState, ArticleItem, Employee, GalleryItem, UserAccount } from '../types';
 import { createSeedState } from '../data/seed';
+import { reconcileStateWithMasterEmployees } from './masterSync';
 
 const STORAGE_KEY = 'pandawa_dinkesp2kb_state_v2';
 const AUTO_BACKUP_KEY = 'pandawa_dinkesp2kb_autobackup_v2';
+
+const asStr = (v: unknown, fallback = ''): string =>
+  typeof v === 'string' ? v : v === null || v === undefined ? fallback : String(v);
+
+export function normalizeStoredEmployee(raw: unknown, idx = 0): Employee | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const e = raw as Partial<Employee>;
+  const validStatus =
+    e.statusKepegawaian && ['PNS', 'CPNS', 'PPPK', 'Non-ASN'].includes(e.statusKepegawaian)
+      ? e.statusKepegawaian
+      : 'PNS';
+  return {
+    id: asStr(e.id).trim() || `emp-local-${idx + 1}`,
+    no: Number.isFinite(Number(e.no)) ? Number(e.no) : idx + 1,
+    nama: asStr(e.nama, 'Tanpa Nama') || 'Tanpa Nama',
+    tanggalLahir: asStr(e.tanggalLahir),
+    jenisKelamin: e.jenisKelamin === 'P' ? 'P' : 'L',
+    nip: asStr(e.nip),
+    nik: asStr(e.nik),
+    npwp: asStr(e.npwp),
+    pangkat: asStr(e.pangkat),
+    golRuang: asStr(e.golRuang),
+    jabatan: asStr(e.jabatan),
+    pendidikan: asStr(e.pendidikan),
+    jurusan: asStr(e.jurusan),
+    tmtCpns: asStr(e.tmtCpns),
+    tubelMulai: asStr(e.tubelMulai),
+    tubelSelesai: asStr(e.tubelSelesai),
+    spptTanggal: asStr(e.spptTanggal),
+    spptAsal: asStr(e.spptAsal),
+    tempatBertugas: asStr(e.tempatBertugas),
+    keterangan: asStr(e.keterangan),
+    statusKepegawaian: validStatus,
+    bupAge: e.bupAge === 60 ? 60 : 58,
+    tmtKgbTerakhir: asStr(e.tmtKgbTerakhir),
+    tmtPangkatTerakhir: asStr(e.tmtPangkatTerakhir),
+    strBerlakuSampai: asStr(e.strBerlakuSampai),
+    kontrakBerakhir: asStr(e.kontrakBerakhir),
+    gajiPokok: Number.isFinite(Number(e.gajiPokok)) ? Number(e.gajiPokok) : 0,
+    telepon: asStr(e.telepon),
+    ...(typeof e.driveFolderUrl === 'string' && e.driveFolderUrl ? { driveFolderUrl: e.driveFolderUrl } : {}),
+    ...(Array.isArray(e.dokumenPendukung) ? { dokumenPendukung: e.dokumenPendukung } : {}),
+  };
+}
+
+function normalizeEmployeeList(raw: unknown): Employee[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item, idx) => normalizeStoredEmployee(item, idx))
+    .filter((item): item is Employee => item !== null);
+}
+
+function normalizeAbkList(raw: unknown, fallback: AbkPosition[]): AbkPosition[] {
+  if (!Array.isArray(raw) || raw.length === 0) return fallback;
+  const list = raw
+    .filter((item): item is Partial<AbkPosition> => Boolean(item && typeof item === 'object'))
+    .map((p, idx) => ({
+      id: asStr(p.id).trim() || `abk-local-${idx + 1}`,
+      unitId: asStr(p.unitId),
+      unitName: asStr(p.unitName),
+      cluster:
+        p.cluster && ['DINKES', 'LABKESDA', 'PUSKESMAS'].includes(p.cluster)
+          ? p.cluster
+          : ('PUSKESMAS' as const),
+      jabatan: asStr(p.jabatan),
+      kelasJabatan: Number.isFinite(Number(p.kelasJabatan)) ? Number(p.kelasJabatan) : 7,
+      standarAbk: Number.isFinite(Number(p.standarAbk)) ? Number(p.standarAbk) : 0,
+      kuotaKemenkes: Number.isFinite(Number(p.kuotaKemenkes)) ? Number(p.kuotaKemenkes) : 0,
+      usulanFormasi: Number.isFinite(Number(p.usulanFormasi)) ? Number(p.usulanFormasi) : 0,
+    }));
+  return list.length > 0 ? list : fallback;
+}
+
+function normalizeArticlesList(raw: unknown, fallback: ArticleItem[]): ArticleItem[] {
+  if (!Array.isArray(raw)) return fallback;
+  return raw
+    .filter((item): item is Partial<ArticleItem> => Boolean(item && typeof item === 'object'))
+    .map((a, idx) => ({
+      id: asStr(a.id).trim() || `art-local-${idx + 1}`,
+      judul: asStr(a.judul, 'Informasi Kepegawaian') || 'Informasi Kepegawaian',
+      ringkasan: asStr(a.ringkasan),
+      isi: asStr(a.isi),
+      kategori: asStr(a.kategori),
+      tanggal: asStr(a.tanggal),
+      penulis: asStr(a.penulis),
+      gambar: asStr(a.gambar),
+    }));
+}
+
+function normalizeGalleryList(raw: unknown, fallback: GalleryItem[]): GalleryItem[] {
+  if (!Array.isArray(raw)) return fallback;
+  return raw
+    .filter((item): item is Partial<GalleryItem> => Boolean(item && typeof item === 'object'))
+    .map((g, idx) => ({
+      id: asStr(g.id).trim() || `gal-local-${idx + 1}`,
+      judul: asStr(g.judul, 'Dokumentasi') || 'Dokumentasi',
+      lokasi: asStr(g.lokasi),
+      tanggal: asStr(g.tanggal),
+      kategori: asStr(g.kategori),
+      gambar: asStr(g.gambar),
+    }));
+}
+
+function normalizeUsersList(raw: unknown, fallback: UserAccount[]): UserAccount[] {
+  if (!Array.isArray(raw) || raw.length === 0) return fallback;
+  const list = raw
+    .filter((item): item is Partial<UserAccount> => Boolean(item && typeof item === 'object'))
+    .map((u, idx) => {
+      const migrated =
+        u.username === 'superadmin' && u.nama === 'Melkisedek M. Timate, S.Kom'
+          ? { ...u, nama: 'Maryati', jabatan: 'Super Admin Kepegawaian' }
+          : u;
+      return {
+        id: asStr(migrated.id).trim() || `usr-local-${idx + 1}`,
+        username: asStr(migrated.username),
+        password: asStr(migrated.password),
+        nama: asStr(migrated.nama, 'Pengguna') || 'Pengguna',
+        nip: asStr(migrated.nip, '-'),
+        jabatan: asStr(migrated.jabatan),
+        role: migrated.role || 'admin_kepegawaian',
+        aktif: migrated.aktif !== false,
+        ...(migrated.assignedUnit ? { assignedUnit: asStr(migrated.assignedUnit) } : {}),
+      } as UserAccount;
+    });
+  return list.length > 0 ? list : fallback;
+}
 
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createSeedState();
-    const parsed = JSON.parse(raw) as Partial<AppState>;
+    const parsed = JSON.parse(raw) as Partial<AppState> | null;
+    if (!parsed || typeof parsed !== 'object') return createSeedState();
     const seed = createSeedState();
-    const rawUsers = Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users : seed.users;
-    const migratedUsers = rawUsers.map((u) =>
-      u.username === 'superadmin' && u.nama === 'Melkisedek M. Timate, S.Kom'
-        ? { ...u, nama: 'Maryati', jabatan: 'Super Admin Kepegawaian' }
-        : u
-    );
-    const rawEmployees = Array.isArray(parsed.employees) ? parsed.employees : seed.employees;
+    const migratedUsers = normalizeUsersList(parsed.users, seed.users);
+    const hasSavedEmployees = Array.isArray(parsed.employees);
+    const rawEmployees = hasSavedEmployees ? normalizeEmployeeList(parsed.employees) : seed.employees;
     const migratedEmployees = rawEmployees.map((e) =>
       e.id?.startsWith('emp-pkm-') && e.statusKepegawaian !== 'Non-ASN' && /^\d{17}$/.test(e.nip || '')
         ? { ...e, nip: `${e.nip.slice(0, 15)}0${e.nip.slice(15)}` }
         : e
     );
+    const reconciled = reconcileStateWithMasterEmployees({
+      employees: migratedEmployees,
+      cutiRecords: Array.isArray(parsed.cutiRecords)
+        ? parsed.cutiRecords
+        : hasSavedEmployees
+          ? []
+          : seed.cutiRecords,
+      mutasiRecords: Array.isArray(parsed.mutasiRecords)
+        ? parsed.mutasiRecords
+        : hasSavedEmployees
+          ? []
+          : seed.mutasiRecords,
+      kpLogs: Array.isArray(parsed.kpLogs)
+        ? parsed.kpLogs
+        : hasSavedEmployees
+          ? []
+          : seed.kpLogs,
+      kgbRecords: Array.isArray(parsed.kgbRecords)
+        ? parsed.kgbRecords
+        : hasSavedEmployees
+          ? []
+          : seed.kgbRecords,
+    });
     return {
       ...seed,
       ...parsed,
       employees: migratedEmployees,
-      abkPositions: Array.isArray(parsed.abkPositions) && parsed.abkPositions.length > 0 ? parsed.abkPositions : seed.abkPositions,
+      cutiRecords: reconciled.cutiRecords,
+      mutasiRecords: reconciled.mutasiRecords,
+      kpLogs: reconciled.kpLogs,
+      kgbRecords: reconciled.kgbRecords,
+      abkPositions: normalizeAbkList(parsed.abkPositions, seed.abkPositions),
+      articles: normalizeArticlesList(parsed.articles, seed.articles),
+      gallery: normalizeGalleryList(parsed.gallery, seed.gallery),
       users: migratedUsers,
-      settings: { ...seed.settings, ...(parsed.settings || {}) },
+      activityLogs: Array.isArray(parsed.activityLogs) ? parsed.activityLogs : seed.activityLogs,
+      settings: { ...seed.settings, ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}) },
     };
   } catch {
     return createSeedState();
@@ -72,15 +226,33 @@ export function exportJsonBackup(state: AppState): void {
 export async function parseJsonBackup(file: File): Promise<AppState> {
   const text = await file.text();
   const parsed = JSON.parse(text);
-  const candidate = parsed.data ?? parsed.snapshot ?? parsed;
-  if (!candidate || !Array.isArray(candidate.employees)) {
+  const candidate = parsed?.data ?? parsed?.snapshot ?? parsed;
+  if (!candidate || typeof candidate !== 'object' || !Array.isArray(candidate.employees)) {
     throw new Error('Format berkas JSON backup tidak valid (tidak ditemukan daftar pegawai).');
   }
   const seed = createSeedState();
+  const normalizedEmployees = normalizeEmployeeList(candidate.employees);
+  const reconciled = reconcileStateWithMasterEmployees({
+    employees: normalizedEmployees,
+    cutiRecords: Array.isArray(candidate.cutiRecords) ? candidate.cutiRecords : [],
+    mutasiRecords: Array.isArray(candidate.mutasiRecords) ? candidate.mutasiRecords : [],
+    kpLogs: Array.isArray(candidate.kpLogs) ? candidate.kpLogs : [],
+    kgbRecords: Array.isArray(candidate.kgbRecords) ? candidate.kgbRecords : [],
+  });
   return {
     ...seed,
     ...candidate,
-    settings: { ...seed.settings, ...(candidate.settings || {}) },
+    employees: normalizedEmployees,
+    cutiRecords: reconciled.cutiRecords,
+    mutasiRecords: reconciled.mutasiRecords,
+    kpLogs: reconciled.kpLogs,
+    kgbRecords: reconciled.kgbRecords,
+    abkPositions: normalizeAbkList(candidate.abkPositions, seed.abkPositions),
+    articles: normalizeArticlesList(candidate.articles, seed.articles),
+    gallery: normalizeGalleryList(candidate.gallery, seed.gallery),
+    users: normalizeUsersList(candidate.users, seed.users),
+    activityLogs: Array.isArray(candidate.activityLogs) ? candidate.activityLogs : [],
+    settings: { ...seed.settings, ...(candidate.settings && typeof candidate.settings === 'object' ? candidate.settings : {}) },
   };
 }
 

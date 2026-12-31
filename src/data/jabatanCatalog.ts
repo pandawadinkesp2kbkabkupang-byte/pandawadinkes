@@ -1,3 +1,5 @@
+import { OFFICIAL_ANJAB_JABATAN_NAMES } from './databaseAnjabAsli';
+
 /**
  * Katalog Lengkap Jenis Jabatan Resmi Dinas Kesehatan, Pengendalian Penduduk
  * dan Keluarga Berencana Kabupaten Kupang (Dinkes Induk, UPTD Labkesda, & 26 Puskesmas).
@@ -117,3 +119,30 @@ export const JABATAN_CATALOG: string[] = [
   'Pengadministrasi Perkantoran',
   'Operator Layanan Operasional',
 ];
+
+/**
+ * Menggabungkan katalog standar, seluruh nama formasi resmi dari
+ * DATABASE_ANJAB_211_UTUH.json (191 formasi Kepbup Kupang 652/KEP/HK/2025),
+ * serta nama jabatan aktif pada Master Pegawai & Peta Jabatan (tanpa duplikasi huruf besar/kecil).
+ */
+export function buildUnifiedJabatanOptions(
+  employees: ReadonlyArray<{ jabatan?: string }> = [],
+  abkPositions: ReadonlyArray<{ jabatan?: string }> = []
+): string[] {
+  const byLower = new Map<string, string>();
+  const add = (raw?: string) => {
+    const clean = (raw || '').trim();
+    if (!clean || clean === '-') return;
+    const key = clean.toLowerCase().replace(/\s+/g, ' ');
+    if (!byLower.has(key)) {
+      byLower.set(key, clean);
+    }
+  };
+
+  OFFICIAL_ANJAB_JABATAN_NAMES.forEach(add);
+  JABATAN_CATALOG.forEach(add);
+  abkPositions.forEach((p) => add(p.jabatan));
+  employees.forEach((e) => add(e.jabatan));
+
+  return Array.from(byLower.values()).sort((a, b) => a.localeCompare(b, 'id'));
+}

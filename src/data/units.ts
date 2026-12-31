@@ -145,8 +145,66 @@ export const DINKES_UNITS = UNITS.filter((u) => u.cluster === 'DINKES');
 export const NON_DINKES_UNITS = UNITS.filter((u) => u.cluster !== 'DINKES');
 export const PUSKESMAS_UNITS = UNITS.filter((u) => u.cluster === 'PUSKESMAS');
 
+export interface ExtraUnitOption {
+  id: string;
+  name: string;
+  cluster: 'DINKES';
+  aliases: string[];
+}
+
+/**
+ * Opsi induk/pimpinan tambahan untuk dropdown & pemetaan otomatis dokumen Anjab-ABK
+ * tanpa mengubah struktur baku 36 Unit Kerja resmi.
+ */
+export const EXTRA_DINKES_UNIT_OPTIONS: ExtraUnitOption[] = [
+  {
+    id: 'dk-induk',
+    name: 'Dinas Kesehatan',
+    cluster: 'DINKES',
+    aliases: ['dinas kesehatan', 'dinkes', 'dinkes kab kupang', 'dinkes kabupaten kupang'],
+  },
+  {
+    id: 'dk-sekretaris',
+    name: 'Sekretaris Dinas Kesehatan',
+    cluster: 'DINKES',
+    aliases: ['sekretaris dinas kesehatan', 'sekretaris dinas', 'sekdin', 'sekdinkes'],
+  },
+  {
+    id: 'dk-p2kb',
+    name: 'Dinas Kesehatan Pengendalian Penduduk dan Keluarga Berencana',
+    cluster: 'DINKES',
+    aliases: [
+      'dinas kesehatan pengendalian penduduk dan keluarga berencana',
+      'dinas kesehatan p2kb',
+      'dinkes p2kb',
+      'dinkesp2kb',
+    ],
+  },
+];
+
+export interface ResolvedUnitOption {
+  id: string;
+  name: string;
+  cluster: 'DINKES' | 'LABKESDA' | 'PUSKESMAS';
+}
+
+export const ALL_ABK_UNIT_OPTIONS: ResolvedUnitOption[] = [
+  ...EXTRA_DINKES_UNIT_OPTIONS.map((u) => ({ id: u.id, name: u.name, cluster: u.cluster })),
+  ...UNITS.map((u) => ({ id: u.id, name: u.name, cluster: u.cluster })),
+];
+
+function normalizeUnitLookup(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[,.;:/()_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function findUnitByName(name: string): UnitWork | undefined {
   const lower = name.trim().toLowerCase();
+  if (!lower) return undefined;
   return UNITS.find(
     (u) =>
       u.name.toLowerCase() === lower ||
@@ -154,3 +212,98 @@ export function findUnitByName(name: string): UnitWork | undefined {
       lower.includes(u.shortName.toLowerCase())
   );
 }
+
+const UNIT_FOLDER_ALIASES: Array<{ unitId: string; alias: string; wordBoundary?: boolean }> = [
+  { unitId: 'uptd-labkesda', alias: 'laboratorium kesehatan daerah' },
+  { unitId: 'uptd-labkesda', alias: 'labkesda' },
+  { unitId: 'dk-jf', alias: 'jf di bawah kadinkesp2kb' },
+  { unitId: 'dk-jf', alias: 'jf di bawah kadinkes' },
+  { unitId: 'dk-jf', alias: 'kadinkesp2kb' },
+  { unitId: 'dk-sek-umpeg', alias: 'umum dan kepegawaian' },
+  { unitId: 'dk-sek-keu', alias: 'sub bagian keuangan' },
+  { unitId: 'dk-sek-keu', alias: 'sekretariat keuangan' },
+  { unitId: 'dk-sek-pep', alias: 'perencanaan evaluasi dan pelaporan' },
+  { unitId: 'dk-kesmas', alias: 'kesehatan masyarakat' },
+  { unitId: 'dk-kesmas', alias: 'kesmas', wordBoundary: true },
+  { unitId: 'dk-p2p', alias: 'pencegahan dan pengendalian penyakit' },
+  { unitId: 'dk-p2p', alias: 'p2p', wordBoundary: true },
+  { unitId: 'dk-yankes', alias: 'pelayanan kesehatan' },
+  { unitId: 'dk-yankes', alias: 'yankes', wordBoundary: true },
+  { unitId: 'dk-sdk', alias: 'sumber daya kesehatan' },
+  { unitId: 'dk-sdk', alias: 'sdk', wordBoundary: true },
+  { unitId: 'dk-kb', alias: 'ketahanan dan kesejahteraan' },
+  { unitId: 'dk-kb', alias: 'bidang kb', wordBoundary: true },
+];
+
+function matchPhrase(normText: string, phrase: string, wordBoundary = false): boolean {
+  if (!phrase) return false;
+  if (!wordBoundary) return normText.includes(phrase);
+  return ` ${normText} `.includes(` ${phrase} `);
+}
+
+/**
+ * Mencocokkan nama Unit Kerja dari berkas Anjab-ABK, nama folder, maupun dropdown dengan
+ * memprioritaskan kecocokan spesifik 36 Unit Resmi lalu opsi induk/pimpinan Dinkes.
+ */
+export function findUnitOptionByName(name: string): ResolvedUnitOption | undefined {
+  const lower = name.trim().toLowerCase();
+  const norm = normalizeUnitLookup(name);
+  if (!norm) return undefined;
+
+  // 1. Exact match on EXTRA_DINKES_UNIT_OPTIONS or UNITS
+  const exactExtra = EXTRA_DINKES_UNIT_OPTIONS.find(
+    (u) => normalizeUnitLookup(u.name) === norm
+  );
+  if (exactExtra) return { id: exactExtra.id, name: exactExtra.name, cluster: exactExtra.cluster };
+
+  const exactUnit = UNITS.find(
+    (u) =>
+      u.name.toLowerCase() === lower ||
+      u.shortName.toLowerCase() === lower ||
+      normalizeUnitLookup(u.name) === norm ||
+      normalizeUnitLookup(u.shortName) === norm
+  );
+  if (exactUnit) return { id: exactUnit.id, name: exactUnit.name, cluster: exactUnit.cluster };
+
+  // 2. Specific 36-unit substring match (skip generic short names <= 4 chars without boundary)
+  const partialUnit = UNITS.find((u) => {
+    const sn = u.shortName.toLowerCase();
+    return sn.length >= 4 ? lower.includes(sn) : matchPhrase(norm, normalizeUnitLookup(sn), true);
+  });
+  if (partialUnit) {
+    return { id: partialUnit.id, name: partialUnit.name, cluster: partialUnit.cluster };
+  }
+
+  // 3. Real folder & organizational aliases for 36 official units
+  for (const entry of UNIT_FOLDER_ALIASES) {
+    if (matchPhrase(norm, entry.alias, entry.wordBoundary)) {
+      const target = UNITS.find((u) => u.id === entry.unitId);
+      if (target) return { id: target.id, name: target.name, cluster: target.cluster };
+    }
+  }
+
+  // 4. Special handling for "sekretariat dinkesp2kb" / "sekretariat dinas" -> Sekretaris Dinas Kesehatan
+  if (
+    norm.includes('sekretariat dinkesp2kb') ||
+    norm.includes('sekretariat dinkes') ||
+    norm.includes('sekretariat dinas')
+  ) {
+    const sek = EXTRA_DINKES_UNIT_OPTIONS.find((u) => u.id === 'dk-sekretaris');
+    if (sek) return { id: sek.id, name: sek.name, cluster: sek.cluster };
+  }
+
+  // 5. Longest alias match on EXTRA_DINKES_UNIT_OPTIONS (so P2KB & Sekretaris win over generic Dinas Kesehatan)
+  const aliasCandidates = EXTRA_DINKES_UNIT_OPTIONS.flatMap((u) =>
+    u.aliases.map((alias) => ({ unit: u, alias: normalizeUnitLookup(alias) }))
+  ).sort((a, b) => b.alias.length - a.alias.length);
+
+  for (const cand of aliasCandidates) {
+    if (cand.alias && norm.includes(cand.alias)) {
+      return { id: cand.unit.id, name: cand.unit.name, cluster: cand.unit.cluster };
+    }
+  }
+
+  return undefined;
+}
+
+

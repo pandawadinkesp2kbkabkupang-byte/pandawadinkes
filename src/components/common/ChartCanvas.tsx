@@ -58,8 +58,13 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
     if (!canvas) return;
     if (chartRef.current) {
       chartRef.current.destroy();
+      chartRef.current = null;
     }
-    chartRef.current = new Chart(canvas, config);
+    try {
+      chartRef.current = new Chart(canvas, config);
+    } catch (err) {
+      console.error('Chart initialization failed:', err);
+    }
     return () => {
       chartRef.current?.destroy();
       chartRef.current = null;
@@ -67,7 +72,7 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
   }, [config]);
 
   return (
-    <div className={`relative w-full ${className}`} style={{ height }}>
+    <div className={`relative w-full min-w-0 overflow-hidden ${className}`} style={{ height }}>
       <canvas ref={canvasRef} role="img" aria-label={ariaLabel} />
     </div>
   );

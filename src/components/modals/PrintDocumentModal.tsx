@@ -2,6 +2,7 @@ import React from 'react';
 import { Printer, X } from 'lucide-react';
 import { AppSettings, Employee } from '../../types';
 import {
+  calculateAgeYears,
   calculateKgbSalary,
   formatCurrencyIdr,
   formatIndoDate,
@@ -108,11 +109,21 @@ export const PrintDocumentModal: React.FC<PrintDocumentModalProps> = ({
                   {[
                     ['Nama Lengkap', employee.nama],
                     ['NIP / NIPPPK', employee.nip],
-                    ['Tanggal Lahir', formatIndoDate(employee.tanggalLahir)],
+                    ['NIK', employee.nik || '-'],
+                    ['NPWP', employee.npwp || '-'],
+                    [
+                      'Tanggal Lahir / Umur',
+                      `${formatIndoDate(employee.tanggalLahir)}${
+                        calculateAgeYears(employee.tanggalLahir) !== null
+                          ? ` (${calculateAgeYears(employee.tanggalLahir)} Tahun)`
+                          : ''
+                      }`,
+                    ],
                     ['Jenis Kelamin', employee.jenisKelamin === 'L' ? 'Laki-laki' : 'Perempuan'],
                     ['Status Kepegawaian', employee.statusKepegawaian],
                     ['Pangkat / Gol. Ruang', `${employee.pangkat} (${employee.golRuang})`],
                     ['Jabatan', employee.jabatan],
+                    ['SK Gaji Berkala Terakhir', formatIndoDate(employee.tmtKgbTerakhir)],
                     ['Pendidikan / Jurusan', `${employee.pendidikan} — ${employee.jurusan}`],
                     ['TMT CPNS / PPPK', formatIndoDate(employee.tmtCpns)],
                     ['Tempat Bertugas', employee.tempatBertugas],

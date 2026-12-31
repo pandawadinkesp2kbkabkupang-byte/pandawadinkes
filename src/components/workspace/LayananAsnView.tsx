@@ -5,20 +5,24 @@ import {
   CheckCircle2,
   Download,
   FileText,
+  Paperclip,
   Plus,
   Printer,
   Repeat,
   X,
 } from 'lucide-react';
 import {
+  AbkPosition,
   AppSettings,
   CutiRecord,
+  DocumentCategory,
   Employee,
   KpLog,
   MutasiRecord,
   ServiceSubTab,
 } from '../../types';
 import { UNITS } from '../../data/units';
+import { buildUnifiedJabatanOptions } from '../../data/jabatanCatalog';
 import {
   calculateRemainingAnnualLeave,
   countWorkingDays,
@@ -30,11 +34,14 @@ import {
   PANGKAT_BY_GOLONGAN,
   sortDuk,
 } from '../../utils/calculations';
+import { getDocumentBadgeSummary } from '../../utils/driveEcosystem';
 import { exportDukExcel } from '../../utils/excel';
 import { PrintDocumentModal } from '../modals/PrintDocumentModal';
+import { SupportingDocsModal } from '../modals/SupportingDocsModal';
 
 interface LayananAsnViewProps {
   employees: Employee[];
+  abkPositions?: AbkPosition[];
   cutiRecords: CutiRecord[];
   mutasiRecords: MutasiRecord[];
   kpLogs: KpLog[];
@@ -52,6 +59,7 @@ interface LayananAsnViewProps {
 
 export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   employees,
+  abkPositions = [],
   cutiRecords,
   mutasiRecords,
   kpLogs,
@@ -70,6 +78,11 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   const [showCutiForm, setShowCutiForm] = useState(false);
   const [showMutasiForm, setShowMutasiForm] = useState(false);
   const [printSpptEmp, setPrintSpptEmp] = useState<{ emp: Employee; tujuan: string; nomor: string; tmt: string } | null>(null);
+  const [docsInspect, setDocsInspect] = useState<{
+    emp: Employee;
+    focusCategory?: DocumentCategory;
+    title: string;
+  } | null>(null);
 
   // Cuti form state
   const [cutiEmpId, setCutiEmpId] = useState(employees[0]?.id || '');
@@ -94,6 +107,14 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
     ? mutEmpId
     : employees[0]?.id || '';
 
+  const empById = useMemo(
+    () => new Map(employees.map((e) => [e.id, e])),
+    [employees]
+  );
+  const jabatanOptions = useMemo(
+    () => buildUnifiedJabatanOptions(employees, abkPositions),
+    [employees, abkPositions]
+  );
   const cutOffYear = Number(cutOffDate.slice(0, 4)) || 2026;
   const workingDaysPreview = countWorkingDays(cutiStart, cutiEnd);
   const remainingLeavePreview = calculateRemainingAnnualLeave(effectiveCutiEmpId, cutiRecords, cutOffYear);
@@ -259,7 +280,26 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                           {sisaHari < 0 ? `Lewat ${Math.abs(sisaHari)} hari` : `${sisaHari} hari lagi`}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                        {(() => {
+                          const docCount = getDocumentBadgeSummary(emp).total;
+                          return docCount > 0 || emp.driveFolderUrl ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDocsInspect({
+                                  emp,
+                                  focusCategory: 'SK Pangkat',
+                                  title: `Verifikasi Berkas KP · ${emp.nama}`,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-700 text-teal-800 text-xs font-semibold hover:bg-teal-50"
+                            >
+                              <Paperclip className="w-3 h-3" />
+                              Berkas ({docCount})
+                            </button>
+                          ) : null;
+                        })()}
                         <button
                           type="button"
                           onClick={() =>
@@ -293,10 +333,12 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
               <h4 className="text-xs font-bold text-slate-800">Riwayat Penerbitan SK Kenaikan Pangkat ({kpLogs.length})</h4>
             </div>
             <div className="divide-y divide-slate-100 text-xs">
-              {kpLogs.map((log) => (
+              {kpLogs.map((log) => {
+                const emp = empById.get(log.employeeId);
+                return (
                 <div key={log.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-slate-900">{log.namaPegawai}</p>
+                    <p className="font-semibold text-slate-900">{emp?.nama || log.namaPegawai}</p>
                     <p className="text-slate-500 font-mono text-[11px]">
                       {log.nomorSk} · {log.golLama} → {log.golBaru} ({log.pangkatBaru})
                     </p>
@@ -305,7 +347,8 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                     {log.status} · TMT {formatIndoDate(log.tmtSk)}
                   </span>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>
@@ -345,11 +388,17 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
               <tbody className="divide-y divide-slate-100">
                 {cutiRecords.map((rec) => {
                   const rem = calculateRemainingAnnualLeave(rec.employeeId, cutiRecords, cutOffYear);
+                  const emp = empById.get(rec.employeeId);
+                  const docCount = getDocumentBadgeSummary(emp).total;
+                  const displayUnit =
+                    rec.status === 'Disetujui' || rec.status === 'Ditolak'
+                      ? rec.unit
+                      : emp?.tempatBertugas || rec.unit;
                   return (
                     <tr key={rec.id} className="hover:bg-slate-50/80">
                       <td className="py-3 px-4">
-                        <p className="font-semibold text-slate-900">{rec.namaPegawai}</p>
-                        <p className="text-[11px] text-slate-500">{rec.unit}</p>
+                        <p className="font-semibold text-slate-900">{emp?.nama || rec.namaPegawai}</p>
+                        <p className="text-[11px] text-slate-500">{displayUnit}</p>
                       </td>
                       <td className="py-3 px-4">
                         <p className="font-medium text-slate-900">{rec.jenisCuti}</p>
@@ -362,6 +411,22 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                       <td className="py-3 px-4 text-center font-mono tabular-nums text-teal-800">{rem} hr</td>
                       <td className="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">{rec.status}</td>
                       <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                        {emp && (docCount > 0 || emp.driveFolderUrl) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDocsInspect({
+                                emp,
+                                focusCategory: 'Surat Cuti',
+                                title: `Verifikasi Berkas Cuti · ${emp.nama}`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-teal-700 text-teal-800 font-semibold hover:bg-teal-50"
+                          >
+                            <Paperclip className="w-3 h-3" />
+                            Berkas ({docCount})
+                          </button>
+                        )}
                         {rec.status === 'Menunggu Atasan' && (
                           <button
                             type="button"
@@ -429,15 +494,16 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {mutasiRecords.map((m) => {
-                  const emp = employees.find((e) => e.id === m.employeeId);
+                  const emp = empById.get(m.employeeId);
+                  const displayAsal = m.status === 'SK Diterbitkan' ? m.unitAsal : emp?.tempatBertugas || m.unitAsal;
                   return (
                     <tr key={m.id} className="hover:bg-slate-50/80">
                       <td className="py-3 px-4">
-                        <p className="font-semibold text-slate-900">{m.namaPegawai}</p>
+                        <p className="font-semibold text-slate-900">{emp?.nama || m.namaPegawai}</p>
                         <p className="text-[11px] text-teal-800 font-medium">{m.jenis} · {m.jabatanBaru}</p>
                       </td>
                       <td className="py-3 px-4 text-slate-700">
-                        {m.unitAsal} → <strong>{m.unitTujuan}</strong>
+                        {displayAsal} → <strong>{m.unitTujuan}</strong>
                         <span className="block text-[11px] text-slate-500">{m.catatan}</span>
                       </td>
                       <td className="py-3 px-4 font-mono tabular-nums whitespace-nowrap">
@@ -448,6 +514,21 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
                         {m.status}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                        {emp && (getDocumentBadgeSummary(emp).total > 0 || emp.driveFolderUrl) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDocsInspect({
+                                emp,
+                                title: `Verifikasi Berkas Pegawai · ${emp.nama}`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-700 text-teal-800 font-semibold hover:bg-teal-50"
+                          >
+                            <Paperclip className="w-3 h-3" />
+                            Berkas ({getDocumentBadgeSummary(emp).total})
+                          </button>
+                        )}
                         {m.status !== 'SK Diterbitkan' && (
                           <button
                             type="button"
@@ -701,7 +782,19 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
             </div>
             <div>
               <label className="block font-medium text-slate-700 mb-1">Jabatan Baru (Opsional)</label>
-              <input type="text" value={mutJabatanBaru} onChange={(e) => setMutJabatanBaru(e.target.value)} placeholder="Kosongkan jika tetap" className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+              <input
+                type="text"
+                list="layanan-jabatan-catalog-list"
+                value={mutJabatanBaru}
+                onChange={(e) => setMutJabatanBaru(e.target.value)}
+                placeholder="Pilih dari katalog resmi atau kosongkan jika tetap"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+              <datalist id="layanan-jabatan-catalog-list">
+                {jabatanOptions.map((jab) => (
+                  <option key={jab} value={jab} />
+                ))}
+              </datalist>
             </div>
             <div>
               <label className="block font-medium text-slate-700 mb-1">Catatan</label>
@@ -726,6 +819,15 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
             tmt: printSpptEmp.tmt,
           }}
           onClose={() => setPrintSpptEmp(null)}
+        />
+      )}
+
+      {docsInspect && (
+        <SupportingDocsModal
+          employee={docsInspect.emp}
+          focusCategory={docsInspect.focusCategory}
+          title={docsInspect.title}
+          onClose={() => setDocsInspect(null)}
         />
       )}
     </div>

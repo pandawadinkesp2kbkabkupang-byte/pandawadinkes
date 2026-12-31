@@ -224,7 +224,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       </header>
 
       {/* Spacious Full-Width Main Workspace */}
-      <main className="flex-1 w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+      <main className="flex-1 w-full min-w-0 max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
         <div className="no-print pb-3 border-b border-slate-200/80 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">

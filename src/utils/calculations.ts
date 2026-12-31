@@ -5,6 +5,7 @@ import {
   Employee,
   MutasiRecord,
 } from '../types';
+import { findOfficialAnjabEntry } from '../data/databaseAnjabAsli';
 
 export const GOLONGAN_ORDER = [
   'I/a',
@@ -247,10 +248,11 @@ export function formatCurrencyIdr(value: number): string {
 }
 
 export function getNextGolongan(current: string): string | null {
-  const idx = GOLONGAN_ORDER.indexOf(current.trim());
+  const cur = String(current ?? '').trim();
+  const idx = GOLONGAN_ORDER.indexOf(cur);
   if (idx === -1 || idx >= GOLONGAN_ORDER.length - 1) return null;
   // PNS ends at IV/e; PPPK jumps within V -> VII -> IX -> X
-  if (current === 'IV/e' || current === 'X') return null;
+  if (cur === 'IV/e' || cur === 'X') return null;
   return GOLONGAN_ORDER[idx + 1];
 }
 
@@ -259,6 +261,60 @@ export function calculateKgbSalary(golRuang: string, currentSalary: number): num
   const baseline = Math.max(currentSalary, base);
   // Standard ~3.15% biennial salary step rounded to nearest Rp100
   return Math.round((baseline * 1.0315) / 100) * 100;
+}
+
+/**
+ * Estimates baseline monthly salary from golongan & employment status when Excel import lacks explicit salary.
+ */
+export function estimateBaseSalary(
+  golRuang: string,
+  statusKepegawaian: Employee['statusKepegawaian']
+): number {
+  if (statusKepegawaian === 'Non-ASN') return 1800000;
+  return BASE_SALARY_TABLE[golRuang] ?? 2903600;
+}
+
+/**
+ * Normalizes varied golongan formats (e.g., "II D", "II.D", "III-a", "Gol. IX")
+ * into canonical PANDAWA values ("II/d", "III/a", "IX").
+ */
+export function normalizeGolonganInput(raw: string): string {
+  const s = String(raw || '')
+    .trim()
+    .replace(/^gol(?:ongan)?\.?\s*/i, '')
+    .replace(/\s+/g, ' ');
+  if (!s || s === '-') return '';
+
+  // Roman numeral I..IV + separator (space, dot, dash, slash) + letter a..e
+  const pnsMatch = s.match(/^(I{1,3}|IV)\s*[/.\-\s]\s*([A-Ea-e])$/);
+  if (pnsMatch) {
+    return `${pnsMatch[1].toUpperCase()}/${pnsMatch[2].toLowerCase()}`;
+  }
+
+  // PPPK Roman golongan V, VII, IX, X
+  const pppkMatch = s.match(/^(V|VII|IX|X)$/i);
+  if (pppkMatch) {
+    return pppkMatch[1].toUpperCase();
+  }
+
+  return s;
+}
+
+/**
+ * Computes age in full years from YYYY-MM-DD birth date relative to refDateIso (or today).
+ */
+export function calculateAgeYears(tanggalLahir: string, refDateIso?: string): number | null {
+  const dob = parseIsoDate(tanggalLahir);
+  if (!dob) return null;
+  const ref = (refDateIso && parseIsoDate(refDateIso)) || new Date();
+  const refY = ref.getUTCFullYear();
+  const refM = ref.getUTCMonth();
+  const refD = ref.getUTCDate();
+  let age = refY - dob.getUTCFullYear();
+  if (refM < dob.getUTCMonth() || (refM === dob.getUTCMonth() && refD < dob.getUTCDate())) {
+    age -= 1;
+  }
+  return age >= 0 && age <= 120 ? age : null;
 }
 
 /**
@@ -302,7 +358,7 @@ export function getNextKpDate(emp: Employee): string {
 }
 
 export function getEmployeeCluster(tempatBertugas: string): 'DINKES' | 'LABKESDA' | 'PUSKESMAS' {
-  const lower = tempatBertugas.toLowerCase();
+  const lower = String(tempatBertugas || '').toLowerCase();
   if (lower.includes('labkesda')) return 'LABKESDA';
   if (lower.includes('puskesmas')) return 'PUSKESMAS';
   return 'DINKES';
@@ -335,6 +391,7 @@ export interface ComputedAbkRow extends AbkPosition {
   statusAbk: 'Kurang' | 'Surplus' | 'Ideal';
   occupants: Employee[];
   tubelOccupants: Employee[];
+  isAutoSynced?: boolean;
 }
 
 /**
@@ -342,11 +399,258 @@ export interface ComputedAbkRow extends AbkPosition {
  * stripping optional leading "JF", "JF.", or "Jabatan Fungsional" prefixes.
  */
 export function normalizeJabatan(jab: string): string {
-  return jab
+  return String(jab || '')
     .trim()
     .toLowerCase()
     .replace(/^(jabatan\s+fungsional|jf\.?)\s+/i, '')
     .replace(/\s+/g, ' ');
+}
+
+/** Estimates default Kelas Jabatan (KL 1–20) from an ASN/health job title */
+export function estimateKelasJabatan(jabatan: string): number {
+  const j = String(jabatan || '').trim().toLowerCase();
+  if (!j || j === '-') return 7;
+  if (j.includes('kepala dinas')) return 14;
+  if (j.includes('sekretaris dinas')) return 12;
+  if (j.includes('kepala bidang') || j.includes('utama') || j.includes('madya')) return 11;
+  if (j.includes('dokter') || j.includes('kepala uptd') || j.includes('kepala puskesmas')) return 10;
+  if (
+    j.includes('muda') ||
+    j.includes('kepala sub bagian') ||
+    j.includes('kasubag') ||
+    j.includes('analis') ||
+    j.includes('perencana')
+  ) {
+    return 9;
+  }
+  if (
+    j.includes('pertama') ||
+    j.includes('apoteker') ||
+    j.includes('pranata komputer') ||
+    j.includes('penata kelola')
+  ) {
+    return 8;
+  }
+  if (
+    j.includes('penyelia') ||
+    j.includes('mahir') ||
+    j.includes('bendahara') ||
+    j.includes('penelaah teknis') ||
+    j.includes('penata layanan')
+  ) {
+    return 7;
+  }
+  if (
+    j.includes('terampil') ||
+    j.includes('pengolah data') ||
+    j.includes('pengelola layanan')
+  ) {
+    return 6;
+  }
+  if (j.includes('pengadministrasi') || j.includes('operator') || j.includes('pelaksana')) return 5;
+  return 7;
+}
+
+/**
+ * Resolves Kelas Jabatan (KL 1–20) using the embedded official database
+ * DATABASE_ANJAB_211_UTUH.json first, falling back to heuristic estimation.
+ */
+export function resolveKelasJabatan(jabatan: string, unitName?: string): number {
+  const official = findOfficialAnjabEntry(jabatan, unitName);
+  if (official?.kelas_jabatan) {
+    const match = String(official.kelas_jabatan).match(/\d+/);
+    if (match) {
+      const parsed = Number(match[0]);
+      if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 20) {
+        return parsed;
+      }
+    }
+  }
+  return estimateKelasJabatan(jabatan);
+}
+
+export interface AbkDeficitAggregate {
+  label: string;
+  normalizedKey: string;
+  deficit: number;
+}
+
+/**
+ * Aggregates negative ABK gaps (B - K < 0) across units by normalized Jabatan
+ * so prefix variants (e.g. "Perawat Mahir" vs "JF Perawat Mahir") combine cleanly.
+ */
+export function aggregateTopAbkDeficits(
+  rows: ReadonlyArray<Pick<ComputedAbkRow, 'jabatan' | 'selisih'>>,
+  limit = 6
+): AbkDeficitAggregate[] {
+  const agg = new Map<string, AbkDeficitAggregate>();
+  for (const r of rows) {
+    if (r.selisih >= 0) continue;
+    const rawJab = String(r.jabatan || '').trim();
+    const key = normalizeJabatan(rawJab);
+    if (!key) continue;
+    const cleanLabel = rawJab.replace(/^(jabatan\s+fungsional|jf\.?)\s+/i, '');
+    const existing = agg.get(key);
+    if (existing) {
+      existing.deficit += Math.abs(r.selisih);
+    } else {
+      agg.set(key, {
+        label: cleanLabel || rawJab,
+        normalizedKey: key,
+        deficit: Math.abs(r.selisih),
+      });
+    }
+  }
+  return Array.from(agg.values())
+    .sort((a, b) => b.deficit - a.deficit || a.label.localeCompare(b.label, 'id'))
+    .slice(0, Math.max(1, limit));
+}
+
+function hashSlug(input: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36).slice(0, 6);
+}
+
+/** Builds a deterministic, Firestore-rule-safe AbkPosition document ID */
+export function buildAutoAbkId(unitName: string, jabatan: string): string {
+  const safeUnit = String(unitName || '').trim();
+  const safeJab = String(jabatan || '').trim();
+  const unitSlug = safeUnit
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24) || 'unit';
+  const jabSlug = normalizeJabatan(safeJab)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 36) || 'jab';
+  const digest = hashSlug(`${safeUnit.toLowerCase()}|${normalizeJabatan(safeJab)}`);
+  return `abk-auto-${unitSlug}-${jabSlug}-${digest}`.slice(0, 120);
+}
+
+export interface UnitLookupRef {
+  id: string;
+  name: string;
+  shortName?: string;
+  cluster: 'DINKES' | 'LABKESDA' | 'PUSKESMAS';
+}
+
+function resolveUnitMeta(
+  unitName: string,
+  units: UnitLookupRef[]
+): { unitId: string; unitName: string; cluster: 'DINKES' | 'LABKESDA' | 'PUSKESMAS' } {
+  const trimmed = String(unitName || '').trim();
+  const lower = trimmed.toLowerCase();
+  const found = units.find(
+    (u) =>
+      u.name.toLowerCase() === lower ||
+      (u.shortName && u.shortName.toLowerCase() === lower)
+  );
+  if (found) {
+    return { unitId: found.id, unitName: found.name, cluster: found.cluster };
+  }
+  const fallbackId =
+    trimmed
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'unit-custom';
+  return {
+    unitId: fallbackId,
+    unitName: trimmed,
+    cluster: getEmployeeCluster(trimmed),
+  };
+}
+
+/**
+ * Ensures every distinct (unitName, jabatan) held by employees in Master Data has
+ * a corresponding AbkPosition record so Peta Jabatan & ABK never misses edited job titles.
+ */
+export function reconcileAbkPositionsWithEmployees(
+  abkPositions: AbkPosition[],
+  employees: Employee[],
+  units: UnitLookupRef[] = []
+): { positions: AbkPosition[]; added: AbkPosition[] } {
+  const existingKeys = new Set(
+    abkPositions.map(
+      (p) => `${String(p.unitName || '').trim().toLowerCase()}|${normalizeJabatan(p.jabatan)}`
+    )
+  );
+  const usedIds = new Set(abkPositions.map((p) => p.id));
+  const added: AbkPosition[] = [];
+
+  for (const emp of employees) {
+    const rawUnit = (emp.tempatBertugas || '').trim();
+    const rawJab = (emp.jabatan || '').trim();
+    if (!rawUnit || !rawJab || rawJab === '-') continue;
+
+    const normJab = normalizeJabatan(rawJab);
+    if (!normJab) continue;
+
+    const key = `${rawUnit.toLowerCase()}|${normJab}`;
+    if (existingKeys.has(key)) continue;
+
+    const meta = resolveUnitMeta(rawUnit, units);
+    let candidateId = buildAutoAbkId(meta.unitName, rawJab);
+    while (usedIds.has(candidateId)) {
+      candidateId = `${candidateId.slice(0, 114)}-${usedIds.size}`;
+    }
+
+    const newPos: AbkPosition = {
+      id: candidateId,
+      unitId: meta.unitId,
+      unitName: meta.unitName,
+      cluster: meta.cluster,
+      jabatan: rawJab,
+      kelasJabatan: resolveKelasJabatan(rawJab, meta.unitName),
+      standarAbk: 1,
+      kuotaKemenkes: 0,
+      usulanFormasi: 0,
+    };
+
+    existingKeys.add(key);
+    usedIds.add(candidateId);
+    added.push(newPos);
+  }
+
+  return {
+    positions: added.length > 0 ? [...abkPositions, ...added] : abkPositions,
+    added,
+  };
+}
+
+/** Propagates a Jabatan rename from Peta Jabatan back to matching employees in the same unit */
+export function applyJabatanRenameToEmployees(
+  employees: Employee[],
+  unitName: string,
+  oldJabatan: string,
+  newJabatan: string
+): { employees: Employee[]; updated: Employee[] } {
+  const targetUnit = String(unitName || '').trim().toLowerCase();
+  const targetOldJab = normalizeJabatan(oldJabatan);
+  const cleanNewJab = String(newJabatan || '').trim();
+  if (!cleanNewJab || targetOldJab === normalizeJabatan(cleanNewJab)) {
+    return { employees, updated: [] };
+  }
+
+  const updated: Employee[] = [];
+  const next = employees.map((emp) => {
+    if (
+      String(emp.tempatBertugas || '').trim().toLowerCase() === targetUnit &&
+      normalizeJabatan(emp.jabatan) === targetOldJab
+    ) {
+      const nextEmp = { ...emp, jabatan: cleanNewJab };
+      updated.push(nextEmp);
+      return nextEmp;
+    }
+    return emp;
+  });
+
+  return { employees: updated.length > 0 ? next : employees, updated };
 }
 
 /** Fill Rate = (Total B / Total K) × 100% rounded to 1 decimal place */
@@ -363,20 +667,27 @@ export function computeUsulanFormasi(selisih: number, kuotaKemenkes: number): nu
 
 /**
  * Computes real-time ABK reconciliation strictly excluding active Tugas Belajar employees
- * from Eksisting Aktif (B).
+ * from Eksisting Aktif (B). Also auto-includes any (unit, jabatan) held by employees
+ * that is not yet listed in abkPositions so edited/new job titles always stay synced.
  */
 export function computeAbkRows(
   abkPositions: AbkPosition[],
   employees: Employee[],
   cutOffIso: string
 ): ComputedAbkRow[] {
-  return abkPositions.map((pos) => {
-    const targetUnit = pos.unitName.trim().toLowerCase();
+  const { positions: effectivePositions, added } = reconcileAbkPositionsWithEmployees(
+    abkPositions,
+    employees
+  );
+  const autoIds = new Set(added.map((a) => a.id));
+
+  return effectivePositions.map((pos) => {
+    const targetUnit = String(pos.unitName || '').trim().toLowerCase();
     const targetJab = normalizeJabatan(pos.jabatan);
 
     const matched = employees.filter(
       (e) =>
-        e.tempatBertugas.trim().toLowerCase() === targetUnit &&
+        String(e.tempatBertugas || '').trim().toLowerCase() === targetUnit &&
         normalizeJabatan(e.jabatan) === targetJab
     );
 
@@ -407,6 +718,7 @@ export function computeAbkRows(
       usulanFormasi,
       occupants,
       tubelOccupants,
+      ...(autoIds.has(pos.id) ? { isAutoSynced: true } : {}),
     };
   });
 }
@@ -474,9 +786,9 @@ export function calculateRemainingAnnualLeave(
         c.employeeId === employeeId &&
         c.jenisCuti === 'Tahunan' &&
         c.status !== 'Ditolak' &&
-        c.tanggalMulai.startsWith(String(year))
+        String(c.tanggalMulai || '').startsWith(String(year))
     )
-    .reduce((sum, c) => sum + c.jumlahHariKerja, 0);
+    .reduce((sum, c) => sum + (Number(c.jumlahHariKerja) || 0), 0);
   return Math.max(0, 12 - used);
 }
 
@@ -502,8 +814,8 @@ export function findDuplicateEmployeeIds(employees: Employee[]): string[] {
   const dupIds: string[] = [];
 
   for (const e of employees) {
-    const nip = e.nip.replace(/\s+/g, '').trim();
-    const keyName = `${e.nama.trim().toLowerCase()}|${e.tanggalLahir}`;
+    const nip = String(e.nip || '').replace(/\s+/g, '').trim();
+    const keyName = `${String(e.nama || '').trim().toLowerCase()}|${String(e.tanggalLahir || '')}`;
     if ((nip && nip !== '-' && seenNip.has(nip)) || seenNameDob.has(keyName)) {
       dupIds.push(e.id);
     } else {
@@ -635,15 +947,19 @@ export function buildEarlyWarnings(
     }
   }
 
-  // 6. Pending Cuti / Mutasi approvals
+  // 6. Pending Cuti / Mutasi approvals (strictly synced to existing Master Pegawai)
+  const empById = new Map(employees.map((e) => [e.id, e]));
+
   for (const c of cutiRecords) {
     if (c.status === 'Menunggu Atasan' || c.status === 'Menunggu Kasubag') {
+      const emp = empById.get(c.employeeId);
+      if (!emp) continue;
       items.push({
         id: `cuti-${c.id}`,
-        employeeId: c.employeeId,
-        nama: c.namaPegawai,
-        nip: c.nip,
-        unit: c.unit,
+        employeeId: emp.id,
+        nama: emp.nama,
+        nip: emp.nip,
+        unit: emp.tempatBertugas,
         jenis: 'CUTI_MUTASI',
         labelJenis: `Cuti ${c.jenisCuti}`,
         jatuhTempo: c.tanggalMulai,
@@ -658,12 +974,14 @@ export function buildEarlyWarnings(
 
   for (const m of mutasiRecords) {
     if (m.status !== 'SK Diterbitkan') {
+      const emp = empById.get(m.employeeId);
+      if (!emp) continue;
       items.push({
         id: `mutasi-${m.id}`,
-        employeeId: m.employeeId,
-        nama: m.namaPegawai,
-        nip: m.nip,
-        unit: m.unitAsal,
+        employeeId: emp.id,
+        nama: emp.nama,
+        nip: emp.nip,
+        unit: emp.tempatBertugas,
         jenis: 'CUTI_MUTASI',
         labelJenis: m.jenis,
         jatuhTempo: m.tmtSk,
@@ -682,8 +1000,8 @@ export function buildEarlyWarnings(
 /** Sorts employees in DUK (Daftar Urut Kepangkatan) order */
 export function sortDuk(employees: Employee[]): Employee[] {
   return [...employees].sort((a, b) => {
-    const ga = GOLONGAN_ORDER.indexOf(a.golRuang);
-    const gb = GOLONGAN_ORDER.indexOf(b.golRuang);
+    const ga = GOLONGAN_ORDER.indexOf(String(a.golRuang || '').trim());
+    const gb = GOLONGAN_ORDER.indexOf(String(b.golRuang || '').trim());
     if (ga !== gb) return gb - ga; // Higher rank first
     const ta = a.tmtPangkatTerakhir || a.tmtCpns || '9999-99-99';
     const tb = b.tmtPangkatTerakhir || b.tmtCpns || '9999-99-99';
@@ -691,6 +1009,6 @@ export function sortDuk(employees: Employee[]): Employee[] {
     const ca = a.tmtCpns || '9999-99-99';
     const cb = b.tmtCpns || '9999-99-99';
     if (ca !== cb) return ca.localeCompare(cb);
-    return a.tanggalLahir.localeCompare(b.tanggalLahir); // Older first
+    return String(a.tanggalLahir || '').localeCompare(String(b.tanggalLahir || '')); // Older first
   });
 }

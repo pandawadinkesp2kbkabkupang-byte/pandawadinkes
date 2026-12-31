@@ -22,14 +22,18 @@ import {
   AppState,
   ArticleItem,
   CutiRecord,
+  DocumentCategory,
+  DocumentScanResult,
   Employee,
   GalleryItem,
   KgbSyncRecord,
   KpLog,
   MutasiRecord,
+  SupportingDocument,
   UserAccount,
   UserRole,
 } from '../types';
+import { isValidDriveUrl, normalizeDriveUrl } from '../utils/driveEcosystem';
 import { auth, BOOTSTRAPPED_ADMIN_EMAILS, db } from './config';
 import { handleFirestoreError, OperationType } from './errors';
 import { buildPublicSummary, PublicSummary } from './publicSummary';
@@ -71,10 +75,84 @@ export async function emailToAccessId(email: string): Promise<string> {
     .slice(0, 48);
 }
 
+function sanitizeScanResult(raw?: DocumentScanResult): DocumentScanResult | undefined {
+  if (!raw) return undefined;
+  const saranRaw = raw.saranPembaruan;
+  const saranPembaruan = saranRaw
+    ? {
+        ...(saranRaw.tmtKgbTerakhir ? { tmtKgbTerakhir: str(saranRaw.tmtKgbTerakhir, 20) } : {}),
+        ...(typeof saranRaw.gajiPokok === 'number' && saranRaw.gajiPokok > 0
+          ? { gajiPokok: num(saranRaw.gajiPokok, 0, 100000000, 0) }
+          : {}),
+        ...(saranRaw.tubelMulai ? { tubelMulai: str(saranRaw.tubelMulai, 20) } : {}),
+        ...(saranRaw.tubelSelesai ? { tubelSelesai: str(saranRaw.tubelSelesai, 20) } : {}),
+        ...(saranRaw.tmtPangkatTerakhir ? { tmtPangkatTerakhir: str(saranRaw.tmtPangkatTerakhir, 20) } : {}),
+        ...(saranRaw.golRuang ? { golRuang: str(saranRaw.golRuang, 30) } : {}),
+        ...(saranRaw.pangkat ? { pangkat: str(saranRaw.pangkat, 100) } : {}),
+        ...(saranRaw.strBerlakuSampai ? { strBerlakuSampai: str(saranRaw.strBerlakuSampai, 20) } : {}),
+        ...(saranRaw.keterangan ? { keterangan: str(saranRaw.keterangan, 250) } : {}),
+      }
+    : undefined;
+
+  return {
+    jenisDokumen: str(raw.jenisDokumen || 'Dokumen Kepegawaian', 140),
+    kategoriTerdeteksi: (raw.kategoriTerdeteksi || 'Lainnya') as DocumentCategory,
+    nomorSurat: str(raw.nomorSurat || '-', 120),
+    tanggalSurat: str(raw.tanggalSurat, 20),
+    tmtBerlaku: str(raw.tmtBerlaku, 20),
+    periodeBerakhir: str(raw.periodeBerakhir, 20),
+    namaTertera: str(raw.namaTertera, 160),
+    nipTertera: str(raw.nipTertera, 40),
+    gajiLamaTertera: num(raw.gajiLamaTertera, 0, 100000000, 0),
+    gajiBaruTertera: num(raw.gajiBaruTertera, 0, 100000000, 0),
+    ringkasanValidator: str(raw.ringkasanValidator, 800),
+    statusKecocokan: ['Cocok', 'Perlu Verifikasi', 'Tidak Sesuai'].includes(raw.statusKecocokan)
+      ? raw.statusKecocokan
+      : 'Perlu Verifikasi',
+    catatanKecocokan: str(raw.catatanKecocokan, 400),
+    poinValidasi: Array.isArray(raw.poinValidasi)
+      ? raw.poinValidasi.map((p) => str(p, 200)).filter(Boolean).slice(0, 8)
+      : [],
+    ...(saranPembaruan && Object.keys(saranPembaruan).length > 0 ? { saranPembaruan } : {}),
+    scannedAt: str(raw.scannedAt, 40),
+  };
+}
+
+function sanitizeSupportingDoc(docItem: SupportingDocument): SupportingDocument {
+  const driveLink = normalizeDriveUrl(docItem.driveWebViewLink || '');
+  const safeDriveLink = driveLink && isValidDriveUrl(driveLink) ? driveLink : '';
+  const thumb =
+    typeof docItem.previewThumbDataUrl === 'string' &&
+    docItem.previewThumbDataUrl.startsWith('data:image/') &&
+    docItem.previewThumbDataUrl.length <= 38000
+      ? docItem.previewThumbDataUrl
+      : '';
+  const scan = sanitizeScanResult(docItem.scanResult);
+
+  return {
+    id: sanitizeDocId(docItem.id, 'doc'),
+    namaBerkas: str(docItem.namaBerkas || 'berkas', 200) || 'berkas',
+    mimeType: str(docItem.mimeType || 'application/octet-stream', 80),
+    ukuranByte: num(docItem.ukuranByte, 0, 20000000, 0),
+    kategoriDokumen: docItem.kategoriDokumen || 'Lainnya',
+    tanggalUnggah: str(docItem.tanggalUnggah, 30),
+    ...(safeDriveLink ? { driveWebViewLink: safeDriveLink } : {}),
+    ...(docItem.driveFileId ? { driveFileId: str(docItem.driveFileId, 128) } : {}),
+    ...(thumb ? { previewThumbDataUrl: thumb } : {}),
+    ...(scan ? { scanResult: scan } : {}),
+  };
+}
+
 export function sanitizeEmployee(emp: Employee): Employee {
   const validStatus = ['PNS', 'CPNS', 'PPPK', 'Non-ASN'].includes(emp.statusKepegawaian)
     ? emp.statusKepegawaian
     : 'PNS';
+  const rawFolder = normalizeDriveUrl(emp.driveFolderUrl || '');
+  const safeFolder = rawFolder && isValidDriveUrl(rawFolder) ? rawFolder : '';
+  const docs = Array.isArray(emp.dokumenPendukung)
+    ? emp.dokumenPendukung.slice(0, 12).map(sanitizeSupportingDoc)
+    : [];
+
   return {
     id: sanitizeDocId(emp.id, 'emp'),
     no: num(emp.no, 0, 100000, 1),
@@ -82,6 +160,8 @@ export function sanitizeEmployee(emp: Employee): Employee {
     tanggalLahir: str(emp.tanggalLahir, 20),
     jenisKelamin: emp.jenisKelamin === 'P' ? 'P' : 'L',
     nip: str(emp.nip, 40),
+    nik: str(emp.nik, 32),
+    npwp: str(emp.npwp, 40),
     pangkat: str(emp.pangkat, 100),
     golRuang: str(emp.golRuang, 30),
     jabatan: str(emp.jabatan, 180),
@@ -102,6 +182,8 @@ export function sanitizeEmployee(emp: Employee): Employee {
     kontrakBerakhir: str(emp.kontrakBerakhir, 20),
     gajiPokok: num(emp.gajiPokok, 0, 100000000, 0),
     telepon: str(emp.telepon, 40),
+    driveFolderUrl: safeFolder,
+    dokumenPendukung: docs,
   };
 }
 
@@ -129,12 +211,12 @@ export function sanitizeCuti(rec: CutiRecord): CutiRecord {
     namaPegawai: str(rec.namaPegawai, 160),
     nip: str(rec.nip, 40),
     unit: str(rec.unit, 180),
-    jenisCuti: rec.jenisCuti,
+    jenisCuti: rec.jenisCuti || 'Tahunan',
     tanggalMulai: str(rec.tanggalMulai, 20),
     tanggalSelesai: str(rec.tanggalSelesai, 20),
     jumlahHariKerja: num(rec.jumlahHariKerja, 0, 366, 0),
     alasan: str(rec.alasan, 500),
-    status: rec.status,
+    status: rec.status || 'Menunggu Atasan',
     tanggalPengajuan: str(rec.tanggalPengajuan, 20),
   };
 }
@@ -145,13 +227,13 @@ export function sanitizeMutasi(rec: MutasiRecord): MutasiRecord {
     employeeId: str(rec.employeeId, 128),
     namaPegawai: str(rec.namaPegawai, 160),
     nip: str(rec.nip, 40),
-    jenis: rec.jenis,
+    jenis: rec.jenis || 'SPPT Internal',
     unitAsal: str(rec.unitAsal, 180),
     unitTujuan: str(rec.unitTujuan, 180),
     jabatanBaru: str(rec.jabatanBaru, 180),
     nomorSk: str(rec.nomorSk, 120),
     tmtSk: str(rec.tmtSk, 20),
-    status: rec.status,
+    status: rec.status || 'Diusulkan',
     catatan: str(rec.catatan, 500),
   };
 }
@@ -167,7 +249,7 @@ export function sanitizeKp(log: KpLog): KpLog {
     pangkatBaru: str(log.pangkatBaru, 100),
     nomorSk: str(log.nomorSk, 120),
     tmtSk: str(log.tmtSk, 20),
-    status: log.status,
+    status: log.status || 'Diusulkan',
   };
 }
 
@@ -180,7 +262,7 @@ export function sanitizeKgb(rec: KgbSyncRecord): KgbSyncRecord {
     tmtKgbBaru: str(rec.tmtKgbBaru, 20),
     gajiLama: num(rec.gajiLama, 0, 100000000, 0),
     gajiBaru: num(rec.gajiBaru, 0, 100000000, 0),
-    status: rec.status,
+    status: rec.status || 'Nota Diterbitkan',
   };
 }
 
@@ -359,7 +441,13 @@ export function subscribePublicPortal(handlers: {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as PublicSummary;
-          if (typeof data.total === 'number' && data.buckets && data.unitCounts) {
+          if (
+            typeof data?.total === 'number' &&
+            data.buckets?.ALL &&
+            data.buckets?.DINKES &&
+            data.buckets?.UPTD &&
+            data.unitCounts
+          ) {
             handlers.onSummary(data);
           }
         }
@@ -398,7 +486,10 @@ export function subscribePublicPortal(handlers: {
       (snap) => {
         if (!snap.empty) {
           const list = snap.docs
-            .map((d) => d.data() as ArticleItem)
+            .map((d) => {
+              const raw = d.data() as ArticleItem;
+              return sanitizeArticle({ ...raw, id: raw?.id || d.id });
+            })
             .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''));
           handlers.onArticles(list);
         }
@@ -415,7 +506,10 @@ export function subscribePublicPortal(handlers: {
       (snap) => {
         if (!snap.empty) {
           const list = snap.docs
-            .map((d) => d.data() as GalleryItem)
+            .map((d) => {
+              const raw = d.data() as GalleryItem;
+              return sanitizeGallery({ ...raw, id: raw?.id || d.id });
+            })
             .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''));
           handlers.onGallery(list);
         }
@@ -492,7 +586,10 @@ export function subscribeWorkspaceData(
       query(collection(db, 'employees'), limit(2000)),
       (snap) => {
         const list = snap.docs
-          .map((d) => d.data() as Employee)
+          .map((d) => {
+            const raw = d.data() as Employee;
+            return sanitizeEmployee({ ...raw, id: raw?.id || d.id });
+          })
           .sort((a, b) => (a.no || 0) - (b.no || 0));
         handlers.onEmployees(list);
       },
@@ -504,7 +601,12 @@ export function subscribeWorkspaceData(
     onSnapshot(
       query(collection(db, 'abkPositions'), limit(1000)),
       (snap) => {
-        handlers.onAbk(snap.docs.map((d) => d.data() as AbkPosition));
+        handlers.onAbk(
+          snap.docs.map((d) => {
+            const raw = d.data() as AbkPosition;
+            return sanitizeAbk({ ...raw, id: raw?.id || d.id });
+          })
+        );
       },
       (err) => handlers.onSyncError(err)
     )
@@ -516,7 +618,10 @@ export function subscribeWorkspaceData(
         query(collection(db, 'cutiRecords'), limit(500)),
         (snap) => {
           const list = snap.docs
-            .map((d) => d.data() as CutiRecord)
+            .map((d) => {
+              const raw = d.data() as CutiRecord;
+              return sanitizeCuti({ ...raw, id: raw?.id || d.id });
+            })
             .sort((a, b) => (b.tanggalPengajuan || '').localeCompare(a.tanggalPengajuan || ''));
           handlers.onCuti(list);
         },
@@ -528,7 +633,10 @@ export function subscribeWorkspaceData(
         query(collection(db, 'mutasiRecords'), limit(500)),
         (snap) => {
           const list = snap.docs
-            .map((d) => d.data() as MutasiRecord)
+            .map((d) => {
+              const raw = d.data() as MutasiRecord;
+              return sanitizeMutasi({ ...raw, id: raw?.id || d.id });
+            })
             .sort((a, b) => (b.tmtSk || '').localeCompare(a.tmtSk || ''));
           handlers.onMutasi(list);
         },
@@ -540,7 +648,10 @@ export function subscribeWorkspaceData(
         query(collection(db, 'kpLogs'), limit(500)),
         (snap) => {
           const list = snap.docs
-            .map((d) => d.data() as KpLog)
+            .map((d) => {
+              const raw = d.data() as KpLog;
+              return sanitizeKp({ ...raw, id: raw?.id || d.id });
+            })
             .sort((a, b) => (b.tmtSk || '').localeCompare(a.tmtSk || ''));
           handlers.onKp(list);
         },
@@ -555,7 +666,10 @@ export function subscribeWorkspaceData(
         query(collection(db, 'kgbRecords'), limit(500)),
         (snap) => {
           const list = snap.docs
-            .map((d) => d.data() as KgbSyncRecord)
+            .map((d) => {
+              const raw = d.data() as KgbSyncRecord;
+              return sanitizeKgb({ ...raw, id: raw?.id || d.id });
+            })
             .sort((a, b) => (b.tanggalNota || '').localeCompare(a.tanggalNota || ''));
           handlers.onKgb(list);
         },
@@ -705,6 +819,18 @@ export async function upsertAbkToCloud(pos: AbkPosition): Promise<void> {
   }
 }
 
+export async function upsertAbkBatchToCloud(list: AbkPosition[]): Promise<void> {
+  if (list.length === 0) return;
+  try {
+    await commitBatched(list, (batch, raw) => {
+      const clean = sanitizeAbk(raw);
+      batch.set(doc(db, 'abkPositions', clean.id), clean);
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'abkPositions');
+  }
+}
+
 export async function replaceAllAbkInCloud(
   nextPositions: AbkPosition[],
   existingIds: string[],
@@ -738,6 +864,29 @@ export async function upsertCutiToCloud(rec: CutiRecord): Promise<void> {
   }
 }
 
+export async function upsertCutiBatchToCloud(list: CutiRecord[]): Promise<void> {
+  if (list.length === 0) return;
+  try {
+    await commitBatched(list, (batch, raw) => {
+      const clean = sanitizeCuti(raw);
+      batch.set(doc(db, 'cutiRecords', clean.id), clean);
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'cutiRecords');
+  }
+}
+
+export async function deleteCutiBatchFromCloud(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    await commitBatched(ids, (batch, rawId) => {
+      batch.delete(doc(db, 'cutiRecords', sanitizeDocId(rawId, 'cuti')));
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'cutiRecords');
+  }
+}
+
 export async function upsertMutasiToCloud(rec: MutasiRecord): Promise<void> {
   const clean = sanitizeMutasi(rec);
   try {
@@ -748,6 +897,7 @@ export async function upsertMutasiToCloud(rec: MutasiRecord): Promise<void> {
 }
 
 export async function upsertMutasiBatchToCloud(list: MutasiRecord[]): Promise<void> {
+  if (list.length === 0) return;
   try {
     await commitBatched(list, (batch, raw) => {
       const clean = sanitizeMutasi(raw);
@@ -755,6 +905,17 @@ export async function upsertMutasiBatchToCloud(list: MutasiRecord[]): Promise<vo
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'mutasiRecords');
+  }
+}
+
+export async function deleteMutasiBatchFromCloud(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    await commitBatched(ids, (batch, rawId) => {
+      batch.delete(doc(db, 'mutasiRecords', sanitizeDocId(rawId, 'mut')));
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'mutasiRecords');
   }
 }
 
@@ -767,12 +928,46 @@ export async function upsertKpToCloud(log: KpLog): Promise<void> {
   }
 }
 
+export async function upsertKpBatchToCloud(list: KpLog[]): Promise<void> {
+  if (list.length === 0) return;
+  try {
+    await commitBatched(list, (batch, raw) => {
+      const clean = sanitizeKp(raw);
+      batch.set(doc(db, 'kpLogs', clean.id), clean);
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'kpLogs');
+  }
+}
+
+export async function deleteKpBatchFromCloud(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    await commitBatched(ids, (batch, rawId) => {
+      batch.delete(doc(db, 'kpLogs', sanitizeDocId(rawId, 'kp')));
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'kpLogs');
+  }
+}
+
 export async function upsertKgbToCloud(rec: KgbSyncRecord): Promise<void> {
   const clean = sanitizeKgb(rec);
   try {
     await setDoc(doc(db, 'kgbRecords', clean.id), clean);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `kgbRecords/${clean.id}`);
+  }
+}
+
+export async function deleteKgbBatchFromCloud(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    await commitBatched(ids, (batch, rawId) => {
+      batch.delete(doc(db, 'kgbRecords', sanitizeDocId(rawId, 'kgb')));
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'kgbRecords');
   }
 }
 
