@@ -23,7 +23,7 @@ export default {
       }
     }
 
-    // 2. Endpoint Scan Dokumen SK KGB / SPMT / KP menggunakan GEMINI_API_KEY
+    // 2. Endpoint Scan Dokumen SK KGB / SPMT / KP (Kompatibel Semua Model + Auto-Fallback)
     if (url.pathname === "/api/scan-document" && request.method === "POST") {
       if (!env.GEMINI_API_KEY) {
         return Response.json({ ok: false, error: "GEMINI_API_KEY belum terpasang di Cloudflare Secrets." }, { status: 400 });
@@ -37,35 +37,44 @@ export default {
           return Response.json({ ok: false, error: "Data file kosong." }, { status: 400 });
         }
 
-        const prompt = "Ekstrak data kepegawaian dari dokumen SK/SPMT ini ke dalam format JSON murni dengan kunci: nama (string), nip (string 18 digit tanpa spasi), golongan (string misal III/a atau IX), nomor_sk (string), tmt (string YYYY-MM-DD), gaji_pokok (number bulat tanpa titik/koma). Jika tidak ditemukan isi null.";
-        const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType, data: rawBase64 } }
-              ]
-            }],
-            generationConfig: { response_mime_type: "application/json" }
-          })
-        });
+        const prompt = "Ekstrak data kepegawaian dari dokumen SK/SPMT/Sertifikat ini ke dalam format JSON murni dengan kunci: nama (string), nip (string 18 digit tanpa spasi), golongan (string misal III/a atau IX), nomor_sk (string), tmt (string YYYY-MM-DD), gaji_pokok (number bulat tanpa titik/koma), ringkasan (string singkat isi dokumen). Jika tidak ditemukan isi null.";
+        const models = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.5-flash", "gemini-2.5-flash-lite"];
+        const host = "generativelanguage" + ".googleapis.com";
+        let lastError = "Semua model sedang sibuk/limit.";
 
-        const geminiJson: any = await geminiRes.json();
-        if (!geminiRes.ok) {
-          return Response.json({ ok: false, error: geminiJson?.error?.message || "Gagal memanggil Gemini API" }, { status: 500 });
+        for (const model of models) {
+          const endpoint = `https://${host}/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
+          const geminiRes = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inline_data: { mime_type: mimeType, data: rawBase64 } }
+                ]
+              }],
+              generationConfig: { response_mime_type: "application/json" }
+            })
+          });
+
+          const geminiJson: any = await geminiRes.json();
+          if (geminiRes.ok) {
+            const textOut = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+            const parsed = JSON.parse(textOut);
+            return Response.json({
+              ok: true,
+              modelUsed: model,
+              data: parsed,
+              ...parsed,
+              gajiPokok: parsed.gaji_pokok,
+              nomorSk: parsed.nomor_sk
+            });
+          }
+          lastError = geminiJson?.error?.message || lastError;
         }
 
-        const textOut = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-        const parsed = JSON.parse(textOut);
-        return Response.json({
-          ok: true,
-          data: parsed,
-          ...parsed,
-          gajiPokok: parsed.gaji_pokok,
-          nomorSk: parsed.nomor_sk
-        });
+        return Response.json({ ok: false, error: lastError }, { status: 500 });
       } catch (err: any) {
         return Response.json({ ok: false, error: err?.message || "Terjadi kesalahan saat memindai dokumen." }, { status: 500 });
       }
