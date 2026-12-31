@@ -8,6 +8,7 @@ export const ASSETS = {
   galleryRakor: '/src/assets/images/gallery_rakor_sdmk_1798615101833.jpg',
   galleryLabkesda: '/src/assets/images/gallery_labkesda_1798615103370.jpg',
   articleDigitalHr: '/src/assets/images/article_digital_hr_1798615102928.jpg',
+  popupTransformasi: '/src/assets/images/popup_peta_kupang_fullbleed_1798747405706.jpg',
 };
 
 const SEED_EMPLOYEES: Employee[] = [

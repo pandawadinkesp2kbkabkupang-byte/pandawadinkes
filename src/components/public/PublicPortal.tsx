@@ -55,6 +55,33 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   const [selectedGallery, setSelectedGallery] = useState<GalleryItem | null>(null);
   const [glassTab, setGlassTab] = useState<'ALL' | 'DINKES' | 'UPTD'>('ALL');
   const [statFilter, setStatFilter] = useState<'ALL' | 'DINKES' | 'UPTD'>('ALL');
+  const [showPromoModal, setShowPromoModal] = useState(() =>
+    typeof window !== 'undefined' ? !window.location.search.includes('autostart=1') : true
+  );
+
+  // Close startup promo modal on Escape key
+  useEffect(() => {
+    if (!showPromoModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowPromoModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showPromoModal]);
+
+  const handleOpenPromoArticle = () => {
+    const targetArticle =
+      articles.find((a) => a.judul.toLowerCase().includes('transformasi satu data')) || articles[0];
+    setShowPromoModal(false);
+    if (targetArticle) {
+      setSelectedArticle(targetArticle);
+    }
+  };
+
+  const handleExplorePromoSection = () => {
+    setShowPromoModal(false);
+    document.getElementById('sebaran')?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   // Automatic 5-second article slider
   useEffect(() => {
@@ -1413,6 +1440,104 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           © 2026 Dinas Kesehatan, Pengendalian Penduduk dan KB Kabupaten Kupang. Hak cipta dilindungi.
         </div>
       </footer>
+
+      {/* Startup Announcement Splash Modal — Full-Bleed Edge-to-Edge Modern Showcase */}
+      {showPromoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="promo-popup-title"
+          onClick={() => setShowPromoModal(false)}
+        >
+          <div
+            className="relative w-full max-w-[860px] max-h-[92vh] overflow-y-auto rounded-2xl shadow-2xl border border-teal-400/25 bg-[#042f2e] text-white dashboard-enter"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Floating Circular Close Action */}
+            <button
+              type="button"
+              onClick={() => setShowPromoModal(false)}
+              className="absolute top-3.5 right-3.5 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-950/65 hover:bg-amber-400 text-white hover:text-slate-950 border border-white/25 shadow-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              aria-label="Tutup pengumuman"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="relative sm:min-h-[430px] flex flex-col sm:flex-row sm:items-stretch">
+              {/* Full-Bleed Visual Map Backdrop */}
+              <div className="relative h-[225px] sm:h-auto sm:absolute sm:inset-0 overflow-hidden bg-gradient-to-br from-[#042f2e] via-[#0b4f4a] to-[#063735]">
+                <img
+                  src={ASSETS.popupTransformasi}
+                  alt="Visualisasi Dashboard Satu Data Peta Kabupaten Kupang dan Keterhubungan Grafik Unit Kerja PANDAWA"
+                  referrerPolicy="no-referrer"
+                  className="w-[168%] max-w-none h-full object-cover object-left sm:w-full sm:max-w-full"
+                />
+                {/* Soft Bottom Blend on Mobile */}
+                <div
+                  aria-hidden="true"
+                  className="sm:hidden absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#042f2e] via-[#042f2e]/65 to-transparent"
+                />
+                {/* Smooth Horizontal Atmospheric Emerald Scrim on Desktop */}
+                <div
+                  aria-hidden="true"
+                  className="hidden sm:block absolute inset-0 bg-[linear-gradient(90deg,rgba(4,47,46,0)_0%,rgba(4,47,46,0)_43%,rgba(4,47,46,0.8)_55%,rgba(4,47,46,0.95)_65%,rgba(4,47,46,0.98)_100%)]"
+                />
+                {/* Crisp Top-Left Agency Emblem Strip */}
+                <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 z-10 inline-flex items-center gap-2 rounded-xl bg-white/95 px-2.5 py-1.5 shadow-md ring-1 ring-black/10">
+                  <KupangCrestLogo className="w-6 h-6 shrink-0" />
+                  <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
+                  <PandawaLogo className="w-6 h-6 shrink-0" />
+                  <span className="text-[11px] font-extrabold text-teal-950 tracking-tight whitespace-nowrap">
+                    DinkesP2KB · Kab. Kupang
+                  </span>
+                </div>
+              </div>
+
+              {/* Right Editorial Typography Column */}
+              <div className="relative z-10 sm:ml-auto sm:w-[53%] bg-[#042f2e] sm:bg-transparent px-5 pb-6 pt-2 sm:py-10 sm:pr-8 sm:pl-4 sm:pt-14 flex flex-col justify-center items-start sm:items-end sm:text-right">
+                <p className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-teal-300">
+                  Informasi &amp; Pengumuman Kepegawaian
+                </p>
+                <h2
+                  id="promo-popup-title"
+                  className="text-xl sm:text-[26px] font-extrabold text-white leading-[1.18] tracking-tight headline-balance mt-2"
+                >
+                  Transformasi Satu Data Kepegawaian{' '}
+                  <span className="text-amber-400 whitespace-nowrap">36 Unit Kerja</span> Kabupaten Kupang
+                </h2>
+                <p className="text-xs sm:text-[13.5px] text-teal-50/90 leading-relaxed mt-3 max-w-[390px] text-pretty">
+                  Implementasi PANDAWA-DINKESP2KB menghapus disparitas format manual antar unit kerja. Melalui mesin aplikasi ini, seluruh perubahan status hingga Tugas Belajar terpantau langsung oleh Sub Bagian Umum &amp; Kepegawaian.
+                </p>
+                <div className="mt-5 flex flex-wrap items-center sm:justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleExplorePromoSection}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold shadow-md transition-colors whitespace-nowrap"
+                  >
+                    Cek Selengkapnya
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenPromoArticle}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/12 hover:bg-white/22 text-white border border-white/25 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                  >
+                    Baca Artikel Lengkap
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Full-Bleed Dual-Tone Bottom Accent Edge */}
+            <div className="relative z-20 h-1.5 w-full flex" aria-hidden="true">
+              <div className="w-2/3 bg-gradient-to-r from-teal-400 to-emerald-400" />
+              <div className="w-1/3 bg-amber-400" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Article Reader Modal */}
       {selectedArticle && (
