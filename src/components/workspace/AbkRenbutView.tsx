@@ -33,6 +33,7 @@ interface AbkRenbutViewProps {
   employees: Employee[];
   cutOffDate: string;
   readOnly?: boolean;
+  assignedUnit?: string | null;
   onUpdateAbk: (id: string, patch: Partial<AbkPosition>) => void;
   onImportAbk: (positions: AbkPosition[], sheetName: string) => void;
   onProposeSppt: (rec: SpptRecommendation) => void;
@@ -44,6 +45,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
   employees,
   cutOffDate,
   readOnly = false,
+  assignedUnit = null,
   onUpdateAbk,
   onImportAbk,
   onProposeSppt,
@@ -200,7 +202,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                         Rekomendasi relokasi: <strong>{rec.rekomendasiJumlah} tenaga</strong>
                       </p>
                     </div>
-                    {!readOnly && (
+                    {!readOnly && !assignedUnit && (
                       <button
                         type="button"
                         onClick={() => onProposeSppt(rec)}
@@ -223,20 +225,26 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
       <section className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-              {(['ALL', 'DINKES', 'LABKESDA', 'PUSKESMAS'] as const).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setFilterCluster(key)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
-                    filterCluster === key ? 'bg-white text-teal-800 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {key === 'ALL' ? 'Semua (36 Unit)' : key === 'DINKES' ? 'Dinkes Induk' : key === 'LABKESDA' ? 'Labkesda' : '26 Puskesmas'}
-                </button>
-              ))}
-            </div>
+            {assignedUnit ? (
+              <span className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-200 bg-teal-50 text-teal-900">
+                {assignedUnit}
+              </span>
+            ) : (
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+                {(['ALL', 'DINKES', 'LABKESDA', 'PUSKESMAS'] as const).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilterCluster(key)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
+                      filterCluster === key ? 'bg-white text-teal-800 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {key === 'ALL' ? 'Semua (36 Unit)' : key === 'DINKES' ? 'Dinkes Induk' : key === 'LABKESDA' ? 'Labkesda' : '26 Puskesmas'}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input

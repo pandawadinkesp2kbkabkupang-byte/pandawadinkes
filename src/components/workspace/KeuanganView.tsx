@@ -17,6 +17,7 @@ interface KeuanganViewProps {
   kgbRecords: KgbSyncRecord[];
   settings: AppSettings;
   cutOffDate: string;
+  assignedUnit?: string | null;
   onSyncKgbStatus: (emp: Employee, nextTmt: string, newSalary: number, status: KgbSyncRecord['status']) => void;
 }
 
@@ -25,6 +26,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
   kgbRecords,
   settings,
   cutOffDate,
+  assignedUnit = null,
   onSyncKgbStatus,
 }) => {
   const [filterDays, setFilterDays] = useState<number>(180);
@@ -131,16 +133,22 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
                 className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
               />
             </div>
-            <select
-              aria-label="Filter klaster keuangan"
-              value={clusterFilter}
-              onChange={(e) => setClusterFilter(e.target.value as 'ALL' | 'DINKES' | 'UPTD')}
-              className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700"
-            >
-              <option value="ALL">Semua Unit</option>
-              <option value="DINKES">Dinkes Induk</option>
-              <option value="UPTD">Labkesda &amp; Puskesmas</option>
-            </select>
+            {assignedUnit ? (
+              <span className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-200 bg-teal-50 text-teal-900">
+                {assignedUnit}
+              </span>
+            ) : (
+              <select
+                aria-label="Filter klaster keuangan"
+                value={clusterFilter}
+                onChange={(e) => setClusterFilter(e.target.value as 'ALL' | 'DINKES' | 'UPTD')}
+                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700"
+              >
+                <option value="ALL">Semua Unit</option>
+                <option value="DINKES">Dinkes Induk</option>
+                <option value="UPTD">Labkesda &amp; Puskesmas</option>
+              </select>
+            )}
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
               {[
                 { label: '90 Hari', val: 90 },

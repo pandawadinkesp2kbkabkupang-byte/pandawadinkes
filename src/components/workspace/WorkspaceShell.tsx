@@ -118,7 +118,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     {currentUser.nama}
                   </p>
                   <p className="text-[11px] text-amber-300 font-medium">
-                    {ROLE_DISPLAY[currentUser.role]} · {currentUser.username}
+                    {ROLE_DISPLAY[currentUser.role]} ·{' '}
+                    {currentUser.role !== 'super_admin' &&
+                    currentUser.assignedUnit &&
+                    currentUser.assignedUnit !== 'ALL'
+                      ? currentUser.assignedUnit
+                      : currentUser.username}
                   </p>
                 </div>
               </div>

@@ -3,8 +3,11 @@ import { MapPin, Building2, Users, X, ZoomIn, ZoomOut, RotateCcw } from 'lucide-
 import { ClusterType, Employee, UnitWork } from '../../types';
 import { UNITS } from '../../data/units';
 
+import { UnitCountBreakdown } from '../../firebase/publicSummary';
+
 interface KupangFacilityMapProps {
   employees: Employee[];
+  unitCounts?: Record<string, UnitCountBreakdown>;
   onSelectUnit?: (unitName: string) => void;
 }
 
@@ -22,13 +25,19 @@ function project(lat: number, lng: number): { x: number; y: number } {
   return { x, y };
 }
 
-export const KupangFacilityMap: React.FC<KupangFacilityMapProps> = ({ employees, onSelectUnit }) => {
+export const KupangFacilityMap: React.FC<KupangFacilityMapProps> = ({ employees, unitCounts, onSelectUnit }) => {
   const [filterCluster, setFilterCluster] = useState<'ALL' | ClusterType>('ALL');
   const [selectedUnit, setSelectedUnit] = useState<UnitWork | null>(UNITS.find((u) => u.id === 'pkm-tarus') || null);
   const [zoom, setZoom] = useState(1);
 
   const countByUnit = useMemo(() => {
     const map = new Map<string, { total: number; pns: number; pppk: number; nonAsn: number }>();
+    if (unitCounts) {
+      for (const [k, v] of Object.entries(unitCounts)) {
+        map.set(k, v);
+      }
+      return map;
+    }
     for (const e of employees) {
       const cur = map.get(e.tempatBertugas) || { total: 0, pns: 0, pppk: 0, nonAsn: 0 };
       cur.total += 1;
@@ -38,7 +47,7 @@ export const KupangFacilityMap: React.FC<KupangFacilityMapProps> = ({ employees,
       map.set(e.tempatBertugas, cur);
     }
     return map;
-  }, [employees]);
+  }, [employees, unitCounts]);
 
   // Group the 9 Dinkes Induk units into 1 pin at Oelamasi HQ for visual clarity
   const mapNodes = useMemo(() => {

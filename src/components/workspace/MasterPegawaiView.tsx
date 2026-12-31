@@ -42,6 +42,7 @@ interface MasterPegawaiViewProps {
   settings: AppSettings;
   cutOffDate: string;
   userRole: UserRole;
+  assignedUnit?: string | null;
   initialSearch?: string;
   onAddEmployee: (emp: Employee) => void;
   onUpdateEmployee: (id: string, patch: Partial<Employee>, note?: string) => void;
@@ -86,6 +87,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
   settings,
   cutOffDate,
   userRole,
+  assignedUnit = null,
   initialSearch = '',
   onAddEmployee,
   onUpdateEmployee,
@@ -120,7 +122,10 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
   const [profileEmp, setProfileEmp] = useState<Employee | null>(null);
   const [printTarget, setPrintTarget] = useState<{ emp: Employee; doc: PrintDocType } | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [addForm, setAddForm] = useState<Partial<Employee>>(EMPTY_FORM());
+  const [addForm, setAddForm] = useState<Partial<Employee>>(() => ({
+    ...EMPTY_FORM(),
+    tempatBertugas: assignedUnit || 'Puskesmas Tarus',
+  }));
   const [showBulkSpptModal, setShowBulkSpptModal] = useState(false);
   const [bulkUnit, setBulkUnit] = useState('Puskesmas Oepoli');
   const [bulkDate, setBulkDate] = useState(cutOffDate);
@@ -214,6 +219,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
       id,
       {
         ...inlineDraft,
+        ...(assignedUnit ? { tempatBertugas: assignedUnit } : {}),
         pangkat: PANGKAT_BY_GOLONGAN[gol] || undefined,
       },
       'Edit cepat inline Master Pegawai'
@@ -267,7 +273,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
       tubelSelesai: addForm.tubelSelesai || '',
       spptTanggal: addForm.spptTanggal || '',
       spptAsal: addForm.spptAsal || '',
-      tempatBertugas: addForm.tempatBertugas || 'Puskesmas Tarus',
+      tempatBertugas: assignedUnit || addForm.tempatBertugas || 'Puskesmas Tarus',
       keterangan: addForm.keterangan || '',
       statusKepegawaian: addForm.statusKepegawaian || 'PNS',
       bupAge: addForm.bupAge || 58,
@@ -280,7 +286,7 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
     };
     onAddEmployee(newEmp);
     setShowAddModal(false);
-    setAddForm(EMPTY_FORM());
+    setAddForm({ ...EMPTY_FORM(), tempatBertugas: assignedUnit || 'Puskesmas Tarus' });
   };
 
   return (
@@ -444,35 +450,43 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
               className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
             />
           </div>
-          <select
-            aria-label="Filter klaster"
-            value={filterCluster}
-            onChange={(e) => {
-              setFilterCluster(e.target.value as 'ALL' | ClusterType);
-              setFilterUnit('ALL');
-              setPage(1);
-            }}
-            className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
-          >
-            <option value="ALL">Semua Klaster</option>
-            <option value="DINKES">Dinkes Induk (9 Unit)</option>
-            <option value="LABKESDA">UPTD Labkesda</option>
-            <option value="PUSKESMAS">26 Puskesmas</option>
-          </select>
-          <select
-            aria-label="Filter unit kerja"
-            value={filterUnit}
-            onChange={(e) => {
-              setFilterUnit(e.target.value);
-              setPage(1);
-            }}
-            className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white max-w-[220px]"
-          >
-            <option value="ALL">Semua Unit Kerja</option>
-            {UNITS.filter((u) => filterCluster === 'ALL' || u.cluster === filterCluster).map((u) => (
-              <option key={u.id} value={u.name}>{u.shortName}</option>
-            ))}
-          </select>
+          {assignedUnit ? (
+            <span className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-200 bg-teal-50 text-teal-900">
+              {assignedUnit}
+            </span>
+          ) : (
+            <>
+              <select
+                aria-label="Filter klaster"
+                value={filterCluster}
+                onChange={(e) => {
+                  setFilterCluster(e.target.value as 'ALL' | ClusterType);
+                  setFilterUnit('ALL');
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="ALL">Semua Klaster</option>
+                <option value="DINKES">Dinkes Induk (9 Unit)</option>
+                <option value="LABKESDA">UPTD Labkesda</option>
+                <option value="PUSKESMAS">26 Puskesmas</option>
+              </select>
+              <select
+                aria-label="Filter unit kerja"
+                value={filterUnit}
+                onChange={(e) => {
+                  setFilterUnit(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white max-w-[220px]"
+              >
+                <option value="ALL">Semua Unit Kerja</option>
+                {UNITS.filter((u) => filterCluster === 'ALL' || u.cluster === filterCluster).map((u) => (
+                  <option key={u.id} value={u.name}>{u.shortName}</option>
+                ))}
+              </select>
+            </>
+          )}
           <select
             aria-label="Filter status kepegawaian"
             value={filterStatus}
@@ -525,13 +539,15 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
               {selectedIds.length} pegawai dipilih
             </span>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowBulkSpptModal(true)}
-                className="px-3 py-1 rounded-md bg-teal-700 text-white font-semibold hover:bg-teal-800"
-              >
-                SPPT Massal
-              </button>
+              {!assignedUnit && (
+                <button
+                  type="button"
+                  onClick={() => setShowBulkSpptModal(true)}
+                  className="px-3 py-1 rounded-md bg-teal-700 text-white font-semibold hover:bg-teal-800"
+                >
+                  SPPT Massal
+                </button>
+              )}
               {allowDelete && (
                 <button
                   type="button"
@@ -711,16 +727,20 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap text-slate-800">
                       {isEditing ? (
-                        <select
-                          aria-label="Unit penempatan"
-                          value={inlineDraft.tempatBertugas || emp.tempatBertugas}
-                          onChange={(e) => setInlineDraft((d) => ({ ...d, tempatBertugas: e.target.value }))}
-                          className="px-1.5 py-0.5 border border-teal-600 rounded text-xs"
-                        >
-                          {UNITS.map((u) => (
-                            <option key={u.id} value={u.name}>{u.name}</option>
-                          ))}
-                        </select>
+                        assignedUnit ? (
+                          <span className="text-xs font-semibold text-teal-800">{assignedUnit}</span>
+                        ) : (
+                          <select
+                            aria-label="Unit penempatan"
+                            value={inlineDraft.tempatBertugas || emp.tempatBertugas}
+                            onChange={(e) => setInlineDraft((d) => ({ ...d, tempatBertugas: e.target.value }))}
+                            className="px-1.5 py-0.5 border border-teal-600 rounded text-xs"
+                          >
+                            {UNITS.map((u) => (
+                              <option key={u.id} value={u.name}>{u.name}</option>
+                            ))}
+                          </select>
+                        )
                       ) : (
                         emp.tempatBertugas
                       )}
@@ -1000,15 +1020,24 @@ export const MasterPegawaiView: React.FC<MasterPegawaiViewProps> = ({
               </div>
               <div>
                 <label className="block font-medium text-slate-700 mb-1">Tempat Bertugas</label>
-                <select
-                  value={addForm.tempatBertugas || 'Puskesmas Tarus'}
-                  onChange={(e) => setAddForm((f) => ({ ...f, tempatBertugas: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                >
-                  {UNITS.map((u) => (
-                    <option key={u.id} value={u.name}>{u.name}</option>
-                  ))}
-                </select>
+                {assignedUnit ? (
+                  <input
+                    type="text"
+                    readOnly
+                    value={assignedUnit}
+                    className="w-full px-3 py-2 border border-teal-200 rounded-lg bg-teal-50 text-teal-900 font-semibold"
+                  />
+                ) : (
+                  <select
+                    value={addForm.tempatBertugas || 'Puskesmas Tarus'}
+                    onChange={(e) => setAddForm((f) => ({ ...f, tempatBertugas: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u.id} value={u.name}>{u.name}</option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div>
                 <label className="block font-medium text-slate-700 mb-1">Pendidikan</label>

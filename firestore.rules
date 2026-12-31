@@ -1,0 +1,603 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // 1. Global Default-Deny Safety Net
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // 2. Hardened Global Primitives & RBAC Helpers
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified()
+        && request.auth.token.email.lower() in [
+          'pandawadinkesp2kbkabkupang@gmail.com',
+          'baitanueckhy@gmail.com'
+        ];
+    }
+
+    function isAdminDoc() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function hasRoleDoc() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/roleUsers/$(request.auth.uid));
+    }
+
+    function roleDoc() {
+      return get(/databases/$(database)/documents/roleUsers/$(request.auth.uid)).data;
+    }
+
+    function isActiveRoleDoc() {
+      return hasRoleDoc() && roleDoc().aktif == true;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin()
+        || isAdminDoc()
+        || (isActiveRoleDoc() && roleDoc().role == 'super_admin');
+    }
+
+    function isKepegawaian() {
+      return isSuperAdmin()
+        || (isActiveRoleDoc() && roleDoc().role == 'admin_kepegawaian');
+    }
+
+    function isKeuangan() {
+      return isSuperAdmin()
+        || (isActiveRoleDoc() && roleDoc().role == 'keuangan');
+    }
+
+    function isStaff() {
+      return isSuperAdmin()
+        || (isActiveRoleDoc() && roleDoc().role in ['super_admin', 'admin_kepegawaian', 'keuangan', 'pimpinan']);
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidDateStr(val) {
+      return val is string && val.size() <= 20;
+    }
+
+    function isValidRole(val) {
+      return val in ['super_admin', 'admin_kepegawaian', 'keuangan', 'pimpinan'];
+    }
+
+    // =========================================================================
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidPublicSummary(data) {
+      return data.keys().hasAll(['total', 'pns', 'pppk', 'nonAsn', 'dinkes', 'nonDinkes', 'unitCounts', 'buckets', 'updatedAt'])
+        && data.keys().hasOnly(['total', 'pns', 'pppk', 'nonAsn', 'dinkes', 'nonDinkes', 'unitCounts', 'buckets', 'updatedAt'])
+        && data.total is number && data.total >= 0 && data.total <= 100000
+        && data.pns is number && data.pns >= 0 && data.pns <= 100000
+        && data.pppk is number && data.pppk >= 0 && data.pppk <= 100000
+        && data.nonAsn is number && data.nonAsn >= 0 && data.nonAsn <= 100000
+        && data.dinkes is number && data.dinkes >= 0 && data.dinkes <= 100000
+        && data.nonDinkes is number && data.nonDinkes >= 0 && data.nonDinkes <= 100000
+        && data.unitCounts is map && data.unitCounts.keys().size() <= 60
+        && data.buckets is map && data.buckets.keys().size() <= 6
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPublicSettings(data) {
+      return data.keys().hasAll(['runningText', 'namaInstansi', 'alamatInstansi', 'updatedAt'])
+        && data.keys().hasOnly(['runningText', 'namaInstansi', 'alamatInstansi', 'namaKadis', 'namaKasubag', 'namaBendahara', 'updatedAt'])
+        && data.runningText is string && data.runningText.size() <= 1000
+        && data.namaInstansi is string && data.namaInstansi.size() <= 200
+        && data.alamatInstansi is string && data.alamatInstansi.size() <= 300
+        && isOptString(data, 'namaKadis', 150)
+        && isOptString(data, 'namaKasubag', 150)
+        && isOptString(data, 'namaBendahara', 150)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCloudMeta(data) {
+      return data.keys().hasAll(['initialized', 'updatedAt'])
+        && data.keys().hasOnly(['initialized', 'initializedBy', 'employeeCount', 'updatedAt'])
+        && data.initialized is bool
+        && isOptString(data, 'initializedBy', 128)
+        && (!('employeeCount' in data) || (data.employeeCount is number && data.employeeCount >= 0 && data.employeeCount <= 100000))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'runningText', 'namaInstansi', 'alamatInstansi',
+          'namaKadis', 'nipKadis', 'namaKasubag', 'nipKasubag',
+          'namaBendahara', 'nipBendahara', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'runningText', 'namaInstansi', 'alamatInstansi',
+          'namaKadis', 'nipKadis', 'namaKasubag', 'nipKasubag',
+          'namaBendahara', 'nipBendahara', 'lastAutoBackup', 'updatedAt'
+        ])
+        && data.runningText is string && data.runningText.size() <= 1000
+        && data.namaInstansi is string && data.namaInstansi.size() <= 200
+        && data.alamatInstansi is string && data.alamatInstansi.size() <= 300
+        && data.namaKadis is string && data.namaKadis.size() <= 150
+        && data.nipKadis is string && data.nipKadis.size() <= 40
+        && data.namaKasubag is string && data.namaKasubag.size() <= 150
+        && data.nipKasubag is string && data.nipKasubag.size() <= 40
+        && data.namaBendahara is string && data.namaBendahara.size() <= 150
+        && data.nipBendahara is string && data.nipBendahara.size() <= 40
+        && isOptString(data, 'lastAutoBackup', 40)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRoleUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'nama', 'role', 'aktif', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'nama', 'jabatan', 'nip', 'role', 'aktif', 'accessId', 'assignedUnit', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 150
+        && isOptString(data, 'jabatan', 150)
+        && isOptString(data, 'nip', 40)
+        && isOptString(data, 'accessId', 128)
+        && isOptString(data, 'assignedUnit', 180)
+        && isValidRole(data.role)
+        && data.aktif is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStaffAccess(data) {
+      return data.keys().hasAll(['id', 'email', 'nama', 'role', 'aktif', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'email', 'nama', 'jabatan', 'nip', 'role', 'aktif', 'assignedUnit', 'updatedAt'])
+        && isValidId(data.id)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 150
+        && isOptString(data, 'jabatan', 150)
+        && isOptString(data, 'nip', 40)
+        && isOptString(data, 'assignedUnit', 180)
+        && isValidRole(data.role)
+        && data.aktif is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.grantedAt == request.time;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+          'id', 'no', 'nama', 'tanggalLahir', 'jenisKelamin', 'nip',
+          'pangkat', 'golRuang', 'jabatan', 'pendidikan', 'jurusan',
+          'tmtCpns', 'tubelMulai', 'tubelSelesai', 'spptTanggal', 'spptAsal',
+          'tempatBertugas', 'keterangan', 'statusKepegawaian', 'bupAge',
+          'tmtKgbTerakhir', 'tmtPangkatTerakhir', 'strBerlakuSampai',
+          'kontrakBerakhir', 'gajiPokok', 'telepon'
+        ])
+        && data.keys().hasOnly([
+          'id', 'no', 'nama', 'tanggalLahir', 'jenisKelamin', 'nip',
+          'pangkat', 'golRuang', 'jabatan', 'pendidikan', 'jurusan',
+          'tmtCpns', 'tubelMulai', 'tubelSelesai', 'spptTanggal', 'spptAsal',
+          'tempatBertugas', 'keterangan', 'statusKepegawaian', 'bupAge',
+          'tmtKgbTerakhir', 'tmtPangkatTerakhir', 'strBerlakuSampai',
+          'kontrakBerakhir', 'gajiPokok', 'telepon'
+        ])
+        && isValidId(data.id)
+        && data.no is number && data.no >= 0 && data.no <= 100000
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160
+        && isValidDateStr(data.tanggalLahir)
+        && data.jenisKelamin in ['L', 'P']
+        && data.nip is string && data.nip.size() <= 40
+        && data.pangkat is string && data.pangkat.size() <= 100
+        && data.golRuang is string && data.golRuang.size() <= 30
+        && data.jabatan is string && data.jabatan.size() <= 180
+        && data.pendidikan is string && data.pendidikan.size() <= 80
+        && data.jurusan is string && data.jurusan.size() <= 150
+        && isValidDateStr(data.tmtCpns)
+        && isValidDateStr(data.tubelMulai)
+        && isValidDateStr(data.tubelSelesai)
+        && isValidDateStr(data.spptTanggal)
+        && data.spptAsal is string && data.spptAsal.size() <= 180
+        && data.tempatBertugas is string && data.tempatBertugas.size() <= 180
+        && data.keterangan is string && data.keterangan.size() <= 500
+        && data.statusKepegawaian in ['PNS', 'CPNS', 'PPPK', 'Non-ASN']
+        && data.bupAge in [58, 60]
+        && isValidDateStr(data.tmtKgbTerakhir)
+        && isValidDateStr(data.tmtPangkatTerakhir)
+        && isValidDateStr(data.strBerlakuSampai)
+        && isValidDateStr(data.kontrakBerakhir)
+        && data.gajiPokok is number && data.gajiPokok >= 0 && data.gajiPokok <= 100000000
+        && data.telepon is string && data.telepon.size() <= 40;
+    }
+
+    function isValidAbkPosition(data) {
+      return data.keys().hasAll([
+          'id', 'unitId', 'unitName', 'cluster', 'jabatan',
+          'kelasJabatan', 'standarAbk', 'kuotaKemenkes', 'usulanFormasi'
+        ])
+        && data.keys().hasOnly([
+          'id', 'unitId', 'unitName', 'cluster', 'jabatan',
+          'kelasJabatan', 'standarAbk', 'kuotaKemenkes', 'usulanFormasi'
+        ])
+        && isValidId(data.id)
+        && data.unitId is string && data.unitId.size() <= 80
+        && data.unitName is string && data.unitName.size() <= 180
+        && data.cluster in ['DINKES', 'LABKESDA', 'PUSKESMAS']
+        && data.jabatan is string && data.jabatan.size() <= 180
+        && data.kelasJabatan is number && data.kelasJabatan >= 1 && data.kelasJabatan <= 20
+        && data.standarAbk is number && data.standarAbk >= 0 && data.standarAbk <= 1000
+        && data.kuotaKemenkes is number && data.kuotaKemenkes >= 0 && data.kuotaKemenkes <= 1000
+        && data.usulanFormasi is number && data.usulanFormasi >= 0 && data.usulanFormasi <= 1000;
+    }
+
+    function isValidCutiRecord(data) {
+      return data.keys().hasAll([
+          'id', 'employeeId', 'namaPegawai', 'nip', 'unit', 'jenisCuti',
+          'tanggalMulai', 'tanggalSelesai', 'jumlahHariKerja', 'alasan', 'status', 'tanggalPengajuan'
+        ])
+        && data.keys().hasOnly([
+          'id', 'employeeId', 'namaPegawai', 'nip', 'unit', 'jenisCuti',
+          'tanggalMulai', 'tanggalSelesai', 'jumlahHariKerja', 'alasan', 'status', 'tanggalPengajuan'
+        ])
+        && isValidId(data.id)
+        && data.employeeId is string && data.employeeId.size() <= 128
+        && data.namaPegawai is string && data.namaPegawai.size() <= 160
+        && data.nip is string && data.nip.size() <= 40
+        && data.unit is string && data.unit.size() <= 180
+        && data.jenisCuti in ['Tahunan', 'Sakit', 'Melahirkan', 'Alasan Penting', 'Besar']
+        && isValidDateStr(data.tanggalMulai)
+        && isValidDateStr(data.tanggalSelesai)
+        && data.jumlahHariKerja is number && data.jumlahHariKerja >= 0 && data.jumlahHariKerja <= 366
+        && data.alasan is string && data.alasan.size() <= 500
+        && data.status in ['Menunggu Atasan', 'Menunggu Kasubag', 'Disetujui', 'Ditolak']
+        && isValidDateStr(data.tanggalPengajuan);
+    }
+
+    function isValidMutasiRecord(data) {
+      return data.keys().hasAll([
+          'id', 'employeeId', 'namaPegawai', 'nip', 'jenis',
+          'unitAsal', 'unitTujuan', 'jabatanBaru', 'nomorSk', 'tmtSk', 'status', 'catatan'
+        ])
+        && data.keys().hasOnly([
+          'id', 'employeeId', 'namaPegawai', 'nip', 'jenis',
+          'unitAsal', 'unitTujuan', 'jabatanBaru', 'nomorSk', 'tmtSk', 'status', 'catatan'
+        ])
+        && isValidId(data.id)
+        && data.employeeId is string && data.employeeId.size() <= 128
+        && data.namaPegawai is string && data.namaPegawai.size() <= 160
+        && data.nip is string && data.nip.size() <= 40
+        && data.jenis in ['Mutasi', 'Rotasi Nakes', 'SPPT', 'Plt Kepala Puskesmas', 'Plh Kepala Puskesmas']
+        && data.unitAsal is string && data.unitAsal.size() <= 180
+        && data.unitTujuan is string && data.unitTujuan.size() <= 180
+        && data.jabatanBaru is string && data.jabatanBaru.size() <= 180
+        && data.nomorSk is string && data.nomorSk.size() <= 120
+        && isValidDateStr(data.tmtSk)
+        && data.status in ['Draf', 'Menunggu Persetujuan', 'SK Diterbitkan']
+        && data.catatan is string && data.catatan.size() <= 500;
+    }
+
+    function isValidKpLog(data) {
+      return data.keys().hasAll([
+          'id', 'employeeId', 'namaPegawai', 'nip', 'golLama',
+          'golBaru', 'pangkatBaru', 'nomorSk', 'tmtSk', 'status'
+        ])
+        && data.keys().hasOnly([
+          'id', 'employeeId', 'namaPegawai', 'nip', 'golLama',
+          'golBaru', 'pangkatBaru', 'nomorSk', 'tmtSk', 'status'
+        ])
+        && isValidId(data.id)
+        && data.employeeId is string && data.employeeId.size() <= 128
+        && data.namaPegawai is string && data.namaPegawai.size() <= 160
+        && data.nip is string && data.nip.size() <= 40
+        && data.golLama is string && data.golLama.size() <= 30
+        && data.golBaru is string && data.golBaru.size() <= 30
+        && data.pangkatBaru is string && data.pangkatBaru.size() <= 100
+        && data.nomorSk is string && data.nomorSk.size() <= 120
+        && isValidDateStr(data.tmtSk)
+        && data.status in ['Usulan', 'SK Diterbitkan'];
+    }
+
+    function isValidKgbRecord(data) {
+      return data.keys().hasAll([
+          'id', 'employeeId', 'nomorNota', 'tanggalNota',
+          'tmtKgbBaru', 'gajiLama', 'gajiBaru', 'status'
+        ])
+        && data.keys().hasOnly([
+          'id', 'employeeId', 'nomorNota', 'tanggalNota',
+          'tmtKgbBaru', 'gajiLama', 'gajiBaru', 'status'
+        ])
+        && isValidId(data.id)
+        && data.employeeId is string && data.employeeId.size() <= 128
+        && data.nomorNota is string && data.nomorNota.size() <= 120
+        && isValidDateStr(data.tanggalNota)
+        && isValidDateStr(data.tmtKgbBaru)
+        && data.gajiLama is number && data.gajiLama >= 0 && data.gajiLama <= 100000000
+        && data.gajiBaru is number && data.gajiBaru >= 0 && data.gajiBaru <= 100000000
+        && data.status in ['Siap Usul', 'Diajukan Keuangan', 'Selesai Disesuaikan'];
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll(['id', 'judul', 'ringkasan', 'isi', 'kategori', 'tanggal', 'penulis', 'gambar'])
+        && data.keys().hasOnly(['id', 'judul', 'ringkasan', 'isi', 'kategori', 'tanggal', 'penulis', 'gambar'])
+        && isValidId(data.id)
+        && data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 250
+        && data.ringkasan is string && data.ringkasan.size() <= 600
+        && data.isi is string && data.isi.size() <= 5000
+        && data.kategori is string && data.kategori.size() <= 80
+        && isValidDateStr(data.tanggal)
+        && data.penulis is string && data.penulis.size() <= 150
+        && data.gambar is string && data.gambar.size() <= 500;
+    }
+
+    function isValidGallery(data) {
+      return data.keys().hasAll(['id', 'judul', 'lokasi', 'tanggal', 'kategori', 'gambar'])
+        && data.keys().hasOnly(['id', 'judul', 'lokasi', 'tanggal', 'kategori', 'gambar'])
+        && isValidId(data.id)
+        && data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 200
+        && data.lokasi is string && data.lokasi.size() <= 200
+        && isValidDateStr(data.tanggal)
+        && data.kategori is string && data.kategori.size() <= 80
+        && data.gambar is string && data.gambar.size() <= 500;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'waktu', 'pengguna', 'role', 'modul', 'aksi', 'detail', 'actorUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'waktu', 'pengguna', 'role', 'modul', 'aksi', 'detail', 'actorUid', 'createdAt'])
+        && isValidId(data.id)
+        && data.waktu is string && data.waktu.size() <= 40
+        && data.pengguna is string && data.pengguna.size() <= 150
+        && isValidRole(data.role)
+        && data.modul is string && data.modul.size() <= 120
+        && data.aksi is string && data.aksi.size() <= 120
+        && data.detail is string && data.detail.size() <= 600
+        && data.actorUid == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function hasValidStaffAccessForSelf(data) {
+      return ('accessId' in data)
+        && isValidId(data.accessId)
+        && exists(/databases/$(database)/documents/staffAccess/$(data.accessId))
+        && get(/databases/$(database)/documents/staffAccess/$(data.accessId)).data.email.lower() == request.auth.token.email.lower()
+        && get(/databases/$(database)/documents/staffAccess/$(data.accessId)).data.aktif == true
+        && get(/databases/$(database)/documents/staffAccess/$(data.accessId)).data.role == data.role
+        && data.aktif == true;
+    }
+
+    // =========================================================================
+    // 4. Public Non-PII Portal Data (Read: Public, Write: Authorized Staff)
+    // =========================================================================
+    match /publicMeta/summary {
+      allow get: if true;
+      allow create, update: if isVerified() && isValidPublicSummary(incoming()) && isKepegawaian();
+      allow delete: if false;
+    }
+
+    match /publicMeta/settings {
+      allow get: if true;
+      allow create, update: if isVerified() && isValidPublicSettings(incoming()) && isSuperAdmin();
+      allow delete: if false;
+    }
+
+    match /articles/{articleId} {
+      allow list: if true;
+      allow get: if isValidId(articleId);
+      allow create: if isVerified() && isValidId(articleId) && isValidArticle(incoming()) && isSuperAdmin();
+      allow update: if isVerified() && isValidId(articleId) && isValidArticle(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['judul', 'ringkasan', 'isi', 'kategori', 'tanggal', 'penulis', 'gambar'])
+        && isSuperAdmin();
+      allow delete: if isVerified() && isValidId(articleId) && isSuperAdmin();
+    }
+
+    match /gallery/{galleryId} {
+      allow list: if true;
+      allow get: if isValidId(galleryId);
+      allow create: if isVerified() && isValidId(galleryId) && isValidGallery(incoming()) && isSuperAdmin();
+      allow update: if isVerified() && isValidId(galleryId) && isValidGallery(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['judul', 'lokasi', 'tanggal', 'kategori', 'gambar'])
+        && isSuperAdmin();
+      allow delete: if isVerified() && isValidId(galleryId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // 5. Internal Metadata, Settings & Access Control (Zero Public Access)
+    // =========================================================================
+    match /meta/state {
+      allow get: if isVerified() && isStaff();
+      allow create, update: if isVerified() && isValidCloudMeta(incoming()) && isSuperAdmin();
+      allow delete: if false;
+    }
+
+    match /settings/main {
+      allow get: if isVerified() && isStaff();
+      allow create, update: if isVerified() && isValidAppSettings(incoming()) && isSuperAdmin();
+      allow delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isVerified() && isSuperAdmin();
+      allow create, update: if isVerified() && isValidId(uid) && isValidAdminMarker(incoming()) && isBootstrappedAdmin();
+      allow delete: if isVerified() && isValidId(uid) && isBootstrappedAdmin();
+    }
+
+    match /staffAccess/{accessId} {
+      allow get: if isVerified() && isValidId(accessId)
+        && (isSuperAdmin() || existing().email.lower() == request.auth.token.email.lower());
+      allow list: if isVerified() && isSuperAdmin();
+      allow create: if isVerified() && isValidId(accessId) && isValidStaffAccess(incoming()) && isSuperAdmin();
+      allow update: if isVerified() && isValidId(accessId) && isValidStaffAccess(incoming())
+        && incoming().id == existing().id
+        && incoming().email == existing().email
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'jabatan', 'nip', 'role', 'aktif', 'assignedUnit', 'updatedAt'])
+        && isSuperAdmin();
+      allow delete: if isVerified() && isValidId(accessId) && isSuperAdmin();
+    }
+
+    match /roleUsers/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isVerified() && isSuperAdmin();
+      allow create: if isVerified() && isValidId(uid) && isValidRoleUser(incoming())
+        && incoming().uid == uid
+        && (
+          isSuperAdmin()
+          || (request.auth.uid == uid && isBootstrappedAdmin() && incoming().role == 'super_admin' && incoming().aktif == true)
+          || (request.auth.uid == uid && hasValidStaffAccessForSelf(incoming()))
+        );
+      allow update: if isVerified() && isValidId(uid) && isValidRoleUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'jabatan', 'nip', 'role', 'aktif', 'accessId', 'updatedAt']))
+          || (request.auth.uid == uid && isBootstrappedAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'jabatan', 'nip', 'updatedAt']))
+          || (request.auth.uid == uid && hasValidStaffAccessForSelf(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'jabatan', 'nip', 'role', 'aktif', 'accessId', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(uid) && isSuperAdmin() && uid != request.auth.uid;
+    }
+
+    // =========================================================================
+    // 6. Core Personnel, ABK, Services & Finance Collections
+    // =========================================================================
+    match /employees/{employeeId} {
+      allow get: if isVerified() && isValidId(employeeId) && isStaff();
+      allow list: if isVerified() && isStaff();
+      allow create: if isVerified() && isValidId(employeeId) && isValidEmployee(incoming()) && isKepegawaian();
+      allow update: if isVerified() && isValidId(employeeId) && isValidEmployee(incoming())
+        && incoming().id == existing().id
+        && (
+          (isKepegawaian() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'no', 'nama', 'tanggalLahir', 'jenisKelamin', 'nip',
+            'pangkat', 'golRuang', 'jabatan', 'pendidikan', 'jurusan',
+            'tmtCpns', 'tubelMulai', 'tubelSelesai', 'spptTanggal', 'spptAsal',
+            'tempatBertugas', 'keterangan', 'statusKepegawaian', 'bupAge',
+            'tmtKgbTerakhir', 'tmtPangkatTerakhir', 'strBerlakuSampai',
+            'kontrakBerakhir', 'gajiPokok', 'telepon'
+          ]))
+          || (isKeuangan() && incoming().diff(existing()).affectedKeys().hasOnly(['tmtKgbTerakhir', 'gajiPokok']))
+        );
+      allow delete: if isVerified() && isValidId(employeeId) && isSuperAdmin();
+    }
+
+    match /abkPositions/{abkId} {
+      allow get: if isVerified() && isValidId(abkId) && isStaff();
+      allow list: if isVerified() && isStaff();
+      allow create: if isVerified() && isValidId(abkId) && isValidAbkPosition(incoming()) && isKepegawaian();
+      allow update: if isVerified() && isValidId(abkId) && isValidAbkPosition(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'unitId', 'unitName', 'cluster', 'jabatan',
+          'kelasJabatan', 'standarAbk', 'kuotaKemenkes', 'usulanFormasi'
+        ])
+        && isKepegawaian();
+      allow delete: if isVerified() && isValidId(abkId) && isSuperAdmin();
+    }
+
+    match /cutiRecords/{cutiId} {
+      allow get: if isVerified() && isValidId(cutiId) && isKepegawaian();
+      allow list: if isVerified() && isKepegawaian();
+      allow create: if isVerified() && isValidId(cutiId) && isValidCutiRecord(incoming()) && isKepegawaian();
+      allow update: if isVerified() && isValidId(cutiId) && isValidCutiRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().employeeId == existing().employeeId
+        && (
+          isSuperAdmin()
+          || (
+            isKepegawaian()
+            && !(existing().status in ['Disetujui', 'Ditolak'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(cutiId) && isSuperAdmin();
+    }
+
+    match /mutasiRecords/{mutasiId} {
+      allow get: if isVerified() && isValidId(mutasiId) && isKepegawaian();
+      allow list: if isVerified() && isKepegawaian();
+      allow create: if isVerified() && isValidId(mutasiId) && isValidMutasiRecord(incoming()) && isKepegawaian();
+      allow update: if isVerified() && isValidId(mutasiId) && isValidMutasiRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().employeeId == existing().employeeId
+        && (
+          isSuperAdmin()
+          || (
+            isKepegawaian()
+            && existing().status != 'SK Diterbitkan'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'nomorSk', 'tmtSk', 'catatan'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(mutasiId) && isSuperAdmin();
+    }
+
+    match /kpLogs/{kpId} {
+      allow get: if isVerified() && isValidId(kpId) && isKepegawaian();
+      allow list: if isVerified() && isKepegawaian();
+      allow create: if isVerified() && isValidId(kpId) && isValidKpLog(incoming()) && isKepegawaian();
+      allow update: if isVerified() && isValidId(kpId) && isValidKpLog(incoming())
+        && incoming().id == existing().id
+        && incoming().employeeId == existing().employeeId
+        && (
+          isSuperAdmin()
+          || (
+            isKepegawaian()
+            && existing().status != 'SK Diterbitkan'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'nomorSk', 'tmtSk'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(kpId) && isSuperAdmin();
+    }
+
+    match /kgbRecords/{kgbId} {
+      allow get: if isVerified() && isValidId(kgbId) && isKeuangan();
+      allow list: if isVerified() && isKeuangan();
+      allow create: if isVerified() && isValidId(kgbId) && isValidKgbRecord(incoming()) && isKeuangan();
+      allow update: if isVerified() && isValidId(kgbId) && isValidKgbRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().employeeId == existing().employeeId
+        && (
+          isSuperAdmin()
+          || (
+            isKeuangan()
+            && existing().status != 'Selesai Disesuaikan'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'nomorNota', 'tanggalNota', 'gajiBaru'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(kgbId) && isSuperAdmin();
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isVerified() && isValidId(logId) && isSuperAdmin();
+      allow list: if isVerified() && isSuperAdmin();
+      allow create: if isVerified() && isValidId(logId) && isValidActivityLog(incoming()) && isStaff()
+        && ((isSuperAdmin() && incoming().role == 'super_admin') || (isActiveRoleDoc() && roleDoc().role == incoming().role));
+      allow update, delete: if false;
+    }
+  }
+}

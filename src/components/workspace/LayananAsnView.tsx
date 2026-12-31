@@ -40,6 +40,7 @@ interface LayananAsnViewProps {
   kpLogs: KpLog[];
   settings: AppSettings;
   cutOffDate: string;
+  assignedUnit?: string | null;
   activeSubTab: ServiceSubTab;
   onChangeSubTab: (tab: ServiceSubTab) => void;
   onPromoteEmployee: (empId: string, nomorSk: string, tmtSk: string) => void;
@@ -56,6 +57,7 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   kpLogs,
   settings,
   cutOffDate,
+  assignedUnit = null,
   activeSubTab,
   onChangeSubTab,
   onPromoteEmployee,
@@ -85,9 +87,16 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   const [mutTmt, setMutTmt] = useState('2027-02-01');
   const [mutCatatan, setMutCatatan] = useState('');
 
+  const effectiveCutiEmpId = employees.some((e) => e.id === cutiEmpId)
+    ? cutiEmpId
+    : employees[0]?.id || '';
+  const effectiveMutEmpId = employees.some((e) => e.id === mutEmpId)
+    ? mutEmpId
+    : employees[0]?.id || '';
+
   const cutOffYear = Number(cutOffDate.slice(0, 4)) || 2026;
   const workingDaysPreview = countWorkingDays(cutiStart, cutiEnd);
-  const remainingLeavePreview = calculateRemainingAnnualLeave(cutiEmpId, cutiRecords, cutOffYear);
+  const remainingLeavePreview = calculateRemainingAnnualLeave(effectiveCutiEmpId, cutiRecords, cutOffYear);
 
   // KP Candidates (PNS/CPNS within 1 year of next 4-year cycle)
   const kpCandidates = useMemo(() => {
@@ -122,7 +131,7 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
 
   const handleCutiSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const emp = employees.find((x) => x.id === cutiEmpId);
+    const emp = employees.find((x) => x.id === effectiveCutiEmpId);
     if (!emp || workingDaysPreview <= 0) return;
     onAddCuti({
       id: `cuti-${Date.now()}`,
@@ -144,7 +153,7 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
 
   const handleMutasiSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const emp = employees.find((x) => x.id === mutEmpId);
+    const emp = employees.find((x) => x.id === effectiveMutEmpId);
     if (!emp) return;
     onAddMutasi({
       id: `mut-${Date.now()}`,
@@ -176,24 +185,31 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Sub-module Segmented Navigation */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-fit max-w-full">
-        {subTabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeSubTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onChangeSubTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                active ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {tab.label}
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-fit max-w-full">
+          {subTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeSubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onChangeSubTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  active ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        {assignedUnit && (
+          <span className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-200 bg-teal-50 text-teal-900">
+            {assignedUnit}
+          </span>
+        )}
       </div>
 
       {/* TAB 1: KENAIKAN PANGKAT */}
@@ -593,7 +609,7 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
             </div>
             <div>
               <label className="block font-medium text-slate-700 mb-1">Pilih Pegawai</label>
-              <select value={cutiEmpId} onChange={(e) => setCutiEmpId(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+              <select value={effectiveCutiEmpId} onChange={(e) => setCutiEmpId(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>{e.nama} ({e.tempatBertugas})</option>
                 ))}
@@ -649,7 +665,7 @@ export const LayananAsnView: React.FC<LayananAsnViewProps> = ({
             </div>
             <div>
               <label className="block font-medium text-slate-700 mb-1">Pegawai</label>
-              <select value={mutEmpId} onChange={(e) => setMutEmpId(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+              <select value={effectiveMutEmpId} onChange={(e) => setMutEmpId(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>{e.nama} — {e.tempatBertugas}</option>
                 ))}

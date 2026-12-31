@@ -1,0 +1,348 @@
+{
+  "entities": {
+    "PublicSummary": {
+      "title": "PublicSummary",
+      "description": "Ringkasan statistik agregat non-PII untuk Portal Publik PANDAWA-DINKESP2KB.",
+      "type": "object",
+      "properties": {
+        "total": { "type": "number" },
+        "pns": { "type": "number" },
+        "pppk": { "type": "number" },
+        "nonAsn": { "type": "number" },
+        "dinkes": { "type": "number" },
+        "nonDinkes": { "type": "number" },
+        "unitCounts": { "type": "object" },
+        "buckets": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["total", "pns", "pppk", "nonAsn", "dinkes", "nonDinkes", "unitCounts", "buckets"]
+    },
+    "PublicSettings": {
+      "title": "PublicSettings",
+      "description": "Konfigurasi publik non-PII untuk header dan running text portal depan.",
+      "type": "object",
+      "properties": {
+        "runningText": { "type": "string", "maxLength": 1000 },
+        "namaInstansi": { "type": "string", "maxLength": 200 },
+        "alamatInstansi": { "type": "string", "maxLength": 300 },
+        "namaKadis": { "type": "string", "maxLength": 150 },
+        "namaKasubag": { "type": "string", "maxLength": 150 },
+        "namaBendahara": { "type": "string", "maxLength": 150 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["runningText", "namaInstansi", "alamatInstansi"]
+    },
+    "CloudMeta": {
+      "title": "CloudMeta",
+      "description": "Metadata status inisialisasi database cloud (sentinel sekali jalan).",
+      "type": "object",
+      "properties": {
+        "initialized": { "type": "boolean" },
+        "initializedBy": { "type": "string", "maxLength": 128 },
+        "employeeCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["initialized", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Pengaturan instansi lengkap termasuk pejabat penandatangan dan NIP untuk cetak SK/Nota.",
+      "type": "object",
+      "properties": {
+        "runningText": { "type": "string", "maxLength": 1000 },
+        "namaInstansi": { "type": "string", "maxLength": 200 },
+        "alamatInstansi": { "type": "string", "maxLength": 300 },
+        "namaKadis": { "type": "string", "maxLength": 150 },
+        "nipKadis": { "type": "string", "maxLength": 40 },
+        "namaKasubag": { "type": "string", "maxLength": 150 },
+        "nipKasubag": { "type": "string", "maxLength": 40 },
+        "namaBendahara": { "type": "string", "maxLength": 150 },
+        "nipBendahara": { "type": "string", "maxLength": 40 },
+        "lastAutoBackup": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["runningText", "namaInstansi", "alamatInstansi", "namaKadis", "nipKadis", "namaKasubag", "nipKasubag", "namaBendahara", "nipBendahara"]
+    },
+    "RoleUser": {
+      "title": "RoleUser",
+      "description": "Pemetaan UID Firebase Auth ke peran RBAC operasional PANDAWA.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "nama": { "type": "string", "maxLength": 150 },
+        "jabatan": { "type": "string", "maxLength": 150 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["super_admin", "admin_kepegawaian", "keuangan", "pimpinan"] },
+        "aktif": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "nama", "role", "aktif"]
+    },
+    "StaffAccess": {
+      "title": "StaffAccess",
+      "description": "Daftar izin email Google yang didaftarkan Super Admin untuk login lintas perangkat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "nama": { "type": "string", "maxLength": 150 },
+        "jabatan": { "type": "string", "maxLength": 150 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["super_admin", "admin_kepegawaian", "keuangan", "pimpinan"] },
+        "aktif": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "nama", "role", "aktif"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Penanda dokumen UID Super Admin tepercaya.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Data induk kepegawaian 16 kolom standar plus atribut operasional KGB/KP/STR/BUP.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "no": { "type": "number" },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tanggalLahir": { "type": "string", "maxLength": 20 },
+        "jenisKelamin": { "type": "string", "enum": ["L", "P"] },
+        "nip": { "type": "string", "maxLength": 40 },
+        "pangkat": { "type": "string", "maxLength": 100 },
+        "golRuang": { "type": "string", "maxLength": 30 },
+        "jabatan": { "type": "string", "maxLength": 180 },
+        "pendidikan": { "type": "string", "maxLength": 80 },
+        "jurusan": { "type": "string", "maxLength": 150 },
+        "tmtCpns": { "type": "string", "maxLength": 20 },
+        "tubelMulai": { "type": "string", "maxLength": 20 },
+        "tubelSelesai": { "type": "string", "maxLength": 20 },
+        "spptTanggal": { "type": "string", "maxLength": 20 },
+        "spptAsal": { "type": "string", "maxLength": 180 },
+        "tempatBertugas": { "type": "string", "maxLength": 180 },
+        "keterangan": { "type": "string", "maxLength": 500 },
+        "statusKepegawaian": { "type": "string", "enum": ["PNS", "CPNS", "PPPK", "Non-ASN"] },
+        "bupAge": { "type": "number" },
+        "tmtKgbTerakhir": { "type": "string", "maxLength": 20 },
+        "tmtPangkatTerakhir": { "type": "string", "maxLength": 20 },
+        "strBerlakuSampai": { "type": "string", "maxLength": 20 },
+        "kontrakBerakhir": { "type": "string", "maxLength": 20 },
+        "gajiPokok": { "type": "number" },
+        "telepon": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "no", "nama", "jenisKelamin", "nip", "jabatan", "tempatBertugas", "statusKepegawaian", "bupAge", "gajiPokok"]
+    },
+    "AbkPosition": {
+      "title": "AbkPosition",
+      "description": "Formasi peta jabatan, kelas jabatan, standar ABK, dan usulan Renbut per unit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "unitId": { "type": "string", "maxLength": 80 },
+        "unitName": { "type": "string", "maxLength": 180 },
+        "cluster": { "type": "string", "enum": ["DINKES", "LABKESDA", "PUSKESMAS"] },
+        "jabatan": { "type": "string", "maxLength": 180 },
+        "kelasJabatan": { "type": "number" },
+        "standarAbk": { "type": "number" },
+        "kuotaKemenkes": { "type": "number" },
+        "usulanFormasi": { "type": "number" }
+      },
+      "required": ["id", "unitId", "unitName", "cluster", "jabatan", "kelasJabatan", "standarAbk", "kuotaKemenkes", "usulanFormasi"]
+    },
+    "CutiRecord": {
+      "title": "CutiRecord",
+      "description": "Catatan pengajuan cuti pegawai dan alur persetujuannya.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "namaPegawai": { "type": "string", "maxLength": 160 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "unit": { "type": "string", "maxLength": 180 },
+        "jenisCuti": { "type": "string", "enum": ["Tahunan", "Sakit", "Melahirkan", "Alasan Penting", "Besar"] },
+        "tanggalMulai": { "type": "string", "maxLength": 20 },
+        "tanggalSelesai": { "type": "string", "maxLength": 20 },
+        "jumlahHariKerja": { "type": "number" },
+        "alasan": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Menunggu Atasan", "Menunggu Kasubag", "Disetujui", "Ditolak"] },
+        "tanggalPengajuan": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id", "employeeId", "namaPegawai", "nip", "unit", "jenisCuti", "tanggalMulai", "tanggalSelesai", "jumlahHariKerja", "status", "tanggalPengajuan"]
+    },
+    "MutasiRecord": {
+      "title": "MutasiRecord",
+      "description": "Catatan draf dan SK Mutasi, Rotasi Nakes, SPPT, Plt/Plh.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "namaPegawai": { "type": "string", "maxLength": 160 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "jenis": { "type": "string", "enum": ["Mutasi", "Rotasi Nakes", "SPPT", "Plt Kepala Puskesmas", "Plh Kepala Puskesmas"] },
+        "unitAsal": { "type": "string", "maxLength": 180 },
+        "unitTujuan": { "type": "string", "maxLength": 180 },
+        "jabatanBaru": { "type": "string", "maxLength": 180 },
+        "nomorSk": { "type": "string", "maxLength": 120 },
+        "tmtSk": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["Draf", "Menunggu Persetujuan", "SK Diterbitkan"] },
+        "catatan": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "employeeId", "namaPegawai", "nip", "jenis", "unitAsal", "unitTujuan", "jabatanBaru", "nomorSk", "tmtSk", "status"]
+    },
+    "KpLog": {
+      "title": "KpLog",
+      "description": "Riwayat usulan dan penerbitan SK Kenaikan Pangkat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "namaPegawai": { "type": "string", "maxLength": 160 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "golLama": { "type": "string", "maxLength": 30 },
+        "golBaru": { "type": "string", "maxLength": 30 },
+        "pangkatBaru": { "type": "string", "maxLength": 100 },
+        "nomorSk": { "type": "string", "maxLength": 120 },
+        "tmtSk": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["Usulan", "SK Diterbitkan"] }
+      },
+      "required": ["id", "employeeId", "namaPegawai", "nip", "golLama", "golBaru", "pangkatBaru", "nomorSk", "tmtSk", "status"]
+    },
+    "KgbSyncRecord": {
+      "title": "KgbSyncRecord",
+      "description": "Rekonsiliasi nota Kenaikan Gaji Berkala antara Umpeg dan Keuangan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "nomorNota": { "type": "string", "maxLength": 120 },
+        "tanggalNota": { "type": "string", "maxLength": 20 },
+        "tmtKgbBaru": { "type": "string", "maxLength": 20 },
+        "gajiLama": { "type": "number" },
+        "gajiBaru": { "type": "number" },
+        "status": { "type": "string", "enum": ["Siap Usul", "Diajukan Keuangan", "Selesai Disesuaikan"] }
+      },
+      "required": ["id", "employeeId", "nomorNota", "tanggalNota", "tmtKgbBaru", "gajiLama", "gajiBaru", "status"]
+    },
+    "ArticleItem": {
+      "title": "ArticleItem",
+      "description": "Artikel berita kepegawaian pada slider Portal Publik.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "judul": { "type": "string", "maxLength": 250 },
+        "ringkasan": { "type": "string", "maxLength": 600 },
+        "isi": { "type": "string", "maxLength": 5000 },
+        "kategori": { "type": "string", "maxLength": 80 },
+        "tanggal": { "type": "string", "maxLength": 20 },
+        "penulis": { "type": "string", "maxLength": 150 },
+        "gambar": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "judul", "ringkasan", "isi", "kategori", "tanggal", "penulis", "gambar"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Dokumentasi foto kegiatan pada galeri Portal Publik.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "judul": { "type": "string", "maxLength": 200 },
+        "lokasi": { "type": "string", "maxLength": 200 },
+        "tanggal": { "type": "string", "maxLength": 20 },
+        "kategori": { "type": "string", "maxLength": 80 },
+        "gambar": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "judul", "lokasi", "tanggal", "kategori", "gambar"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Log audit aktivitas lintas-menu (append-only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "waktu": { "type": "string", "maxLength": 40 },
+        "pengguna": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["super_admin", "admin_kepegawaian", "keuangan", "pimpinan"] },
+        "modul": { "type": "string", "maxLength": 120 },
+        "aksi": { "type": "string", "maxLength": 120 },
+        "detail": { "type": "string", "maxLength": 600 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "waktu", "pengguna", "role", "modul", "aksi", "detail", "actorUid"]
+    }
+  },
+  "firestore": {
+    "/publicMeta/summary": {
+      "schema": { "$ref": "PublicSummary" },
+      "description": "Agregat statistik non-PII publik."
+    },
+    "/publicMeta/settings": {
+      "schema": { "$ref": "PublicSettings" },
+      "description": "Running text dan identitas instansi publik."
+    },
+    "/meta/state": {
+      "schema": { "$ref": "CloudMeta" },
+      "description": "Penanda status inisialisasi database cloud."
+    },
+    "/settings/main": {
+      "schema": { "$ref": "AppSettings" },
+      "description": "Pengaturan lengkap internal termasuk NIP penandatangan."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "AdminMarker" },
+      "description": "Penanda UID Super Admin tepercaya."
+    },
+    "/roleUsers/{uid}": {
+      "schema": { "$ref": "RoleUser" },
+      "description": "Peran RBAC pengguna terautentikasi Google."
+    },
+    "/staffAccess/{accessId}": {
+      "schema": { "$ref": "StaffAccess" },
+      "description": "Daftar izin email Google yang didaftarkan Super Admin."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "Employee" },
+      "description": "Master Data Pegawai 16 kolom standar (akses terotorisasi)."
+    },
+    "/abkPositions/{abkId}": {
+      "schema": { "$ref": "AbkPosition" },
+      "description": "Peta Jabatan & formasi ABK/Renbut."
+    },
+    "/cutiRecords/{cutiId}": {
+      "schema": { "$ref": "CutiRecord" },
+      "description": "Data pengajuan cuti pegawai."
+    },
+    "/mutasiRecords/{mutasiId}": {
+      "schema": { "$ref": "MutasiRecord" },
+      "description": "Data draf/SK mutasi, rotasi, SPPT, Plt/Plh."
+    },
+    "/kpLogs/{kpId}": {
+      "schema": { "$ref": "KpLog" },
+      "description": "Riwayat SK Kenaikan Pangkat."
+    },
+    "/kgbRecords/{kgbId}": {
+      "schema": { "$ref": "KgbSyncRecord" },
+      "description": "Rekonsiliasi nota KGB Sub Bagian Keuangan."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "ArticleItem" },
+      "description": "Artikel berita publik untuk slider portal."
+    },
+    "/gallery/{galleryId}": {
+      "schema": { "$ref": "GalleryItem" },
+      "description": "Galeri foto dokumentasi publik."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "ActivityLog" },
+      "description": "Log audit aktivitas lintas-menu (append-only)."
+    }
+  }
+}

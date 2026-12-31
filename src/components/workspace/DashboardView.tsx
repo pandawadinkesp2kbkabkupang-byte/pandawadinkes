@@ -37,6 +37,7 @@ import { ChartCanvas } from '../common/ChartCanvas';
 interface DashboardViewProps {
   state: AppState;
   userRole: UserRole;
+  assignedUnit?: string | null;
   cutOffDate: string;
   onChangeCutOff: (iso: string) => void;
   onNavigate: (section: WorkspaceSection, subTab?: ServiceSubTab, searchQuery?: string) => void;
@@ -52,6 +53,7 @@ const CUTOFF_PRESETS = [
 export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
   userRole,
+  assignedUnit = null,
   cutOffDate,
   onChangeCutOff,
   onNavigate,
@@ -231,6 +233,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <p className="text-xs text-slate-500 mt-0.5">
               Simulasi dinamis jatuh tempo KGB, KP, STR, Kontrak PPPK, Pensiun BUP, dan status Tugas Belajar aktif.
             </p>
+            {assignedUnit && (
+              <p className="mt-1 inline-flex items-center text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded">
+                {assignedUnit}
+              </p>
+            )}
           </div>
         </div>
 

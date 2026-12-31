@@ -178,6 +178,8 @@ export interface UserAccount {
   jabatan: string;
   role: UserRole;
   aktif: boolean;
+  /** Optional unit lock ('ALL'/undefined = all 36 units; exact UnitWork.name = scoped to that unit only) */
+  assignedUnit?: string;
 }
 
 export interface ActivityLog {
