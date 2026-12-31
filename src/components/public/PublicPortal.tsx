@@ -503,7 +503,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-amber-300 shadow-sm shadow-black/20 transition-colors whitespace-nowrap shrink-0"
             >
               <Lock className="w-3.5 h-3.5" />
-              Masuk Ruang Kerja
+              Login
             </button>
           </div>
         </div>
