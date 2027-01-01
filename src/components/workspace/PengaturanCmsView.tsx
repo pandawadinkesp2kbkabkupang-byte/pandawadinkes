@@ -29,7 +29,7 @@ import {
   REKAP_PETA_JABATAN_SHEETS,
 } from '../../data/databaseAnjabAsli';
 import { formatIndoDate } from '../../utils/calculations';
-import { exportCsvFile } from '../../utils/csvExport';
+import { exportStyledExcelTable } from '../../utils/kopSurat';
 import { exportJsonBackup, parseJsonBackup } from '../../utils/storage';
 interface PengaturanCmsViewProps {
   state: AppState;
@@ -122,12 +122,16 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
   }, [state.activityLogs, logSearch, logModule, logRole]);
 
   const handleExportLogCsv = () => {
-    exportCsvFile(
-      `Log_Audit_PANDAWA_${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Waktu (ISO)', 'Pengguna', 'Peran', 'Modul', 'Aksi', 'Rincian'],
-      filteredLogs.map((l) => [l.waktu, l.pengguna, l.role, l.modul, l.aksi, l.detail])
-    );
-    onToast(`Log audit (${filteredLogs.length} baris) berhasil diekspor.`);
+    void exportStyledExcelTable({
+      filename: `Log_Audit_PANDAWA_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Log Audit Aktivitas',
+      docTitle: 'LOG AUDIT AKTIVITAS SISTEM PANDAWA',
+      docSubtitle: `Dicetak: ${new Date().toISOString().slice(0, 10)} · Total: ${filteredLogs.length} baris`,
+      headers: ['Waktu (ISO)', 'Pengguna', 'Peran', 'Modul', 'Aksi', 'Rincian'],
+      colWidths: [22, 26, 18, 24, 24, 48],
+      rows: filteredLogs.map((l) => [l.waktu, l.pengguna, l.role, l.modul, l.aksi, l.detail]),
+    });
+    onToast(`Log audit (${filteredLogs.length} baris) berhasil diekspor (.xlsx dengan Kop Surat resmi).`);
   };
 
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -221,7 +225,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-700 text-teal-800 text-xs font-semibold hover:bg-teal-50 disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
-                Ekspor (.CSV)
+                Ekspor (.XLSX)
               </button>
             </div>
           </div>

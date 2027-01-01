@@ -14,6 +14,12 @@ import {
 } from './calculations';
 import { findUnitByName, findUnitOptionByName } from '../data/units';
 import { computeMkgYears } from '../data/salaryTables';
+import {
+  downloadExcelJsWorkbook,
+  exportStyledExcelTable,
+  fetchKopLogoBase64,
+  populateStyledExcelSheet,
+} from './kopSurat';
 
 /**
  * Parses Rupiah / Excel salary strings accurately by stripping trailing
@@ -849,233 +855,263 @@ export async function importEmployeesFromExcel(
   return parseEmployeesFromWorkbook(wb, startNo, refDateIso);
 }
 
-/** Exports Master Pegawai using complete 22-column template (including NIK, NPWP, Umur, SK Gaji Berkala, split Tubel & split SPPT) */
+/** Exports Master Pegawai using complete 22-column template with official Kop Surat & Logo Kabupaten Kupang */
 export function exportEmployeesRoundTrip(
   employees: Employee[],
   filename?: string,
   cutOffDate?: string
 ): void {
-  const rows = employees.map((e, i) => ({
-    No: i + 1,
-    'Nama Pegawai': e.nama,
-    'Tanggal Lahir': e.tanggalLahir,
-    'Umur (Th)': calculateAgeYears(e.tanggalLahir, cutOffDate) ?? '-',
-    'Jenis Kelamin': e.jenisKelamin,
-    NIP: e.nip,
-    NIK: e.nik || '-',
-    NPWP: e.npwp || '-',
-    Pangkat: e.pangkat,
-    'Gol.Ruang': e.golRuang,
-    Jabatan: e.jabatan,
-    'SK Gaji Berkala': e.tmtKgbTerakhir || '-',
-    Pendidikan: e.pendidikan,
-    Jurusan: e.jurusan,
-    'TMT CPNS/PPPK': e.tmtCpns,
-    'Tugas Belajar (Tanggal Mulai)': e.tubelMulai || '-',
-    'Tugas Belajar (Tanggal Selesai)': e.tubelSelesai || '-',
-    'SPPT (Tanggal SPPT)': e.spptTanggal || '-',
-    'SPPT (Asal OPD/UPTD)': e.spptAsal || '-',
-    'Tempat Bertugas': e.tempatBertugas,
-    Keterangan: e.keterangan || '-',
-    'Status Kepegawaian': e.statusKepegawaian,
-  }));
-
-  const ws = XLSX.utils.json_to_sheet(rows, { header: STANDARD_MASTER_HEADERS });
-  ws['!cols'] = [
-    { wch: 5 },
-    { wch: 30 },
-    { wch: 14 },
-    { wch: 10 },
-    { wch: 14 },
-    { wch: 22 },
-    { wch: 20 },
-    { wch: 18 },
-    { wch: 20 },
-    { wch: 10 },
-    { wch: 28 },
-    { wch: 16 },
-    { wch: 12 },
-    { wch: 22 },
-    { wch: 15 },
-    { wch: 24 },
-    { wch: 24 },
-    { wch: 18 },
-    { wch: 26 },
-    { wch: 34 },
-    { wch: 22 },
-    { wch: 18 },
+  const rows = employees.map((e, i) => [
+    i + 1,
+    e.nama,
+    e.tanggalLahir,
+    calculateAgeYears(e.tanggalLahir, cutOffDate) ?? '-',
+    e.jenisKelamin,
+    e.nip,
+    e.nik || '-',
+    e.npwp || '-',
+    e.pangkat,
+    e.golRuang,
+    e.jabatan,
+    e.tmtKgbTerakhir || '-',
+    e.pendidikan,
+    e.jurusan,
+    e.tmtCpns,
+    e.tubelMulai || '-',
+    e.tubelSelesai || '-',
+    e.spptTanggal || '-',
+    e.spptAsal || '-',
+    e.tempatBertugas,
+    e.keterangan || '-',
+    e.statusKepegawaian,
+  ]);
+  const colWidths = [
+    5, 30, 14, 10, 14, 22, 20, 18, 20, 10, 28, 16, 12, 22, 15, 24, 24, 18, 26, 34, 22, 18,
   ];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Master Pegawai');
-  XLSX.writeFile(wb, filename || `PANDAWA_Master_Pegawai_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  void exportStyledExcelTable({
+    filename: filename || `PANDAWA_Master_Pegawai_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    sheetName: 'Master Pegawai',
+    headers: STANDARD_MASTER_HEADERS,
+    rows,
+    colWidths,
+    docTitle: 'DATA MASTER PEGAWAI ASN & NON-ASN',
+    docSubtitle: `Dicetak: ${formatIndoDate(new Date().toISOString().slice(0, 10))} · Total: ${employees.length} pegawai`,
+  });
 }
 
-/** Downloads official Master Pegawai template matching the 22-column format */
+/** Downloads official Master Pegawai template matching the 22-column format with official Kop Surat */
 export function downloadExcelTemplate(): void {
-  const sample = [
-    {
-      No: 1,
-      'Nama Pegawai': 'dr. Yosef Bria Seran',
-      'Tanggal Lahir': '1988-05-14',
-      'Umur (Th)': calculateAgeYears('1988-05-14') ?? 38,
-      'Jenis Kelamin': 'L',
-      NIP: '198805142015031002',
-      NIK: '5301011405880001',
-      NPWP: '765432109876000',
-      Pangkat: 'Penata Tk. I',
-      'Gol.Ruang': 'III/d',
-      Jabatan: 'Dokter Ahli Muda',
-      'SK Gaji Berkala': '2025-03-01',
-      Pendidikan: 'S1 Profesi',
-      Jurusan: 'Kedokteran Umum',
-      'TMT CPNS/PPPK': '2015-03-01',
-      'Tugas Belajar (Tanggal Mulai)': '-',
-      'Tugas Belajar (Tanggal Selesai)': '-',
-      'SPPT (Tanggal SPPT)': '-',
-      'SPPT (Asal OPD/UPTD)': '-',
-      'Tempat Bertugas': 'Puskesmas Oesao',
-      Keterangan: 'Format baku impor PANDAWA DinkesP2KB (mendukung semua format Dinkes/Puskesmas)',
-      'Status Kepegawaian': 'PNS',
-    },
+  const rows = [
+    [
+      1,
+      'dr. Yosef Bria Seran',
+      '1988-05-14',
+      calculateAgeYears('1988-05-14') ?? 38,
+      'L',
+      '198805142015031002',
+      '5301011405880001',
+      '765432109876000',
+      'Penata Tk. I',
+      'III/d',
+      'Dokter Ahli Muda',
+      '2025-03-01',
+      'S1 Profesi',
+      'Kedokteran Umum',
+      '2015-03-01',
+      '-',
+      '-',
+      '-',
+      '-',
+      'Puskesmas Oesao',
+      'Format baku impor PANDAWA DinkesP2KB (mendukung semua format Dinkes/Puskesmas)',
+      'PNS',
+    ],
   ];
-  const ws = XLSX.utils.json_to_sheet(sample, { header: STANDARD_MASTER_HEADERS });
-  ws['!cols'] = STANDARD_MASTER_HEADERS.map(() => ({ wch: 22 }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Template Master Pegawai');
-  XLSX.writeFile(wb, 'Template_Impor_PANDAWA_DINKESP2KB.xlsx');
+  void exportStyledExcelTable({
+    filename: 'Template_Impor_PANDAWA_DINKESP2KB.xlsx',
+    sheetName: 'Template Master Pegawai',
+    headers: STANDARD_MASTER_HEADERS,
+    rows,
+    colWidths: STANDARD_MASTER_HEADERS.map(() => 22),
+    docTitle: 'TEMPLATE IMPOR MASTER PEGAWAI (22 KOLOM BAKU)',
+  });
 }
 
-/** Exports official Daftar Urut Kepangkatan (DUK) */
+/** Exports official Daftar Urut Kepangkatan (DUK) with official Kop Surat & Logo Kabupaten Kupang */
 export function exportDukExcel(employees: Employee[]): void {
   const sorted = sortDuk(employees.filter((e) => e.statusKepegawaian !== 'Non-ASN'));
-  const rows = sorted.map((e, i) => ({
-    'No Urut': i + 1,
-    Nama: e.nama,
-    NIP: e.nip,
-    Pangkat: e.pangkat,
-    'Gol.Ruang': e.golRuang,
-    'TMT Pangkat': formatIndoDate(e.tmtPangkatTerakhir || e.tmtCpns),
-    Jabatan: e.jabatan,
-    'TMT CPNS/PPPK': formatIndoDate(e.tmtCpns),
-    Pendidikan: `${e.pendidikan} - ${e.jurusan}`,
-    'Tanggal Lahir': formatIndoDate(e.tanggalLahir),
-    'Proyeksi BUP': formatIndoDate(getBupDate(e)),
-    'Unit Kerja': e.tempatBertugas,
-    Klaster: getEmployeeCluster(e.tempatBertugas),
-  }));
-  const ws = XLSX.utils.json_to_sheet(rows);
-  ws['!cols'] = Object.keys(rows[0] || {}).map(() => ({ wch: 20 }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'DUK Resmi');
-  XLSX.writeFile(wb, `DUK_DINKESP2KB_Kupang_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  const headers = [
+    'No Urut',
+    'Nama',
+    'NIP',
+    'Pangkat',
+    'Gol.Ruang',
+    'TMT Pangkat',
+    'Jabatan',
+    'TMT CPNS/PPPK',
+    'Pendidikan',
+    'Tanggal Lahir',
+    'Proyeksi BUP',
+    'Unit Kerja',
+    'Klaster',
+  ];
+  const rows = sorted.map((e, i) => [
+    i + 1,
+    e.nama,
+    e.nip,
+    e.pangkat,
+    e.golRuang,
+    formatIndoDate(e.tmtPangkatTerakhir || e.tmtCpns),
+    e.jabatan,
+    formatIndoDate(e.tmtCpns),
+    `${e.pendidikan} - ${e.jurusan}`,
+    formatIndoDate(e.tanggalLahir),
+    formatIndoDate(getBupDate(e)),
+    e.tempatBertugas,
+    getEmployeeCluster(e.tempatBertugas),
+  ]);
+  void exportStyledExcelTable({
+    filename: `DUK_DINKESP2KB_Kupang_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    sheetName: 'DUK Resmi',
+    headers,
+    rows,
+    colWidths: [8, 30, 22, 18, 10, 16, 28, 16, 24, 16, 16, 30, 14],
+    docTitle: 'DAFTAR URUT KEPANGKATAN (DUK) PEGAWAI ASN',
+    docSubtitle: `Dicetak: ${formatIndoDate(new Date().toISOString().slice(0, 10))} · Total: ${sorted.length} ASN`,
+  });
 }
 
-/** Exports multi-sheet Peta Jabatan, ABK & Renbut SDMK */
+/** Exports multi-sheet Peta Jabatan, ABK & Renbut SDMK with official Kop Surat on EVERY sheet */
 export function exportAbkMultiSheet(rows: ComputedAbkRow[], _rawPositions: AbkPosition[]): void {
-  const wb = XLSX.utils.book_new();
-  const buildSheet = (subset: ComputedAbkRow[]) =>
-    XLSX.utils.json_to_sheet(
-      subset.map((r, idx) => ({
-        No: idx + 1,
-        'Unit Kerja': r.unitName,
-        Klaster: r.cluster,
-        'Nama Jabatan': r.jabatan,
-        'Kelas Jabatan': `KL ${r.kelasJabatan}`,
-        'Eksisting Aktif (B)': r.eksistingAktif,
-        'Tugas Belajar (Dikecualikan)': r.jumlahTubel,
-        'Standar ABK (K)': r.standarAbk,
-        'Selisih (S = B - K)': r.selisih,
-        'Akan Pensiun <=1 Thn': r.akanPensiun1Tahun,
-        'Fill Rate (%)': r.fillRate,
-        'Kuota Kemenkes': r.kuotaKemenkes,
-        'Usulan Formasi Baru': r.usulanFormasi,
-      }))
+  void (async () => {
+    const ExcelJSModule = await import('exceljs');
+    const ExcelJSCtor = ExcelJSModule.default ?? ExcelJSModule;
+    const wb = new ExcelJSCtor.Workbook();
+    wb.creator = 'PANDAWA-DINKESP2KB Kabupaten Kupang';
+    wb.created = new Date();
+    const logoBase64 = await fetchKopLogoBase64();
+    const printDate = formatIndoDate(new Date().toISOString().slice(0, 10));
+
+    const rekapHeaders = [
+      'No',
+      'Unit Kerja',
+      'Klaster',
+      'Nama Jabatan',
+      'Kelas Jabatan',
+      'Eksisting Aktif (B)',
+      'Tugas Belajar (Dikecualikan)',
+      'Standar ABK (K)',
+      'Selisih (S = B - K)',
+      'Akan Pensiun <=1 Thn',
+      'Fill Rate (%)',
+      'Kuota Kemenkes',
+      'Usulan Formasi Baru',
+    ];
+    const rekapWidths = [6, 34, 13, 36, 13, 14, 16, 13, 14, 14, 12, 14, 16];
+    const mapRekapRows = (subset: ComputedAbkRow[]) =>
+      subset.map((r, idx) => [
+        idx + 1,
+        r.unitName,
+        r.cluster,
+        r.jabatan,
+        `KL ${r.kelasJabatan}`,
+        r.eksistingAktif,
+        r.jumlahTubel,
+        r.standarAbk,
+        r.selisih,
+        r.akanPensiun1Tahun,
+        r.fillRate,
+        r.kuotaKemenkes,
+        r.usulanFormasi,
+      ]);
+
+    // Sheet 1: Template 6 Kolom (round-trip compatible with Kop Surat)
+    const wsTemplate = wb.addWorksheet('Template ABK 6 Kolom');
+    populateStyledExcelSheet(
+      wb,
+      wsTemplate,
+      STANDARD_ABK_6_HEADERS,
+      rows.map((r, idx) => [idx + 1, r.unitName, r.jabatan, r.kelasJabatan, r.standarAbk, r.kuotaKemenkes]),
+      logoBase64,
+      {
+        colWidths: [8, 38, 38, 10, 14, 18],
+        docTitle: 'TEMPLATE PETA JABATAN & ABK (6 KOLOM ROUND-TRIP)',
+        docSubtitle: `Dicetak: ${printDate}`,
+      }
     );
 
-  // Sheet 1 uses EXACT 6-column import template for 100% round-trip editing & re-import
-  const templateRoundTrip = XLSX.utils.json_to_sheet(
-    rows.map((r, idx) => ({
-      NO: idx + 1,
-      'UNIT KERJA': r.unitName,
-      'NAMA JABATAN': r.jabatan,
-      KL: r.kelasJabatan,
-      'ABK (K)': r.standarAbk,
-      'REKOM KEMENKES': r.kuotaKemenkes,
-    })),
-    { header: STANDARD_ABK_6_HEADERS }
-  );
-  templateRoundTrip['!cols'] = [
-    { wch: 6 },
-    { wch: 38 },
-    { wch: 38 },
-    { wch: 8 },
-    { wch: 12 },
-    { wch: 18 },
-  ];
+    const addRekapSheet = (name: string, title: string, subset: ComputedAbkRow[], headerBgArgb = 'FF115E59') => {
+      const ws = wb.addWorksheet(name);
+      populateStyledExcelSheet(wb, ws, rekapHeaders, mapRekapRows(subset), logoBase64, {
+        colWidths: rekapWidths,
+        docTitle: title,
+        docSubtitle: `Dicetak: ${printDate} · Total Formasi: ${subset.length} baris`,
+        headerBgArgb,
+      });
+    };
 
-  XLSX.utils.book_append_sheet(wb, templateRoundTrip, 'Template ABK 6 Kolom');
-  XLSX.utils.book_append_sheet(wb, buildSheet(rows), 'Rekap Semua Unit');
-  XLSX.utils.book_append_sheet(
-    wb,
-    buildSheet(rows.filter((r) => r.cluster === 'DINKES')),
-    'Dinkes Induk (9)'
-  );
-  XLSX.utils.book_append_sheet(
-    wb,
-    buildSheet(rows.filter((r) => r.cluster === 'LABKESDA')),
-    'UPTD Labkesda'
-  );
-  XLSX.utils.book_append_sheet(
-    wb,
-    buildSheet(rows.filter((r) => r.cluster === 'PUSKESMAS')),
-    '26 Puskesmas'
-  );
+    addRekapSheet('Rekap Semua Unit', 'REKAPITULASI FORMASI, ABK & RENBUT SDMK (SELURUH UNIT)', rows);
+    addRekapSheet(
+      'Dinkes Induk (9)',
+      'REKAPITULASI FORMASI & ABK — DINAS KESEHATAN & P2KB INDUK',
+      rows.filter((r) => r.cluster === 'DINKES'),
+      'FF0F766E'
+    );
+    addRekapSheet(
+      'UPTD Labkesda',
+      'REKAPITULASI FORMASI & ABK — UPTD LABKESDA KABUPATEN KUPANG',
+      rows.filter((r) => r.cluster === 'LABKESDA'),
+      'FF0369A1'
+    );
+    addRekapSheet(
+      '26 Puskesmas',
+      'REKAPITULASI FORMASI & ABK — 26 UPTD PUSKESMAS KABUPATEN KUPANG',
+      rows.filter((r) => r.cluster === 'PUSKESMAS'),
+      'FF1D4ED8'
+    );
 
-  XLSX.writeFile(wb, `Peta_Jabatan_ABK_Renbut_Kupang_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    await downloadExcelJsWorkbook(
+      wb,
+      `Peta_Jabatan_ABK_Renbut_Kupang_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
+  })();
 }
 
-/** Downloads official 6-column template for Peta Jabatan & Renbut import */
+/** Downloads official 6-column template for Peta Jabatan & Renbut import with official Kop Surat */
 export function downloadAbkExcelTemplate(): void {
-  const sample = [
-    {
-      NO: 1,
-      'UNIT KERJA': 'Puskesmas Tarus',
-      'NAMA JABATAN': 'Dokter Ahli Muda',
-      KL: 10,
-      'ABK (K)': 2,
-      'REKOM KEMENKES': 2,
-    },
-    {
-      NO: 2,
-      'UNIT KERJA': 'UPTD Labkesda Kabupaten Kupang',
-      'NAMA JABATAN': 'Pranata Laboratorium Kesehatan Terampil',
-      KL: 6,
-      'ABK (K)': 3,
-      'REKOM KEMENKES': 3,
-    },
+  const rows = [
+    [1, 'Puskesmas Tarus', 'Dokter Ahli Muda', 10, 2, 2],
+    [2, 'UPTD Labkesda Kabupaten Kupang', 'Pranata Laboratorium Kesehatan Terampil', 6, 3, 3],
   ];
-  const ws = XLSX.utils.json_to_sheet(sample, { header: STANDARD_ABK_6_HEADERS });
-  ws['!cols'] = [{ wch: 6 }, { wch: 36 }, { wch: 38 }, { wch: 8 }, { wch: 12 }, { wch: 18 }];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Template ABK 6 Kolom');
-  XLSX.writeFile(wb, 'Template_Peta_Jabatan_ABK_PANDAWA.xlsx');
+  void exportStyledExcelTable({
+    filename: 'Template_Peta_Jabatan_ABK_PANDAWA.xlsx',
+    sheetName: 'Template ABK 6 Kolom',
+    headers: STANDARD_ABK_6_HEADERS,
+    rows,
+    colWidths: [8, 36, 38, 10, 14, 18],
+    docTitle: 'TEMPLATE PETA JABATAN & ABK (6 KOLOM BAKU)',
+  });
 }
 
-/** Exports 6-column round-trip identical Peta Jabatan & ABK file */
+/** Exports 6-column round-trip identical Peta Jabatan & ABK file with official Kop Surat */
 export function exportAbkTemplateRoundTrip(rows: ComputedAbkRow[]): void {
-  const data = rows.map((r, idx) => ({
-    NO: idx + 1,
-    'UNIT KERJA': r.unitName,
-    'NAMA JABATAN': r.jabatan,
-    KL: r.kelasJabatan,
-    'ABK (K)': r.standarAbk,
-    'REKOM KEMENKES': r.kuotaKemenkes,
-  }));
-  const ws = XLSX.utils.json_to_sheet(data, { header: STANDARD_ABK_6_HEADERS });
-  ws['!cols'] = [{ wch: 6 }, { wch: 38 }, { wch: 38 }, { wch: 8 }, { wch: 12 }, { wch: 18 }];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Template ABK 6 Kolom');
-  XLSX.writeFile(wb, `PANDAWA_ABK_6Kolom_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  const data = rows.map((r, idx) => [
+    idx + 1,
+    r.unitName,
+    r.jabatan,
+    r.kelasJabatan,
+    r.standarAbk,
+    r.kuotaKemenkes,
+  ]);
+  void exportStyledExcelTable({
+    filename: `PANDAWA_ABK_6Kolom_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    sheetName: 'Template ABK 6 Kolom',
+    headers: STANDARD_ABK_6_HEADERS,
+    rows: data,
+    colWidths: [8, 38, 38, 10, 14, 18],
+    docTitle: 'PETA JABATAN & ABK (6 KOLOM ROUND-TRIP)',
+    docSubtitle: `Dicetak: ${formatIndoDate(new Date().toISOString().slice(0, 10))} · Total: ${rows.length} baris`,
+  });
 }
 
 export interface AbkImportResult {
@@ -1108,14 +1144,28 @@ function getByAlias(row: Record<string, unknown>, aliases: string[]): string {
   return '';
 }
 
-/** Strict 6-column Peta Jabatan & ABK Excel importer */
+/** Strict 6-column Peta Jabatan & ABK Excel importer (also skips optional Kop Surat rows at top) */
 export async function importAbkFromExcel(file: File): Promise<AbkImportResult> {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: 'array' });
   const sheetName = wb.SheetNames[0];
   const ws = wb.Sheets[sheetName];
   const headerMatrix = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '' });
-  const actualHeaders = (headerMatrix[0] || []).map((c) => String(c || '').trim()).filter(Boolean);
+
+  // Detect header row within first 15 rows so round-trip files with Kop Surat import cleanly
+  let headerRowIdx = 0;
+  let actualHeaders: string[] = [];
+  for (let r = 0; r < Math.min(16, headerMatrix.length); r++) {
+    const candidate = (headerMatrix[r] || []).map((c) => String(c || '').trim()).filter(Boolean);
+    if (candidate.length === 0) continue;
+    const missingForRow = validateStrictHeaders(candidate, STANDARD_ABK_6_HEADERS);
+    if (missingForRow.length === 0) {
+      headerRowIdx = r;
+      actualHeaders = candidate;
+      break;
+    }
+    if (r === 0) actualHeaders = candidate;
+  }
 
   if (actualHeaders.length === 0) {
     throw new Error('File Excel kosong. Silakan unduh Format Template Peta Jabatan & Renbut (6 Kolom).');
@@ -1128,7 +1178,10 @@ export async function importAbkFromExcel(file: File): Promise<AbkImportResult> {
     );
   }
 
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, {
+    defval: '',
+    range: headerRowIdx,
+  });
   const positions: AbkPosition[] = [];
   let skipped = 0;
 

@@ -9,7 +9,7 @@ import {
   getBupDate,
   getNextKgbDate,
 } from '../../utils/calculations';
-import { KupangCrestLogo } from '../common/BrandLogos';
+import { OfficialKopSurat } from '../common/OfficialKopSurat';
 
 export type PrintDocType = 'biodata' | 'sppt' | 'spmt' | 'nota_kgb';
 
@@ -87,17 +87,7 @@ export const PrintDocumentModal: React.FC<PrintDocumentModalProps> = ({
         {/* Printable Sheet */}
         <div className="print-surface p-8 sm:p-10 text-slate-900 text-sm leading-relaxed">
           {/* Kop Surat Resmi */}
-          <div className="flex items-center gap-4 pb-4 border-b-4 border-double border-slate-900">
-            <KupangCrestLogo className="w-16 h-16 shrink-0" />
-            <div className="flex-1 text-center">
-              <p className="text-xs font-semibold tracking-wider">PEMERINTAH KABUPATEN KUPANG</p>
-              <p className="text-base font-extrabold leading-tight mt-0.5 uppercase">
-                {settings.namaInstansi}
-              </p>
-              <p className="text-[11px] text-slate-600 mt-1">{settings.alamatInstansi}</p>
-            </div>
-            <div className="w-12 shrink-0 hidden sm:block" />
-          </div>
+          <OfficialKopSurat size="md" className="mb-1" />
 
           <div className="text-center my-6">
             <h4 className="text-base font-bold underline underline-offset-4">

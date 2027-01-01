@@ -1166,6 +1166,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
           readOnly={readOnly}
           onOpenWorksheet={openWorksheet}
           onEditRow={!readOnly ? (row) => setEditingRow(row) : undefined}
+          onToast={onToast}
         />
       )}
 

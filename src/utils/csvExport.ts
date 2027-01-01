@@ -1,7 +1,8 @@
+import { OFFICIAL_KOP_LINES } from './kopSurat';
+
 /**
- * Exports structured rows to a UTF-8 BOM CSV file that opens cleanly in Microsoft Excel Indonesia.
- * Uses semicolon delimiter compatibility? Standard comma with proper RFC-4180 quoting works universally
- * in Excel, Google Sheets, and LibreOffice.
+ * Exports structured rows to a UTF-8 BOM CSV file that opens cleanly in Microsoft Excel Indonesia,
+ * always prefixed with the official 4-line Pemerintah Kabupaten Kupang letterhead.
  */
 function escapeCsvCell(value: unknown): string {
   const s = value === null || value === undefined ? '' : String(value);
@@ -14,9 +15,15 @@ function escapeCsvCell(value: unknown): string {
 export function exportCsvFile(
   filename: string,
   headers: readonly string[],
-  rows: readonly (readonly unknown[])[]
+  rows: readonly (readonly unknown[])[],
+  docTitle?: string
 ): void {
+  const kopLines = OFFICIAL_KOP_LINES.map((line) => escapeCsvCell(line));
+  const titleLines = docTitle ? ['', escapeCsvCell(docTitle)] : [];
   const csvLines = [
+    ...kopLines,
+    ...titleLines,
+    '',
     headers.map(escapeCsvCell).join(','),
     ...rows.map((row) => row.map(escapeCsvCell).join(',')),
   ];

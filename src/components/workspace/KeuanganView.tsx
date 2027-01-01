@@ -10,7 +10,7 @@ import {
   getNextKgbDate,
 } from '../../utils/calculations';
 import { getDocumentBadgeSummary } from '../../utils/driveEcosystem';
-import { exportCsvFile } from '../../utils/csvExport';
+import { exportStyledExcelTable } from '../../utils/kopSurat';
 import { VerifiedDocBadges } from '../common/VerifiedDocBadges';
 import { PrintDocumentModal } from '../modals/PrintDocumentModal';
 import { SupportingDocsModal } from '../modals/SupportingDocsModal';
@@ -121,10 +121,14 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
   );
 
   const handleExportKgbCsv = () => {
-    exportCsvFile(
-      `Rekonsiliasi_KGB_Keuangan_${cutOffDate}.csv`,
-      ['Nama Pegawai', 'NIP', 'Jabatan', 'Golongan', 'Unit Kerja', 'TMT KGB Baru', 'MKG (Thn)', 'Acuan Regulasi', 'Sisa Hari', 'Gaji Lama', 'Gaji Baru', 'Selisih', 'Status'],
-      candidates.map(({ emp, nextTmt, kgbDetail, sisaHari, newSalary, delta, synced }) => [
+    void exportStyledExcelTable({
+      filename: `Rekonsiliasi_KGB_Keuangan_${cutOffDate}.xlsx`,
+      sheetName: 'Rekonsiliasi KGB',
+      docTitle: 'REKONSILIASI KENAIKAN GAJI BERKALA (KGB) KEUANGAN',
+      docSubtitle: `Acuan PP 5/2024 & Perpres 11/2024 · Cut-off: ${cutOffDate} · Total: ${candidates.length} pegawai`,
+      headers: ['Nama Pegawai', 'NIP', 'Jabatan', 'Golongan', 'Unit Kerja', 'TMT KGB Baru', 'MKG (Thn)', 'Acuan Regulasi', 'Sisa Hari', 'Gaji Lama', 'Gaji Baru', 'Selisih', 'Status'],
+      colWidths: [28, 22, 26, 12, 28, 15, 11, 18, 11, 15, 15, 14, 16],
+      rows: candidates.map(({ emp, nextTmt, kgbDetail, sisaHari, newSalary, delta, synced }) => [
         emp.nama,
         emp.nip,
         emp.jabatan,
@@ -138,8 +142,8 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
         newSalary,
         delta,
         synced?.status || 'Siap Usul',
-      ])
-    );
+      ]),
+    });
   };
 
   return (
@@ -243,7 +247,7 @@ export const KeuanganView: React.FC<KeuanganViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-700 text-teal-800 text-xs font-semibold hover:bg-teal-50 disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
-              Ekspor (.CSV)
+              Ekspor (.XLSX)
             </button>
           </div>
         </div>

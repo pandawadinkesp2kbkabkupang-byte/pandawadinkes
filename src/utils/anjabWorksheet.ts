@@ -1,5 +1,10 @@
 import * as XLSX from 'xlsx';
 import {
+  applyKopSuratToExcelSheet,
+  downloadExcelJsWorkbook,
+  fetchKopLogoBase64,
+} from './kopSurat';
+import {
   AbkPosition,
   AnjabTaskRow,
   AnjabTimeUnitMode,
@@ -673,10 +678,131 @@ export function exportAnjab17ButirExcel(
   data: AnjabWorksheetData,
   context?: ExportWorksheetContext
 ): void {
-  const wb = buildAnjab17ButirWorkbook(data, context);
   const safeSlug = `${data.namaJabatan}_${context?.unitName || ''}`
     .replace(/[^a-zA-Z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 60);
-  XLSX.writeFile(wb, `Anjab_ABK_17_Butir_${safeSlug || 'Jabatan'}.xlsx`);
+
+  void (async () => {
+    const wbSheetJs = buildAnjab17ButirWorkbook(data, context);
+    const sheetName = wbSheetJs.SheetNames[0];
+    const wsSheetJs = wbSheetJs.Sheets[sheetName];
+    const aoa = XLSX.utils.sheet_to_json<unknown[]>(wsSheetJs, { header: 1, defval: '' });
+
+    // Baris 0-3 dari buildAnjab17ButirWorkbook adalah header teks lama — kita ganti dengan Kop Surat resmi berlogo!
+    const bodyRows = aoa.slice(4);
+    const ExcelJSModule = await import('exceljs');
+    const ExcelJSCtor = ExcelJSModule.default ?? ExcelJSModule;
+    const wb = new ExcelJSCtor.Workbook();
+    wb.creator = 'PANDAWA-DINKESP2KB Kabupaten Kupang';
+    wb.created = new Date();
+    const ws = wb.addWorksheet(sheetName);
+    const colWidths = [8, 48, 24, 15, 22, 20, 18];
+    colWidths.forEach((w, idx) => {
+      ws.getColumn(idx + 1).width = w;
+    });
+
+    const logoBase64 = await fetchKopLogoBase64();
+    const startRow = applyKopSuratToExcelSheet(wb, ws, 7, logoBase64, {
+      docTitle: 'INFORMASI JABATAN — LEMBAR KERJA ANALISIS JABATAN & ABK (17 BUTIR)',
+      docSubtitle: `Keputusan Bupati Kupang No. 652/KEP/HK/2025${context?.unitName ? ` · Unit Kerja: ${context.unitName}` : ''}`,
+      logoSpanCols: 1,
+    });
+
+    // Offset baris untuk menyesuaikan formula Excel dari baris lama (index 4 -> startRow)
+    const rowShift = startRow - 1 - 4;
+    const shiftFormula = (f: string) =>
+      f.replace(/\b([A-G])(\d+)\b/g, (_, col: string, rowNumStr: string) => {
+        const rn = Number(rowNumStr);
+        return rn >= 5 ? `${col}${rn + rowShift}` : `${col}${rn}`;
+      });
+
+    // Baca formula asli dari SheetJS
+    const formulasByOffset = new Map<string, string>();
+    const ref = wsSheetJs['!ref'];
+    if (ref) {
+      const range = XLSX.utils.decode_range(ref);
+      for (let r = 4; r <= range.e.r; r++) {
+        for (let c = 0; c <= range.e.c; c++) {
+          const addr = XLSX.utils.encode_cell({ r, c });
+          const cellObj = wsSheetJs[addr];
+          if (cellObj && cellObj.f) {
+            formulasByOffset.set(`${r - 4}:${c}`, shiftFormula(cellObj.f));
+          }
+        }
+      }
+    }
+
+    bodyRows.forEach((rowArr, relIdx) => {
+      const excelRowNum = startRow + relIdx;
+      const excelRow = ws.getRow(excelRowNum);
+      const code = String(rowArr[0] ?? '');
+      const isSection = /^(3\.0|5\.0|6\.0|15\.0)$/.test(code);
+      const isMergedValue = /^(1\.0|2\.0|3\.[1-6]|4\.0|5\.[1-3]|7\.0|8\.0|9\.0|10\.0|11\.0|12\.0|13\.0|14\.0|15\.[1-7]|16\.0|17\.0)$/.test(code);
+      const isTableHeader = code === 'No' && String(rowArr[1] ?? '').toLowerCase().includes('uraian');
+      const isTotalRow = /^(TOTAL|PEMBULATAN|EKSISTING|SELISIH|USULAN)/i.test(String(rowArr[1] ?? ''));
+
+      for (let c = 0; c < 7; c++) {
+        const cell = excelRow.getCell(c + 1);
+        const formula = formulasByOffset.get(`${relIdx}:${c}`);
+        const val = rowArr[c];
+        if (formula) {
+          cell.value = { formula, result: typeof val === 'number' ? val : undefined };
+        } else {
+          cell.value = val === undefined || val === null ? '' : (val as string | number);
+        }
+        cell.font = {
+          name: 'Arial',
+          size: isTableHeader || isSection || isTotalRow ? 9.5 : 9,
+          bold: isSection || isTableHeader || isTotalRow || /^(1\.0|2\.0|17\.0)$/.test(code),
+          color: { argb: isTableHeader ? 'FFFFFFFF' : 'FF0F172A' },
+        };
+        if (isTableHeader) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF115E59' } };
+          cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        } else if (isSection) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCCFBF1' } };
+          cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+        } else if (isTotalRow) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+          cell.alignment = { horizontal: c >= 2 ? 'center' : 'left', vertical: 'middle', wrapText: true };
+        } else {
+          cell.alignment = {
+            horizontal: c === 0 ? 'center' : typeof val === 'number' ? 'center' : 'left',
+            vertical: 'middle',
+            wrapText: true,
+          };
+        }
+        if (code || rowArr.some((x) => x !== '')) {
+          const isSignatureArea = relIdx >= bodyRows.length - 7;
+          if (!isSignatureArea) {
+            cell.border = {
+              top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            };
+          }
+        }
+      }
+
+      if (isMergedValue) {
+        ws.mergeCells(excelRowNum, 3, excelRowNum, 7);
+      } else if (isSection) {
+        ws.mergeCells(excelRowNum, 2, excelRowNum, 7);
+      }
+      if (isTableHeader) excelRow.height = 24;
+    });
+
+    ws.pageSetup = {
+      orientation: 'portrait',
+      paperSize: 9,
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+    };
+
+    await downloadExcelJsWorkbook(wb, `Anjab_ABK_17_Butir_${safeSlug || 'Jabatan'}.xlsx`);
+  })();
 }

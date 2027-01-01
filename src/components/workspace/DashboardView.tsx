@@ -55,7 +55,7 @@ import {
 } from '../../data/databaseAnjabAsli';
 import { hasSavedWorksheet } from '../../utils/anjabWorksheet';
 import { AnomalySeverity, auditEmployeeData } from '../../utils/dataAudit';
-import { exportCsvFile } from '../../utils/csvExport';
+import { exportStyledExcelTable } from '../../utils/kopSurat';
 import { canAccessSection } from '../../utils/rbac';
 import { ChartCanvas } from '../common/ChartCanvas';
 
@@ -487,10 +487,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const handleExportRadarCsv = () => {
-    exportCsvFile(
-      `Radar_Peringatan_Dini_PANDAWA_${cutOffDate}.csv`,
-      ['Pegawai', 'NIP', 'Unit Kerja', 'Jenis Peringatan', 'Detail', 'Jatuh Tempo', 'Sisa Hari', 'Status'],
-      filteredWarnings.map((w) => [
+    void exportStyledExcelTable({
+      filename: `Radar_Peringatan_Dini_PANDAWA_${cutOffDate}.xlsx`,
+      sheetName: 'Radar Peringatan Dini',
+      docTitle: 'RADAR PERINGATAN DINI KEPEGAWAIAN',
+      docSubtitle: `Cut-off: ${cutOffDate} · Total: ${filteredWarnings.length} peringatan`,
+      headers: ['Pegawai', 'NIP', 'Unit Kerja', 'Jenis Peringatan', 'Detail', 'Jatuh Tempo', 'Sisa Hari', 'Status'],
+      colWidths: [28, 22, 28, 20, 36, 15, 12, 16],
+      rows: filteredWarnings.map((w) => [
         w.nama,
         w.nip,
         w.unit,
@@ -499,16 +503,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         w.jatuhTempo,
         w.sisaHari,
         w.status,
-      ])
-    );
+      ]),
+    });
   };
 
   const handleExportAuditCsv = () => {
-    exportCsvFile(
-      `Audit_Kualitas_Data_PANDAWA_${cutOffDate}.csv`,
-      ['Tingkat Risiko', 'Kode Temuan', 'Kategori', 'Nama Pegawai', 'NIP', 'Unit Kerja', 'Rincian'],
-      filteredAnomalies.map((a) => [a.severity, a.code, a.label, a.nama, a.nip, a.unit, a.detail])
-    );
+    void exportStyledExcelTable({
+      filename: `Audit_Kualitas_Data_PANDAWA_${cutOffDate}.xlsx`,
+      sheetName: 'Audit Kualitas Data',
+      docTitle: 'LAPORAN AUDIT KUALITAS DATA KEPEGAWAIAN',
+      docSubtitle: `Cut-off: ${cutOffDate} · Total: ${filteredAnomalies.length} temuan`,
+      headers: ['Tingkat Risiko', 'Kode Temuan', 'Kategori', 'Nama Pegawai', 'NIP', 'Unit Kerja', 'Rincian'],
+      colWidths: [16, 16, 24, 28, 22, 28, 42],
+      rows: filteredAnomalies.map((a) => [a.severity, a.code, a.label, a.nama, a.nip, a.unit, a.detail]),
+    });
   };
 
   const dinkesSharePct =
@@ -1246,7 +1254,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              Ekspor Audit (.CSV)
+              Ekspor Audit (.XLSX)
             </button>
             <button
               type="button"
@@ -1395,7 +1403,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-teal-700 text-teal-800 text-xs font-semibold hover:bg-teal-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              Ekspor (.CSV)
+              Ekspor (.XLSX)
             </button>
           </div>
         </div>

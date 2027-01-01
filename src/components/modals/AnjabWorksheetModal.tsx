@@ -34,7 +34,7 @@ import {
   OFFICIAL_ANJAB_JABATAN_NAMES,
   OFFICIAL_ANJAB_SOURCE_FILE,
 } from '../../data/databaseAnjabAsli';
-import { KupangCrestLogo } from '../common/BrandLogos';
+import { OfficialKopSurat } from '../common/OfficialKopSurat';
 
 interface AnjabWorksheetModalProps {
   row: ComputedAbkRow;
@@ -356,23 +356,8 @@ export const AnjabWorksheetModal: React.FC<AnjabWorksheetModalProps> = ({
           className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5 text-xs print:overflow-visible print:p-0"
         >
           {/* Kop Surat Resmi (tampil di cetakan A4) */}
-          <div className="hidden print:block pb-3 mb-4 border-b-4 border-double border-slate-900">
-            <div className="flex items-center gap-4">
-              <KupangCrestLogo className="w-14 h-14 shrink-0" />
-              <div className="flex-1 text-center">
-                <p className="text-[11px] font-semibold tracking-wider">
-                  PEMERINTAH KABUPATEN KUPANG
-                </p>
-                <p className="text-sm font-extrabold uppercase leading-tight">
-                  {settings?.namaInstansi ||
-                    'DINAS KESEHATAN, PENGENDALIAN PENDUDUK DAN KELUARGA BERENCANA'}
-                </p>
-                <p className="text-[10px] text-slate-600 mt-0.5">
-                  {settings?.alamatInstansi ||
-                    'Jl. Timor Raya Km. 36 Oelamasi, Kabupaten Kupang, NTT'}
-                </p>
-              </div>
-            </div>
+          <div className="hidden print:block mb-4">
+            <OfficialKopSurat size="sm" />
             <div className="text-center mt-3">
               <h3 className="text-xs font-extrabold underline underline-offset-4 uppercase">
                 FORMULIR INFORMASI JABATAN &amp; ANALISIS BEBAN KERJA (17 BUTIR RESMI)

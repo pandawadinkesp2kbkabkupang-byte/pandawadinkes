@@ -1,7 +1,19 @@
-import React, { useMemo, useState } from 'react';
-import { Minus, Pencil, Plus, Printer, RotateCcw, Building2, FileSpreadsheet } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Building2,
+  Download,
+  FileSpreadsheet,
+  Loader2,
+  Minus,
+  Pencil,
+  Plus,
+  Printer,
+  RotateCcw,
+} from 'lucide-react';
 import { Employee } from '../../types';
 import { PUSKESMAS_UNITS, ALL_ABK_UNIT_OPTIONS } from '../../data/units';
+import { OfficialKopSurat } from '../common/OfficialKopSurat';
+import { exportPetaJabatanPdf } from '../../utils/petaPdfExport';
 import {
   buildAutoAbkId,
   ComputedAbkRow,
@@ -29,6 +41,7 @@ interface PetaJabatanOrgChartProps {
   readOnly?: boolean;
   onOpenWorksheet: (row: ComputedAbkRow) => void;
   onEditRow?: (row: ComputedAbkRow) => void;
+  onToast?: (msg: string) => void;
 }
 
 function buildRowFromNode(node: OrgNodeCard): ComputedAbkRow {
@@ -571,8 +584,10 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
   readOnly = false,
   onOpenWorksheet,
   onEditRow,
+  onToast,
 }) => {
   const editHandler = !readOnly && onEditRow ? onEditRow : undefined;
+  const canvasRef = useRef<HTMLDivElement | null>(null);
   const initialSelection: PetaUnitSelection = useMemo(() => {
     if (!assignedUnit) return 'DINKES_INDUK';
     const lower = assignedUnit.toLowerCase();
@@ -583,6 +598,7 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
 
   const [selectedUnit, setSelectedUnit] = useState<PetaUnitSelection>(initialSelection);
   const [zoom, setZoom] = useState<number>(0.85);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const unitRows = useMemo(
     () => filterRowsForPetaUnit(allRows, selectedUnit),
@@ -638,15 +654,39 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
   }, [selectedUnit, uptdTree]);
 
   const handlePrintLandscape = () => {
+    const styleId = 'pandawa-peta-print-page';
+    let pageStyle = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!pageStyle) {
+      pageStyle = document.createElement('style');
+      pageStyle.id = styleId;
+      document.head.appendChild(pageStyle);
+    }
+    pageStyle.textContent = '@media print { @page { size: A4 landscape; margin: 6mm; } }';
     document.body.classList.add('peta-printing');
+
     const cleanup = () => {
       document.body.classList.remove('peta-printing');
+      pageStyle?.remove();
     };
     window.addEventListener('afterprint', cleanup, { once: true });
-    window.setTimeout(() => {
-      window.print();
-      window.setTimeout(cleanup, 1200);
-    }, 60);
+    // Panggil sinkron agar transient user activation tidak hilang di browser/iframe
+    window.print();
+    window.setTimeout(cleanup, 3000);
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!canvasRef.current || isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const unitLabel = getPetaUnitLabel(selectedUnit);
+      const filename = await exportPetaJabatanPdf(canvasRef.current, unitLabel);
+      onToast?.(`Bagan PDF Landscape "${filename}" berhasil dibuat dan diunduh.`);
+    } catch {
+      onToast?.('Gagal membuat berkas PDF langsung; membuka dialog cetak browser...');
+      handlePrintLandscape();
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const clampZoom = (v: number) => Math.max(0.5, Math.min(1.4, Math.round(v * 10) / 10));
@@ -729,11 +769,25 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
           </div>
           <button
             type="button"
+            disabled={isExportingPdf}
+            onClick={() => void handleDownloadPdf()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {isExportingPdf ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5" />
+            )}
+            {isExportingPdf ? 'Menyiapkan PDF...' : 'Cetak Bagan PDF (Landscape)'}
+          </button>
+          <button
+            type="button"
             onClick={handlePrintLandscape}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 whitespace-nowrap shrink-0"
+            title="Buka dialog cetak printer browser dalam orientasi A4 Landscape"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
-            Cetak Bagan PDF (Landscape)
+            Cetak Printer
           </button>
         </div>
       </section>
@@ -741,11 +795,12 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
       {/* Printable Official Lampiran II Canvas */}
       <section className="peta-print-root bg-white border border-slate-200 rounded-xl p-4 md:p-6 overflow-x-auto">
         <div
+          ref={canvasRef}
           className="peta-zoom-canvas origin-top-left transition-transform duration-150"
           style={{
             transform: `scale(${zoom})`,
-            width: selectedUnit === 'DINKES_INDUK' ? '1380px' : `${Math.round(100 / Math.min(1, zoom))}%`,
-            minWidth: selectedUnit === 'DINKES_INDUK' ? '1300px' : undefined,
+            width: selectedUnit === 'DINKES_INDUK' ? '1380px' : '1280px',
+            minWidth: selectedUnit === 'DINKES_INDUK' ? '1300px' : '1240px',
           }}
         >
           {/* ================= DINKES INDUK + EMBEDDED UPTD LABKESDA ================= */}
@@ -753,6 +808,7 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
             <div className="space-y-4">
               {/* Top Header Row: Title + 3-col combined Model 1 & Model 2 Header */}
               <div className="flex flex-col items-center">
+                <OfficialKopSurat size="md" className="w-full mb-3" />
                 <div className="text-center mb-3 border-b-2 border-teal-900 pb-2 w-full">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-teal-800">
                     LAMPIRAN II KEPUTUSAN BUPATI KUPANG · NOMOR: 652/KEP/HK/2025
@@ -762,7 +818,7 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-1 xl:grid-cols-[205px_1fr_415px] gap-4 items-start w-full">
+                <div className="grid grid-cols-[205px_1fr_415px] gap-4 items-start w-full">
                   {/* Top-Left: Kekuatan Pegawai (Model 1) */}
                   <KekuatanPegawaiCard kekuatan={kekuatan} />
 
@@ -1018,6 +1074,7 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
           {/* ================= STANDALONE UPTD LABKESDA & 26 PUSKESMAS ================= */}
           {selectedUnit !== 'DINKES_INDUK' && uptdTree && standaloneRecap && (
             <div className="space-y-4">
+              <OfficialKopSurat size="md" className="w-full" />
               <div className="text-center border-b-2 border-teal-900 pb-2.5">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-teal-800">
                   LAMPIRAN II KEPUTUSAN BUPATI KUPANG · NOMOR: 652/KEP/HK/2025
@@ -1027,7 +1084,7 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-[195px_1fr_395px] gap-4 items-start">
+              <div className="grid grid-cols-[195px_1fr_395px] gap-4 items-start">
                 {/* Left: Kekuatan Pegawai (Model 1) */}
                 <KekuatanPegawaiCard kekuatan={kekuatan} />
 
@@ -1071,10 +1128,10 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
                         }
                       />
                       <div className="w-px h-4 bg-teal-700/70" />
-                      <div className="w-full max-w-[780px] grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                      <div className="w-full max-w-[780px] grid grid-cols-2 gap-4 items-start">
                         <div className="relative pt-4">
-                          <div className="hidden md:block absolute top-0 left-1/2 right-[-8px] h-px bg-teal-700/70" />
-                          <div className="hidden md:block absolute top-0 left-1/2 w-px h-4 bg-teal-700/70" />
+                          <div className="absolute top-0 left-1/2 right-[-8px] h-px bg-teal-700/70" />
+                          <div className="absolute top-0 left-1/2 w-px h-4 bg-teal-700/70" />
                           <ColoredFormationTable
                             title="Kelompok Jabatan Fungsional"
                             rows={uptdTree.fungsionalGroup.rows}
@@ -1084,8 +1141,8 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
                           />
                         </div>
                         <div className="relative pt-4">
-                          <div className="hidden md:block absolute top-0 left-[-8px] right-1/2 h-px bg-teal-700/70" />
-                          <div className="hidden md:block absolute top-0 left-1/2 w-px h-4 bg-teal-700/70" />
+                          <div className="absolute top-0 left-[-8px] right-1/2 h-px bg-teal-700/70" />
+                          <div className="absolute top-0 left-1/2 w-px h-4 bg-teal-700/70" />
                           <ColoredFormationTable
                             title="Jabatan Pelaksana"
                             rows={uptdTree.pelaksanaGroup.rows}
@@ -1097,10 +1154,10 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
                       </div>
                     </>
                   ) : (
-                    <div className="w-full grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-4 items-start max-w-[960px]">
+                    <div className="w-full grid grid-cols-[1.35fr_0.95fr] gap-4 items-start max-w-[960px]">
                       <div className="relative pt-4 flex flex-col gap-3.5">
-                        <div className="hidden lg:block absolute top-0 left-1/2 right-[-8px] h-px bg-teal-700/70" />
-                        <div className="hidden lg:block absolute top-0 left-1/2 w-px h-4 bg-teal-700/70" />
+                        <div className="absolute top-0 left-1/2 right-[-8px] h-px bg-teal-700/70" />
+                        <div className="absolute top-0 left-1/2 w-px h-4 bg-teal-700/70" />
                         {uptdTree.fungsionalMadyaGroup &&
                           uptdTree.fungsionalMadyaGroup.rows.length > 0 && (
                             <ColoredFormationTable
@@ -1123,8 +1180,8 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
                         />
                       </div>
                       <div className="relative pt-4 flex flex-col items-center">
-                        <div className="hidden lg:block absolute top-0 left-[-8px] right-1/2 h-px bg-teal-700/70" />
-                        <div className="hidden lg:block absolute top-0 left-1/2 w-px h-4 bg-teal-700/70" />
+                        <div className="absolute top-0 left-[-8px] right-1/2 h-px bg-teal-700/70" />
+                        <div className="absolute top-0 left-1/2 w-px h-4 bg-teal-700/70" />
                         <StructuralNodeBox
                           node={uptdTree.kasubagTu}
                           widthClass="w-full"
@@ -1150,7 +1207,7 @@ export const PetaJabatanOrgChart: React.FC<PetaJabatanOrgChartProps> = ({
                 </div>
 
                 {/* Right: Rekapitulasi Kelas Jabatan (Model 2) + Beban Kerja (Model 1) */}
-                <div className="grid grid-cols-1 sm:grid-cols-[205px_1fr] gap-2.5 items-start w-full">
+                <div className="grid grid-cols-[190px_1fr] gap-2.5 items-start w-full">
                   <div>
                     <ColoredKelasRecapTable
                       title="Rekapitulasi Kelas Jabatan"
