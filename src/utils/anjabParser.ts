@@ -10,20 +10,20 @@ import {
   normalizeJabatan,
 } from './calculations';
 
-export type AnjabTimeUnit = 'MENIT' | 'JAM' | 'TEMPLATE_6KOLOM';
+export type AnjabTimeUnit = 'MENIT' | 'JAM' | 'TEMPLATE_6KOLOM' | 'PETA_JABATAN';
 
 export interface AnjabPreviewItem {
   previewId: string;
   sourceFileName: string;
   sourceFolder?: string;
   sheetName: string;
-  mode: 'anjab' | 'template_6kolom';
+  mode: 'anjab' | 'template_6kolom' | 'peta_jabatan';
   namaJabatan: string;
   unitName: string;
   kelasJabatan: number;
   totalDesimal: number;
   rekapKebutuhan?: number | null;
-  abkSource?: 'hitung_tugas' | 'rekap_baris' | 'template_6kolom' | 'kosong';
+  abkSource?: 'hitung_tugas' | 'rekap_baris' | 'template_6kolom' | 'peta_jabatan' | 'kosong';
   pembulatanAbk: number;
   kuotaKemenkes: number;
   timeUnit: AnjabTimeUnit;
@@ -31,6 +31,8 @@ export interface AnjabPreviewItem {
   status: 'valid' | 'warning';
   warnings: string[];
   include: boolean;
+  /** Label bagian/bidang/subag sumber yang terdeteksi dari header blok Peta Jabatan */
+  detectedSection?: string;
   /** Baris tugas pokok asli hasil ekstraksi Excel untuk Lembar Kerja Digital 17 Butir */
   extractedTasks?: AnjabTaskRow[];
   extractedIkhtisar?: string;
@@ -55,6 +57,9 @@ export interface PreviewReconciliation {
   effectiveKuota: number;
   usulanRenbut: number;
   isUpdate: boolean;
+  oldKelas?: number;
+  oldAbk?: number;
+  changeStatus: 'baru' | 'berubah' | 'sama';
 }
 
 interface MergeRange {
@@ -573,6 +578,459 @@ function parseTemplate6ColSheet(
   return items;
 }
 
+// === Adaptive Peta Jabatan Lampiran II Parser (Non-Rigid / Multi-Layout) ===
+
+const PETA_IGNORED_ROW_RE =
+  /^(NO|NOMOR|NAMA\s+JABATAN|JABATAN|KELAS|KL|K|B|S|TOTAL|JUMLAH|REKAPITULASI|KEKUATAN\s+PEGAWAI|GOLONGAN|GOL|IV\s*\/?\s*[A-E]|III\s*\/?\s*[A-E]|II\s*\/?\s*[A-E]|I\s*\/?\s*[A-E]|PPPK|PNS|NON\s*ASN|JPT|ADMINISTRATOR|PENGAWAS|JFUNG|JPEL|CATATAN|KETERANGAN|SUMBER|LAMPIRAN|KEPUTUSAN\s+BUPATI|BUPATI\s+KUPANG|YOSEF\s+LEDE|NIP|TENTANG|TANGGAL|NOMOR\s*:|DINAS\s+KESEHATAN|PEMERINTAH\s+KABUPATEN|PETA\s+JABATAN|STRUKTUR|BAGAN|UNIT\s+KERJA|TAHUN\s+\d{4}|KELOMPOK\s+JABATAN\s+FUNGSIONAL|JABATAN\s+PELAKSANA|JABATAN\s+FUNGSIONAL)$/;
+
+function isSectionBannerText(raw: string): boolean {
+  const n = normKey(raw);
+  if (!n || n.length < 4 || n.length > 100) return false;
+  if (
+    /^(BIDANG|SUB\s*BAGIAN|SUBAG|SEKRETARIAT|UPTD\s+LABKESDA|UPTD\s+LABORATORIUM|UPTD\s+PUSKESMAS|PUSKESMAS\s+[A-Z]|JF\s+DI\s+BAWAH|BAGIAN|SEKSI)/.test(
+      n
+    )
+  ) {
+    // Reject full job titles like "Kepala Bidang Kesehatan Masyarakat"
+    if (/^(KEPALA\s+BIDANG|KEPALA\s+SUB|KEPALA\s+SEKSI|KEPALA\s+UPTD|KEPALA\s+PUSKESMAS)/.test(n)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function isIgnorablePetaTitle(raw: string): boolean {
+  const t = cleanText(raw);
+  if (!t || t.length < 3 || t.length > 120) return true;
+  if (/^[0-9.,\s:/+-]+$/.test(t)) return true;
+  if (/^kelas\s*\d{1,2}$/i.test(t)) return true;
+  if (/^(iv|iii|ii|i)\/[a-e]$/i.test(t)) return true;
+  if (/^(xvii|xvi|xv|xiv|xiii|xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)$/i.test(t)) return true;
+  if (/^(nip\.?\s*|bupati|yosef lede|lampiran|keputusan|pemerintah kabupaten|oelamasi)/i.test(t)) return true;
+  const n = normKey(t);
+  if (PETA_IGNORED_ROW_RE.test(n)) return true;
+  if (/^(total|jumlah|rekapitulasi|kekuatan pegawai|peta jabatan)/.test(n)) return true;
+  if (/^\d{4}\s*\//.test(t) || /^652\/kep/i.test(t)) return true;
+  return false;
+}
+
+function detectDocumentRootUnit(
+  matrix: unknown[][],
+  fileName: string,
+  sheetName: string,
+  sourceFolder: string,
+  assignedUnit?: string | null
+): { unitName: string; isPetaDoc: boolean; isDinkesInduk: boolean } {
+  const topLimit = Math.min(matrix.length, 14);
+  let hasPetaKeyword = false;
+  let detectedName = '';
+
+  const checkText = (txt: string) => {
+    const n = normKey(txt);
+    if (!n) return;
+    if (
+      n.includes('PETA JABATAN') ||
+      n.includes('LAMPIRAN II') ||
+      n.includes('REKAPITULASI KELAS JABATAN') ||
+      n.includes('KEKUATAN PEGAWAI')
+    ) {
+      hasPetaKeyword = true;
+    }
+    if (!detectedName) {
+      const pkmMatch = txt.match(/(?:UPTD\s+)?PUSKESMAS\s+[A-Z][A-Za-z\s]{2,30}/i);
+      if (pkmMatch) {
+        const hit = findUnitOptionByName(pkmMatch[0]);
+        if (hit) detectedName = hit.name;
+      } else if (/LABKESDA|LABORATORIUM\s+KESEHATAN\s+DAERAH/i.test(txt)) {
+        const hit = findUnitOptionByName('UPTD Labkesda');
+        if (hit) detectedName = hit.name;
+      }
+    }
+  };
+
+  for (let r = 0; r < topLimit; r++) {
+    const row = matrix[r] || [];
+    for (let c = 0; c < row.length; c++) {
+      checkText(cleanText(row[c]));
+    }
+  }
+  // Scan bottom rows too for REKAPITULASI KELAS JABATAN / KEKUATAN PEGAWAI signals
+  if (!hasPetaKeyword) {
+    for (let r = topLimit; r < matrix.length; r++) {
+      const row = matrix[r] || [];
+      for (let c = 0; c < row.length; c++) {
+        const n = normKey(row[c]);
+        if (n.includes('REKAPITULASI KELAS JABATAN') || n.includes('KEKUATAN PEGAWAI')) {
+          hasPetaKeyword = true;
+          break;
+        }
+      }
+      if (hasPetaKeyword) break;
+    }
+  }
+  checkText(sheetName);
+  checkText(fileName);
+  checkText(sourceFolder);
+
+  if (!detectedName) {
+    const fromSheet = findUnitOptionByName(sheetName);
+    if (fromSheet) detectedName = fromSheet.name;
+  }
+  if (!detectedName) {
+    const fromFile = findUnitOptionByName(fileName);
+    if (fromFile) detectedName = fromFile.name;
+  }
+  if (!detectedName && sourceFolder) {
+    const fromFolder = findUnitOptionByName(sourceFolder);
+    if (fromFolder) detectedName = fromFolder.name;
+  }
+
+  const isDinkesInduk =
+    !detectedName ||
+    (!detectedName.toLowerCase().includes('puskesmas') &&
+      !detectedName.toLowerCase().includes('labkesda'));
+
+  return {
+    unitName: assignedUnit || detectedName || '',
+    isPetaDoc: hasPetaKeyword,
+    isDinkesInduk,
+  };
+}
+
+interface PetaTableBlock {
+  headerRow: number;
+  colJab: number;
+  colKl: number;
+  colK: number;
+  colEnd: number;
+  sectionUnit: string;
+  sectionLabel: string;
+}
+
+function isPetaJabHeader(norm: string): boolean {
+  return (
+    norm === 'NAMA JABATAN' ||
+    norm === 'JABATAN' ||
+    norm === 'JABATAN FUNGSIONAL' ||
+    norm === 'JABATAN PELAKSANA' ||
+    norm === 'JENIS JABATAN'
+  );
+}
+
+function isPetaKlHeader(norm: string): boolean {
+  return norm === 'KL' || norm === 'KLS' || norm === 'KELAS' || norm === 'KELAS JAB' || norm === 'KELAS JABATAN';
+}
+
+function isPetaAbkHeader(norm: string): boolean {
+  return norm === 'K' || norm === 'ABK' || norm === 'KEB' || norm === 'KEBUTUHAN' || norm === 'ABK K';
+}
+
+function findNearestSectionAbove(
+  matrix: unknown[][],
+  headerRow: number,
+  colStart: number,
+  colEnd: number,
+  fallbackUnit: string
+): { unitName: string; label: string } {
+  for (let r = headerRow - 1; r >= Math.max(0, headerRow - 8); r--) {
+    const row = matrix[r] || [];
+    for (let c = Math.max(0, colStart - 1); c <= Math.min(row.length - 1, colEnd + 1); c++) {
+      const txt = cleanText(row[c]);
+      if (!txt || txt.length < 4) continue;
+      if (isSectionBannerText(txt)) {
+        const hit = findUnitOptionByName(txt);
+        return {
+          unitName: hit?.name || fallbackUnit,
+          label: txt,
+        };
+      }
+      if (/^kepala\s+(bidang|sub\s*bagian|kasubag|uptd|puskesmas)/i.test(txt)) {
+        const hit = findUnitOptionByName(txt);
+        if (hit) return { unitName: hit.name, label: txt };
+      }
+    }
+  }
+  return { unitName: fallbackUnit, label: '' };
+}
+
+function parseSmallInt(raw: unknown, min: number, max: number): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const r = Math.round(raw);
+    if (r >= min && r <= max && Math.abs(raw - r) < 0.01) return r;
+    return null;
+  }
+  const s = cleanText(raw);
+  if (!s || isSeparatorOrEmpty(s)) return null;
+  const m = s.match(/^(?:kl\.?\s*)?(\d{1,3})$/i);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= min && n <= max ? n : null;
+}
+
+/**
+ * Parser adaptif Peta Jabatan Lampiran II Bupati Kupang:
+ * Mendukung format lebar banyak kolom (Dinkes Induk & UPTD Labkesda) maupun
+ * format 2–3 kolom tabel fungsional/pelaksana (26 UPTD Puskesmas pola Fatumonas).
+ */
+export function parsePetaJabatanSheet(
+  matrix: unknown[][],
+  fileName: string,
+  sheetName: string,
+  assignedUnit?: string | null,
+  sourceFolder = ''
+): AnjabPreviewItem[] {
+  if (!matrix || matrix.length === 0) return [];
+  const docMeta = detectDocumentRootUnit(matrix, fileName, sheetName, sourceFolder, assignedUnit);
+
+  // Detect all (Nama Jabatan | KL | ... | K) table header blocks anywhere across the sheet
+  const blocks: PetaTableBlock[] = [];
+  for (let r = 0; r < matrix.length; r++) {
+    const row = matrix[r] || [];
+    for (let c = 0; c < row.length; c++) {
+      const n = normKey(row[c]);
+      if (!isPetaJabHeader(n)) continue;
+
+      let colKl = -1;
+      let colK = -1;
+      let colEnd = c;
+      for (let off = 1; off <= 6 && c + off < row.length; off++) {
+        const rightNorm = normKey(row[c + off]);
+        if (!rightNorm) continue;
+        // Stop scanning if another Jabatan table header begins horizontally
+        if (off > 1 && isPetaJabHeader(rightNorm)) break;
+        if (colKl === -1 && isPetaKlHeader(rightNorm)) {
+          colKl = c + off;
+          colEnd = c + off;
+        } else if (colK === -1 && isPetaAbkHeader(rightNorm)) {
+          colK = c + off;
+          colEnd = c + off;
+        } else if (rightNorm === 'B' || rightNorm === 'S' || rightNorm === 'EKS' || rightNorm === 'SELISIH') {
+          colEnd = c + off;
+        }
+      }
+
+      if (colKl !== -1 && (colK !== -1 || docMeta.isPetaDoc)) {
+        const sectionInfo = findNearestSectionAbove(matrix, r, c, colEnd, docMeta.unitName);
+        blocks.push({
+          headerRow: r,
+          colJab: c,
+          colKl,
+          colK,
+          colEnd,
+          sectionUnit: assignedUnit || sectionInfo.unitName || docMeta.unitName,
+          sectionLabel: sectionInfo.label,
+        });
+      }
+    }
+  }
+
+  // Only treat sheet as Peta Jabatan if it has explicit table header blocks or Peta keyword
+  if (blocks.length === 0 && !docMeta.isPetaDoc) {
+    return [];
+  }
+
+  const results: AnjabPreviewItem[] = [];
+  const seenKeys = new Set<string>();
+  let seq = 0;
+
+  const pushEntry = (
+    rawJabatan: string,
+    klVal: number | null,
+    kVal: number | null,
+    unitName: string,
+    sectionLabel: string
+  ) => {
+    const cleanJab = cleanText(rawJabatan).replace(/^\d+[.)]\s*/, '').trim();
+    if (!cleanJab || isIgnorablePetaTitle(cleanJab)) return;
+    const hitUnitFromJab = docMeta.isDinkesInduk ? findUnitOptionByName(cleanJab) : undefined;
+    const effectiveUnit =
+      assignedUnit ||
+      unitName ||
+      hitUnitFromJab?.name ||
+      docMeta.unitName ||
+      (docMeta.isDinkesInduk ? 'Dinas Kesehatan' : '');
+    const kl = klVal ?? estimateKelasJabatan(cleanJab);
+    const k = kVal !== null && kVal >= 0 ? kVal : 1;
+    const dedupeKey = `${effectiveUnit.toLowerCase()}|${normalizeJabatan(cleanJab)}`;
+    if (seenKeys.has(dedupeKey)) {
+      // Update existing entry if this duplicate carries more explicit data
+      const existing = results.find(
+        (it) =>
+          it.unitName.toLowerCase() === effectiveUnit.toLowerCase() &&
+          normalizeJabatan(it.namaJabatan) === normalizeJabatan(cleanJab)
+      );
+      if (existing) {
+        if (klVal !== null) existing.kelasJabatan = klVal;
+        if (kVal !== null && kVal > existing.pembulatanAbk) {
+          existing.pembulatanAbk = kVal;
+          existing.totalDesimal = kVal;
+        }
+      }
+      return;
+    }
+    seenKeys.add(dedupeKey);
+    seq++;
+
+    const warnings: string[] = [];
+    if (!effectiveUnit) {
+      warnings.push('Unit Kerja belum terdeteksi otomatis; silakan pilih dari dropdown.');
+    }
+    if (klVal === null) {
+      warnings.push(`Kolom KL kosong; estimasi otomatis KL ${kl}.`);
+    }
+    if (kVal === null) {
+      warnings.push('Kolom K (ABK) kosong; diisi default 1 — silakan verifikasi.');
+    }
+
+    results.push({
+      previewId: `peta-${Date.now()}-${seq}-${Math.random().toString(36).slice(2, 6)}`,
+      sourceFileName: fileName,
+      sourceFolder,
+      sheetName,
+      mode: 'peta_jabatan',
+      namaJabatan: cleanJab,
+      unitName: effectiveUnit,
+      kelasJabatan: kl,
+      totalDesimal: k,
+      rekapKebutuhan: kVal,
+      abkSource: 'peta_jabatan',
+      pembulatanAbk: k,
+      kuotaKemenkes: 0,
+      timeUnit: 'PETA_JABATAN',
+      taskCount: 0,
+      status: warnings.length > 0 ? 'warning' : 'valid',
+      warnings,
+      include: true,
+      ...(sectionLabel ? { detectedSection: sectionLabel } : {}),
+    });
+  };
+
+  // 1. Extract rows from every detected multi-column / 2-3 column table block
+  for (const blk of blocks) {
+    let activeUnit = blk.sectionUnit;
+    let activeSection = blk.sectionLabel;
+    let emptyStreak = 0;
+
+    for (let r = blk.headerRow + 1; r < matrix.length; r++) {
+      const row = matrix[r] || [];
+      const rawJab = cleanText(row[blk.colJab]);
+      const normJab = normKey(rawJab);
+
+      // Stop this block if a recap/signature or another header starts in the same column
+      if (
+        normJab &&
+        (/^(TOTAL|JUMLAH|REKAPITULASI|KEKUATAN PEGAWAI|BUPATI KUPANG|YOSEF LEDE)/.test(normJab) ||
+          isPetaJabHeader(normJab))
+      ) {
+        break;
+      }
+
+      if (!rawJab) {
+        emptyStreak++;
+        if (emptyStreak >= 4) break;
+        continue;
+      }
+      emptyStreak = 0;
+
+      // Update section dynamically if a sub-banner appears mid-column
+      if (isSectionBannerText(rawJab)) {
+        const hit = findUnitOptionByName(rawJab);
+        if (!assignedUnit && hit) activeUnit = hit.name;
+        activeSection = rawJab;
+        continue;
+      }
+
+      const klVal = parseSmallInt(row[blk.colKl], 1, 20);
+      const kVal = blk.colK !== -1 ? parseSmallInt(row[blk.colK], 0, 500) : null;
+
+      // Require at least KL or K to accept the row (skips stray descriptive prose)
+      if (klVal === null && kVal === null) continue;
+      pushEntry(rawJab, klVal, kVal, activeUnit, activeSection);
+    }
+  }
+
+  // 2. Also detect standalone structural head boxes (e.g. "KEPALA DINAS" | KL 14, "KEPALA BIDANG ..." | KL 11)
+  // and fallback rows in sheets where Peta Jabatan has no explicit header row
+  const inRecapZone = new Set<number>();
+  for (let r = 0; r < matrix.length; r++) {
+    const joined = normKey((matrix[r] || []).map(cleanText).join(' '));
+    if (
+      joined.includes('REKAPITULASI KELAS JABATAN') ||
+      joined.includes('KEKUATAN PEGAWAI')
+    ) {
+      for (let rr = r; rr < Math.min(matrix.length, r + 24); rr++) {
+        inRecapZone.add(rr);
+      }
+    }
+  }
+
+  for (let r = 0; r < matrix.length; r++) {
+    if (inRecapZone.has(r)) continue;
+    const row = matrix[r] || [];
+    for (let c = 0; c < row.length; c++) {
+      const txt = cleanText(row[c]);
+      if (!txt || isIgnorablePetaTitle(txt)) continue;
+      const isHeadBox =
+        /^(kepala\s+(dinas|bidang|sub\s*bagian|uptd|puskesmas)|kasubag|sekretaris(\s+dinas)?)/i.test(
+          txt
+        );
+      if (!isHeadBox && blocks.length > 0) continue;
+
+      // Look horizontally up to 4 columns for KL (and optional K)
+      let foundKl: number | null = null;
+      let foundK: number | null = null;
+      for (let off = 1; off <= 4 && c + off < row.length; off++) {
+        const cell = row[c + off];
+        const cellTxt = cleanText(cell);
+        if (!cellTxt || isSeparatorOrEmpty(cellTxt)) continue;
+        if (foundKl === null) {
+          const maybeKl = parseSmallInt(cell, 1, 20);
+          if (maybeKl !== null) {
+            foundKl = maybeKl;
+            continue;
+          }
+          // Check "KL : 14" inline
+          const mInline = cellTxt.match(/^(?:kl|kelas)\s*[:=]?\s*(\d{1,2})$/i);
+          if (mInline) {
+            foundKl = Number(mInline[1]);
+            continue;
+          }
+        } else if (foundK === null) {
+          const maybeK = parseSmallInt(cell, 0, 500);
+          if (maybeK !== null) {
+            foundK = maybeK;
+            break;
+          }
+        }
+      }
+
+      // Check vertical "KL 14" right below standalone org-chart box
+      if (foundKl === null && isHeadBox && r + 1 < matrix.length) {
+        const belowTxt = cleanText((matrix[r + 1] || [])[c]);
+        const mBelow = belowTxt.match(/^(?:kl|kelas(?:\s+jabatan)?)\s*[:=]?\s*(\d{1,2})$/i);
+        if (mBelow) {
+          foundKl = Number(mBelow[1]);
+          foundK = 1;
+        }
+      }
+
+      if (foundKl !== null && (isHeadBox || foundK !== null)) {
+        const hit = findUnitOptionByName(txt);
+        pushEntry(
+          txt,
+          foundKl,
+          foundK ?? (isHeadBox ? 1 : null),
+          assignedUnit || hit?.name || docMeta.unitName,
+          isHeadBox ? 'Struktur Pimpinan' : ''
+        );
+      }
+    }
+  }
+
+  return results;
+}
+
 export function parseAnjabWorksheet(
   ws: XLSX.WorkSheet,
   fileName: string,
@@ -590,6 +1048,12 @@ export function parseAnjabWorksheet(
   const templateRow = findTemplate6ColHeaderRow(matrix);
   if (templateRow !== -1) {
     return parseTemplate6ColSheet(matrix, templateRow, fileName, sourceFolder, sheetName, assignedUnit);
+  }
+
+  // Try adaptive Peta Jabatan Lampiran II parser for multi-column & 2-3 column map sheets
+  const petaItems = parsePetaJabatanSheet(matrix, fileName, sheetName, assignedUnit, sourceFolder);
+  if (petaItems.length >= 2) {
+    return petaItems;
   }
 
   const merges = ((ws['!merges'] as MergeRange[] | undefined) || []).map((m) => ({
@@ -903,12 +1367,20 @@ export function computePreviewReconciliation(
       )
     : undefined;
 
-  const selisih = eksistingAktif - Math.max(0, Math.round(Number(item.pembulatanAbk) || 0));
+  const nextAbk = Math.max(0, Math.round(Number(item.pembulatanAbk) || 0));
+  const nextKl = Math.max(1, Math.min(20, Math.round(Number(item.kelasJabatan) || 7)));
+  const selisih = eksistingAktif - nextAbk;
   const effectiveKuota =
     item.mode === 'template_6kolom' || item.kuotaKemenkes > 0
       ? Math.max(0, Math.round(Number(item.kuotaKemenkes) || 0))
       : matched?.kuotaKemenkes || 0;
   const usulanRenbut = computeUsulanFormasi(selisih, effectiveKuota);
+
+  const changeStatus: PreviewReconciliation['changeStatus'] = !matched
+    ? 'baru'
+    : matched.kelasJabatan !== nextKl || matched.standarAbk !== nextAbk
+      ? 'berubah'
+      : 'sama';
 
   return {
     eksistingAktif,
@@ -917,6 +1389,9 @@ export function computePreviewReconciliation(
     effectiveKuota,
     usulanRenbut,
     isUpdate: Boolean(matched),
+    oldKelas: matched?.kelasJabatan,
+    oldAbk: matched?.standarAbk,
+    changeStatus,
   };
 }
 

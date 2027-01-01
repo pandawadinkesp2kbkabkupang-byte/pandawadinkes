@@ -29,7 +29,7 @@ import {
   SpptRecommendation,
 } from './utils/calculations';
 import { AnjabPreviewItem, mergeAnjabItemsIntoAbk } from './utils/anjabParser';
-import { saveExtractedWorksheetsBatch } from './utils/anjabWorksheet';
+import { saveExtractedWorksheetsBatch, syncSavedWorksheetKelas } from './utils/anjabWorksheet';
 import { reconcileStateWithMasterEmployees } from './utils/masterSync';
 import {
   canAccessSection,
@@ -543,6 +543,17 @@ export default function App() {
       };
     });
 
+    if (safePatch.kelasJabatan !== undefined) {
+      syncSavedWorksheetKelas([
+        {
+          id,
+          unitName: nextPos.unitName,
+          jabatan: nextPos.jabatan,
+          kelasJabatan: nextPos.kelasJabatan,
+        },
+      ]);
+    }
+
     if (jabatanChanged) {
       showToast(
         renameResult.updated.length > 0
@@ -649,6 +660,14 @@ export default function App() {
         kodeJabatan: it.extractedKodeJabatan,
       }));
     const savedWorksheets = saveExtractedWorksheetsBatch(extractedEntries);
+    syncSavedWorksheetKelas(
+      touchedPositions.map((p) => ({
+        id: p.id,
+        unitName: p.unitName,
+        jabatan: p.jabatan,
+        kelasJabatan: p.kelasJabatan,
+      }))
+    );
     setState((prev) => {
       const next = mergeAnjabItemsIntoAbk(prev.abkPositions, scopedItems);
       return {

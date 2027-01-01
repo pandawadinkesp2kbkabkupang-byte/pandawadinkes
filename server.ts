@@ -7,7 +7,7 @@ import { GoogleGenAI } from '@google/genai';
 import {
   SHARED_SCAN_SYSTEM_INSTRUCTION,
   SHARED_VALIDATOR_RESPONSE_SCHEMA,
-  SharedEmployeeScanContext,
+  type SharedEmployeeScanContext,
   buildSharedScanPrompt,
 } from './src/services/scanSchema.ts';
 

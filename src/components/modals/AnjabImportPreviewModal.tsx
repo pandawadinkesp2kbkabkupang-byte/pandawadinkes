@@ -69,6 +69,12 @@ function formatTimeUnitBadge(item: AnjabPreviewItem): {
   label: string;
   className: string;
 } {
+  if (item.mode === 'peta_jabatan' || item.timeUnit === 'PETA_JABATAN') {
+    return {
+      label: 'Peta Jabatan',
+      className: 'bg-sky-50 text-sky-800 border-sky-200',
+    };
+  }
   if (item.abkSource === 'rekap_baris') {
     return {
       label: 'Rekap ABK',
@@ -148,6 +154,7 @@ export const AnjabImportPreviewModal: React.FC<AnjabImportPreviewModalProps> = (
         item.sourceFileName.toLowerCase().includes(q) ||
         (item.sourceFolder || '').toLowerCase().includes(q) ||
         item.sheetName.toLowerCase().includes(q) ||
+        (item.detectedSection || '').toLowerCase().includes(q) ||
         item.namaJabatan.toLowerCase().includes(q) ||
         item.unitName.toLowerCase().includes(q)
       );
@@ -165,12 +172,16 @@ export const AnjabImportPreviewModal: React.FC<AnjabImportPreviewModalProps> = (
     const included = enrichedDrafts.filter((d) => d.item.include);
     const validCount = included.filter((d) => d.effectiveStatus === 'valid').length;
     const warningCount = included.filter((d) => d.effectiveStatus === 'warning').length;
+    const changedCount = included.filter((d) => d.reconciliation.changeStatus === 'berubah').length;
+    const newCount = included.filter((d) => d.reconciliation.changeStatus === 'baru').length;
     const totalUsulanRenbut = included.reduce((acc, d) => acc + d.reconciliation.usulanRenbut, 0);
     return {
       total: enrichedDrafts.length,
       includedCount: included.length,
       validCount,
       warningCount,
+      changedCount,
+      newCount,
       totalUsulanRenbut,
     };
   }, [enrichedDrafts]);
@@ -288,6 +299,16 @@ export const AnjabImportPreviewModal: React.FC<AnjabImportPreviewModalProps> = (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-300 text-amber-900 font-semibold">
                   <AlertTriangle className="w-3.5 h-3.5" />
                   {summary.warningCount} Kuning
+                </span>
+              )}
+              {summary.changedCount > 0 && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-sky-900 font-semibold tabular-nums">
+                  {summary.changedCount} Berubah KL/ABK
+                </span>
+              )}
+              {summary.newCount > 0 && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-50 border border-teal-200 text-teal-900 font-semibold tabular-nums">
+                  {summary.newCount} Baru
                 </span>
               )}
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-semibold tabular-nums">
@@ -497,6 +518,11 @@ export const AnjabImportPreviewModal: React.FC<AnjabImportPreviewModalProps> = (
                           <p className="text-[10px] text-slate-500 mt-0.5">
                             Sheet: <span className="font-medium text-slate-700">{item.sheetName}</span>
                           </p>
+                          {item.detectedSection && (
+                            <p className="text-[10px] text-sky-800 font-medium mt-0.5 leading-snug">
+                              Blok: {item.detectedSection}
+                            </p>
+                          )}
                           <div className="flex flex-wrap items-center gap-1 mt-1">
                             <span
                               className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-medium ${unitBadge.className}`}
@@ -597,8 +623,21 @@ export const AnjabImportPreviewModal: React.FC<AnjabImportPreviewModalProps> = (
                                 { kelasEdited: true }
                               )
                             }
-                            className="w-12 text-center px-1 py-1.5 rounded-lg border border-slate-300 font-mono tabular-nums bg-white"
+                            className={`w-12 text-center px-1 py-1.5 rounded-lg border font-mono tabular-nums bg-white ${
+                              reconciliation.isUpdate &&
+                              reconciliation.oldKelas !== undefined &&
+                              reconciliation.oldKelas !== item.kelasJabatan
+                                ? 'border-sky-500 text-sky-900 font-bold ring-1 ring-sky-200'
+                                : 'border-slate-300'
+                            }`}
                           />
+                          {reconciliation.isUpdate &&
+                            reconciliation.oldKelas !== undefined &&
+                            reconciliation.oldKelas !== item.kelasJabatan && (
+                              <span className="block text-[10px] font-mono text-sky-700 font-semibold mt-0.5 whitespace-nowrap">
+                                {reconciliation.oldKelas} → {item.kelasJabatan}
+                              </span>
+                            )}
                         </td>
                         <td className="py-2.5 px-2.5 align-top text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
@@ -616,12 +655,27 @@ export const AnjabImportPreviewModal: React.FC<AnjabImportPreviewModalProps> = (
                                   ),
                                 })
                               }
-                              className="w-14 text-center px-1 py-1.5 rounded-lg border border-slate-300 font-mono font-bold tabular-nums bg-white text-teal-900"
+                              className={`w-14 text-center px-1 py-1.5 rounded-lg border font-mono font-bold tabular-nums bg-white ${
+                                reconciliation.isUpdate &&
+                                reconciliation.oldAbk !== undefined &&
+                                reconciliation.oldAbk !== item.pembulatanAbk
+                                  ? 'border-sky-500 text-sky-900 ring-1 ring-sky-200'
+                                  : 'border-slate-300 text-teal-900'
+                              }`}
                             />
                           </div>
-                          <span className="block text-[10px] font-mono text-slate-500 mt-0.5 tabular-nums">
-                            Desimal: {item.totalDesimal.toFixed(4)}
-                          </span>
+                          {reconciliation.isUpdate &&
+                            reconciliation.oldAbk !== undefined &&
+                            reconciliation.oldAbk !== item.pembulatanAbk && (
+                              <span className="block text-[10px] font-mono text-sky-700 font-semibold mt-0.5 whitespace-nowrap">
+                                ABK: {reconciliation.oldAbk} → {item.pembulatanAbk}
+                              </span>
+                            )}
+                          {item.mode !== 'peta_jabatan' && (
+                            <span className="block text-[10px] font-mono text-slate-500 mt-0.5 tabular-nums">
+                              Desimal: {item.totalDesimal.toFixed(4)}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2.5 px-2.5 align-top text-center whitespace-nowrap pt-3">
                           <span
@@ -658,7 +712,22 @@ export const AnjabImportPreviewModal: React.FC<AnjabImportPreviewModalProps> = (
                             Kuota: {reconciliation.effectiveKuota}
                           </span>
                         </td>
-                        <td className="py-2.5 px-2.5 align-top min-w-[175px]">
+                        <td className="py-2.5 px-2.5 align-top min-w-[185px]">
+                          <div className="flex flex-wrap items-center gap-1 mb-1">
+                            {reconciliation.changeStatus === 'baru' ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded border border-teal-200 bg-teal-50 text-teal-900 text-[10px] font-semibold">
+                                Baru
+                              </span>
+                            ) : reconciliation.changeStatus === 'berubah' ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded border border-sky-200 bg-sky-50 text-sky-900 text-[10px] font-semibold">
+                                Berubah KL/ABK
+                              </span>
+                            ) : (
+                              <span className="inline-block px-1.5 py-0.5 rounded border border-slate-200 bg-slate-100 text-slate-600 text-[10px] font-medium">
+                                Sama
+                              </span>
+                            )}
+                          </div>
                           {effectiveStatus === 'valid' ? (
                             <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -738,9 +807,9 @@ export const AnjabImportPreviewModal: React.FC<AnjabImportPreviewModalProps> = (
             <button
               type="submit"
               disabled={summary.includedCount === 0}
-              className="px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
-              Simpan &amp; Sinkronkan ke Peta Jabatan ({summary.includedCount})
+              Terapkan &amp; Sinkronkan Semua Tabel ({summary.includedCount})
             </button>
           </div>
         </div>

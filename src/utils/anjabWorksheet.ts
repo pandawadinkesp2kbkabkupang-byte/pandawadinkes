@@ -410,20 +410,62 @@ export function saveExtractedWorksheetsBatch(
 }
 
 /**
+ * Menyinkronkan perubahan Kelas Jabatan (KL) ke Lembar Kerja 17 Butir tersimpan
+ * sehingga Butir 17.0 selalu selaras dengan Sub-Tab 1 & Sub-Tab 2.
+ */
+export function syncSavedWorksheetKelas(
+  updates: Array<{ id?: string; unitName: string; jabatan: string; kelasJabatan: number }>
+): number {
+  if (updates.length === 0) return 0;
+  const map = loadSavedWorksheets();
+  let changed = 0;
+
+  for (const upd of updates) {
+    const cleanKl = Math.max(1, Math.min(20, Math.round(Number(upd.kelasJabatan) || 7)));
+    const compositeKey = makeCompositeKey(upd.unitName, upd.jabatan);
+    if (upd.id && map[upd.id] && map[upd.id].kelasJabatan !== cleanKl) {
+      map[upd.id] = {
+        ...map[upd.id],
+        kelasJabatan: cleanKl,
+        updatedAt: new Date().toISOString(),
+      };
+      changed++;
+    }
+    if (map[compositeKey] && map[compositeKey].kelasJabatan !== cleanKl) {
+      map[compositeKey] = {
+        ...map[compositeKey],
+        kelasJabatan: cleanKl,
+        updatedAt: new Date().toISOString(),
+      };
+      changed++;
+    }
+  }
+
+  if (changed > 0) persistWorksheetMap(map);
+  return changed;
+}
+
+/**
  * Mengambil Lembar Kerja aktif: memprioritaskan data tersimpan/impor asli,
  * lalu fallback ke template resmi 17 Butir sesuai nama jabatan.
+ * Kelas Jabatan (KL) selalu tersinkronisasi dari posisi Peta Jabatan terbaru.
  */
 export function resolveWorksheetForPosition(pos: AbkPosition): AnjabWorksheetData {
   const saved = getSavedWorksheet(pos);
+  const validPosKl =
+    Number.isFinite(pos.kelasJabatan) && pos.kelasJabatan >= 1 && pos.kelasJabatan <= 20
+      ? pos.kelasJabatan
+      : undefined;
   if (saved) {
     return {
       ...saved,
       namaJabatan: pos.jabatan,
-      kelasJabatan: saved.kelasJabatan || pos.kelasJabatan,
+      kelasJabatan: validPosKl ?? saved.kelasJabatan,
       wke: getWkeForTimeUnit(saved.timeUnitMode),
     };
   }
-  return buildDefaultWorksheet(pos);
+  const built = buildDefaultWorksheet(pos);
+  return validPosKl !== undefined ? { ...built, kelasJabatan: validPosKl } : built;
 }
 
 export interface ExportWorksheetContext {
