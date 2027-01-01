@@ -116,10 +116,19 @@ function normalizeUsersList(raw: unknown, fallback: UserAccount[]): UserAccount[
         u.username === 'superadmin' && u.nama === 'Melkisedek M. Timate, S.Kom'
           ? { ...u, nama: 'Maryati', jabatan: 'Super Admin Kepegawaian' }
           : u;
+      const username = asStr(migrated.username);
+      const rawPass = asStr(migrated.password).trim();
+      const seedMatch = fallback.find(
+        (f) => f.username.toLowerCase() === username.toLowerCase()
+      );
+      const restoredPassword =
+        !rawPass || /^pbkdf2\$/i.test(rawPass)
+          ? seedMatch?.password || '123'
+          : asStr(migrated.password);
       return {
         id: asStr(migrated.id).trim() || `usr-local-${idx + 1}`,
-        username: asStr(migrated.username),
-        password: asStr(migrated.password),
+        username,
+        password: restoredPassword,
         nama: asStr(migrated.nama, 'Pengguna') || 'Pengguna',
         nip: asStr(migrated.nip, '-'),
         jabatan: asStr(migrated.jabatan),

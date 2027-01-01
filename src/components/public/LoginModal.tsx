@@ -1,21 +1,24 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { UserAccount, UserRole } from '../../types';
+import {
+  AlertCircle,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+  User,
+  X,
+} from 'lucide-react';
+import { UserAccount } from '../../types';
 import { PandawaLogo } from '../common/BrandLogos';
-import { ROLE_ACCESS_SUMMARY } from '../../utils/rbac';
+import { authenticateUser } from '../../utils/auth';
 
 interface LoginModalProps {
   users: UserAccount[];
   onClose: () => void;
   onSuccess: (user: UserAccount) => void;
 }
-
-const ROLE_LABELS: Record<UserRole, string> = {
-  super_admin: 'Super Admin',
-  admin_kepegawaian: 'Admin Kepegawaian',
-  keuangan: 'Sub Bag Keuangan',
-  pimpinan: 'Pimpinan (Kadis)',
-};
 
 function generateCaptcha() {
   const a = Math.floor(Math.random() * 8) + 2;
@@ -24,7 +27,6 @@ function generateCaptcha() {
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSuccess }) => {
-  const [selectedRole, setSelectedRole] = useState<UserRole>('super_admin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -32,8 +34,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
   const [captchaInput, setCaptchaInput] = useState('');
   const [error, setError] = useState('');
 
-  const handleRoleSwitch = (role: UserRole) => {
-    setSelectedRole(role);
+  const handleRefreshCaptcha = () => {
+    setCaptcha(generateCaptcha());
+    setCaptchaInput('');
     setError('');
   };
 
@@ -46,106 +49,114 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
       return;
     }
 
-    if (Number(captchaInput.trim()) !== captcha.answer) {
+    if (Number(captchaInput.trim()) !== captcha.answer || captchaInput.trim() === '') {
       setError('Jawaban verifikasi keamanan (CAPTCHA) tidak sesuai. Silakan ulangi.');
       setCaptcha(generateCaptcha());
       setCaptchaInput('');
       return;
     }
 
-    const found = users.find(
-      (u) =>
-        u.username.toLowerCase() === username.trim().toLowerCase() &&
-        u.password === password &&
-        u.role === selectedRole
-    );
-
-    if (!found) {
-      setError('Kombinasi akun, kata sandi, atau peran tidak cocok.');
+    const auth = authenticateUser(users, username, password);
+    if (!auth.ok || !auth.user) {
+      setError(auth.error || 'Nama pengguna atau kata sandi tidak cocok.');
       return;
     }
 
-    if (!found.aktif) {
-      setError('Akun ini sedang dinonaktifkan oleh Super Admin.');
-      return;
-    }
-
-    onSuccess(found);
+    onSuccess(auth.user);
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#030b1a]/75 backdrop-blur-md p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="login-dialog-title"
     >
-      <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 bg-teal-900 text-white sticky top-0 z-10">
-          <div className="flex items-center gap-3">
-            <PandawaLogo onDark className="w-9 h-9 shrink-0" />
-            <div>
-              <h2 id="login-dialog-title" className="text-sm font-bold leading-tight">
-                Akses Ruang Kerja
-              </h2>
-              <p className="text-[11px] text-teal-100">PANDAWA · DinkesP2KB Kabupaten Kupang</p>
-            </div>
-          </div>
+      <div className="relative w-full max-w-[420px] dashboard-enter">
+        {/* Ambient outer soft toska-navy halo */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-3 rounded-[28px] bg-gradient-to-br from-teal-400/25 via-cyan-500/10 to-indigo-950/35 blur-2xl"
+        />
+
+        <div className="relative login-glass-surface rounded-3xl overflow-hidden max-h-[92vh] overflow-y-auto">
+          {/* Subtle top specular glass rim */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-teal-200/70 to-transparent"
+          />
+
+          {/* Close action */}
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-teal-100 hover:bg-white/10 hover:text-white transition-colors"
+            className="absolute right-4 top-4 z-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-teal-100/80 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300/70 transition-colors"
             aria-label="Tutup dialog login"
           >
             <X className="w-4 h-4" />
           </button>
-        </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <p className="text-xs font-semibold text-slate-700 mb-2">Pilih Peran Akses</p>
-            <div className="grid grid-cols-2 gap-2">
-              {(['super_admin', 'admin_kepegawaian', 'keuangan', 'pimpinan'] as UserRole[]).map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => handleRoleSwitch(role)}
-                  className={`px-3 py-2 text-xs font-medium rounded-lg border text-left transition-colors ${
-                    selectedRole === role
-                      ? 'bg-teal-50 border-teal-700 text-teal-900 font-semibold'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {ROLE_LABELS[role]}
-                </button>
-              ))}
+          {/* Header with centered PANDAWA logo directly above the form */}
+          <div className="px-7 pt-8 pb-5 text-center border-b border-white/10">
+            <div className="relative mx-auto w-20 h-20 flex items-center justify-center mb-3">
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-radial from-teal-300/30 via-teal-500/10 to-transparent blur-md"
+              />
+              <PandawaLogo onDark className="relative w-16 h-16" />
             </div>
-            <p className="mt-2 text-[11px] text-teal-800 font-medium leading-snug">
-              {ROLE_ACCESS_SUMMARY[selectedRole]}
+
+            <h2
+              id="login-dialog-title"
+              className="text-xl font-bold tracking-tight text-white headline-balance"
+            >
+              Portal Login PANDAWA
+            </h2>
+            <p className="mt-1 text-xs text-teal-100/75 tracking-wide">
+              DinkesP2KB Kabupaten Kupang
             </p>
           </div>
 
-          <div className="space-y-3">
+          <form onSubmit={handleSubmit} className="px-7 pt-6 pb-7 space-y-4">
+            {/* Username */}
             <div>
-              <label htmlFor="login-username" className="block text-xs font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="login-username"
+                className="block text-xs font-semibold text-teal-50/90 tracking-wide mb-1.5"
+              >
                 Nama Pengguna
               </label>
-              <input
-                id="login-username"
-                type="text"
-                placeholder="Masukkan nama pengguna"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-              />
+              <div className="relative">
+                <User
+                  aria-hidden="true"
+                  className="pointer-events-none w-4 h-4 text-teal-200/65 absolute left-3.5 top-1/2 -translate-y-1/2"
+                />
+                <input
+                  id="login-username"
+                  type="text"
+                  placeholder="Masukkan username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  autoComplete="username"
+                  autoFocus
+                  className="login-glass-field w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 rounded-xl"
+                />
+              </div>
             </div>
 
+            {/* Password */}
             <div>
-              <label htmlFor="login-password" className="block text-xs font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-teal-50/90 tracking-wide mb-1.5"
+              >
                 Kata Sandi
               </label>
               <div className="relative">
+                <KeyRound
+                  aria-hidden="true"
+                  className="pointer-events-none w-4 h-4 text-teal-200/65 absolute left-3.5 top-1/2 -translate-y-1/2"
+                />
                 <input
                   id="login-password"
                   type={showPass ? 'text' : 'password'}
@@ -153,12 +164,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  className="w-full px-3.5 py-2 pr-10 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  className="login-glass-field w-full min-h-[44px] pl-10 pr-11 py-2.5 text-sm text-white placeholder:text-slate-400 rounded-xl"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-teal-100/70 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300/70 transition-colors"
                   aria-label={showPass ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                 >
                   {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -166,26 +177,32 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="login-captcha" className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                  <ShieldCheck className="w-4 h-4 text-teal-700" />
+            {/* Security CAPTCHA */}
+            <div className="pt-1">
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="login-captcha"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-teal-50/90 tracking-wide"
+                >
+                  <ShieldCheck aria-hidden="true" className="w-4 h-4 text-teal-300" />
                   Verifikasi Keamanan (CAPTCHA)
                 </label>
                 <button
                   type="button"
-                  onClick={() => {
-                    setCaptcha(generateCaptcha());
-                    setCaptchaInput('');
-                  }}
-                  className="text-slate-500 hover:text-teal-700 p-1"
+                  onClick={handleRefreshCaptcha}
+                  className="flex items-center gap-1 text-[11px] font-medium text-teal-200/80 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300/70 transition-colors"
                   aria-label="Muat ulang soal CAPTCHA"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
+                  Ganti
                 </button>
               </div>
-              <div className="flex items-center gap-3">
-                <div className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 font-mono text-sm font-bold text-teal-900 tracking-wider select-none tabular-nums">
+
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="shrink-0 min-h-[44px] px-4 flex items-center justify-center rounded-xl bg-gradient-to-br from-teal-400/20 to-slate-900/60 border border-teal-300/30 font-mono text-sm font-bold text-teal-100 tracking-wider select-none tabular-nums"
+                  aria-live="polite"
+                >
                   {captcha.a} + {captcha.b} = ?
                 </div>
                 <input
@@ -195,26 +212,30 @@ export const LoginModal: React.FC<LoginModalProps> = ({ users, onClose, onSucces
                   placeholder="Hasil"
                   value={captchaInput}
                   onChange={(e) => setCaptchaInput(e.target.value)}
-                  className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  className="login-glass-field flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 rounded-xl font-mono tabular-nums"
                 />
               </div>
             </div>
-          </div>
 
-          {error && (
-            <div role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-              {error}
-            </div>
-          )}
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 text-xs font-medium text-rose-100 bg-rose-500/20 border border-rose-400/35 rounded-xl px-3.5 py-2.5 backdrop-blur-xs"
+              >
+                <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
 
-          <button
-            type="submit"
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors"
-          >
-            <Lock className="w-4 h-4" />
-            Masuk Ruang Kerja
-          </button>
-        </form>
+            <button
+              type="submit"
+              className="mt-2 w-full min-h-[46px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-teal-400 via-teal-300 to-cyan-300 text-slate-950 text-sm font-bold tracking-wide shadow-[0_10px_28px_-6px_rgba(45,212,191,0.55)] hover:brightness-105 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 transition-all duration-150"
+            >
+              <Lock className="w-4 h-4" />
+              Login
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
