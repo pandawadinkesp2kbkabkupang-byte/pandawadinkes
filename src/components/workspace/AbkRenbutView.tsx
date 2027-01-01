@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   FolderUp,
   Network,
+  Pencil,
   Plus,
   Search,
   Upload,
@@ -53,6 +54,7 @@ import {
 } from '../../data/databaseAnjabAsli';
 import { AnjabImportPreviewModal } from '../modals/AnjabImportPreviewModal';
 import { AnjabWorksheetModal } from '../modals/AnjabWorksheetModal';
+import { EditFormasiModal } from '../modals/EditFormasiModal';
 import { PetaJabatanOrgChart } from './PetaJabatanOrgChart';
 import { AnjabCatalogTab } from './AnjabCatalogTab';
 
@@ -72,6 +74,7 @@ interface AbkRenbutViewProps {
     patch: Partial<AbkPosition>,
     options?: { syncEmployees?: boolean; basePosition?: AbkPosition }
   ) => boolean | void;
+  onDeleteAbk?: (id: string, baseRow?: AbkPosition) => boolean | void;
   onImportAbk?: (positions: AbkPosition[], sheetName: string) => void;
   onMergeImportAbk: (items: AnjabPreviewItem[], sourceSummary: string) => void;
   onProposeSppt: (rec: SpptRecommendation) => void;
@@ -84,24 +87,58 @@ const SUB_TABS: Array<{
   title: string;
   subtitle: string;
   icon: React.FC<{ className?: string }>;
+  activeCard: string;
+  inactiveCard: string;
+  activeIcon: string;
+  inactiveIcon: string;
+  activeSubtitle: string;
+  accentBar: string;
+  ringColor: string;
 }> = [
   {
     id: 'rekap',
     title: 'Rekap Formasi & Renbut',
     subtitle: 'Tabel rekonsiliasi Eksisting B, Tubel, ABK K, Selisih S, Usulan CASN, & SPPT.',
     icon: BarChart3,
+    activeCard:
+      'bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-700 text-white border-teal-800 shadow-lg shadow-teal-900/20',
+    inactiveCard:
+      'bg-gradient-to-br from-teal-50/95 via-white to-emerald-50/75 text-slate-900 border-teal-200/90 hover:border-teal-400 hover:shadow-md hover:shadow-teal-700/10',
+    activeIcon: 'bg-white/15 text-amber-300 border border-white/25 shadow-inner',
+    inactiveIcon: 'bg-gradient-to-br from-teal-700 to-emerald-600 text-white shadow-sm',
+    activeSubtitle: 'text-teal-50/90',
+    accentBar: 'bg-gradient-to-r from-teal-500 via-emerald-400 to-amber-300',
+    ringColor: 'focus-visible:ring-teal-500',
   },
   {
     id: 'bagan',
     title: 'Bagan Peta Jabatan Visual (Lampiran II)',
     subtitle: 'Pohon struktur organisasi hierarkis resmi Dinkes Induk, Labkesda, dan 26 Puskesmas.',
     icon: Network,
+    activeCard:
+      'bg-gradient-to-br from-sky-950 via-sky-900 to-indigo-800 text-white border-sky-800 shadow-lg shadow-sky-950/20',
+    inactiveCard:
+      'bg-gradient-to-br from-sky-50/95 via-white to-indigo-50/75 text-slate-900 border-sky-200/90 hover:border-sky-400 hover:shadow-md hover:shadow-sky-700/10',
+    activeIcon: 'bg-white/15 text-sky-200 border border-white/25 shadow-inner',
+    inactiveIcon: 'bg-gradient-to-br from-sky-700 to-indigo-600 text-white shadow-sm',
+    activeSubtitle: 'text-sky-100/90',
+    accentBar: 'bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-400',
+    ringColor: 'focus-visible:ring-sky-500',
   },
   {
     id: 'katalog',
     title: `Katalog Dokumen Anjab-ABK (${DATABASE_ANJAB_ASLI_ENTRIES.length} Jabatan)`,
     subtitle: 'Arsip & kalkulator beban kerja 17 butir per jabatan.',
     icon: BookOpen,
+    activeCard:
+      'bg-gradient-to-br from-amber-800 via-amber-700 to-orange-700 text-white border-amber-800 shadow-lg shadow-amber-900/20',
+    inactiveCard:
+      'bg-gradient-to-br from-amber-50/95 via-white to-orange-50/75 text-slate-900 border-amber-200/90 hover:border-amber-400 hover:shadow-md hover:shadow-amber-700/10',
+    activeIcon: 'bg-white/15 text-amber-100 border border-white/25 shadow-inner',
+    inactiveIcon: 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-sm',
+    activeSubtitle: 'text-amber-50/95',
+    accentBar: 'bg-gradient-to-r from-amber-400 via-orange-400 to-yellow-300',
+    ringColor: 'focus-visible:ring-amber-500',
   },
 ];
 
@@ -137,6 +174,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
   initialSearch = '',
   onAddAbk,
   onUpdateAbk,
+  onDeleteAbk,
   onMergeImportAbk,
   onProposeSppt,
   onNavigate,
@@ -150,6 +188,8 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
   const [filterUnit, setFilterUnit] = useState<string>('ALL');
   const [filterJabatan, setFilterJabatan] = useState('ALL');
   const [search, setSearch] = useState(initialSearch);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(100);
   const [importError, setImportError] = useState<string | null>(null);
   const [importProgress, setImportProgress] = useState<{
     done: number;
@@ -163,6 +203,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
     sourceSummary: string;
   } | null>(null);
   const [inspectRowId, setInspectRowId] = useState<string | null>(null);
+  const [editingRow, setEditingRow] = useState<ComputedAbkRow | null>(null);
   const [worksheetRow, setWorksheetRow] = useState<ComputedAbkRow | null>(null);
   const [worksheetVersion, setWorksheetVersion] = useState(0);
   const [showSpptEngine, setShowSpptEngine] = useState(false);
@@ -294,6 +335,15 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
     );
   }, [filtered]);
 
+  const effectivePageSize = pageSize <= 0 ? Math.max(1, filtered.length) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / effectivePageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * effectivePageSize;
+  const paginatedRows = useMemo(
+    () => (pageSize <= 0 ? filtered : filtered.slice(pageStart, pageStart + effectivePageSize)),
+    [filtered, pageSize, pageStart, effectivePageSize]
+  );
+
   const fillRateTotal = useMemo(
     () => computeFillRate(totals.b, totals.k),
     [totals.b, totals.k]
@@ -376,11 +426,11 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
       />
 
       {/* Modern 3 Sub-Tab Capsule Navigation Header */}
-      <section className="no-print bg-white border border-slate-200 rounded-2xl p-3 md:p-4 space-y-3">
+      <section className="no-print bg-white border border-slate-200/90 rounded-2xl p-3 md:p-4 shadow-xs space-y-3">
         <div
           role="tablist"
           aria-label="Navigasi Peta Jabatan dan Anjab-ABK"
-          className="grid grid-cols-1 lg:grid-cols-3 gap-2.5"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-3"
         >
           {SUB_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -392,28 +442,34 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                 type="button"
                 aria-selected={isActive}
                 onClick={() => setActiveSubTab(tab.id)}
-                className={`text-left px-4 py-3 rounded-xl border transition-all flex items-start gap-3 ${
-                  isActive
-                    ? 'bg-teal-900 text-white border-teal-900 shadow-sm'
-                    : 'bg-slate-50/70 text-slate-800 border-slate-200 hover:bg-teal-50/60 hover:border-teal-300'
-                }`}
+                className={`group relative overflow-hidden text-left px-4 py-3.5 rounded-xl border transition-all duration-200 flex items-start gap-3.5 cursor-pointer hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+                  tab.ringColor
+                } ${isActive ? tab.activeCard : tab.inactiveCard}`}
               >
                 <span
-                  className={`mt-0.5 p-2 rounded-lg shrink-0 ${
-                    isActive
-                      ? 'bg-white/15 text-amber-300'
-                      : 'bg-white border border-slate-200 text-teal-800'
+                  aria-hidden="true"
+                  className={`absolute top-0 left-0 right-0 h-1 ${tab.accentBar} ${
+                    isActive ? 'opacity-100' : 'opacity-75 group-hover:opacity-100'
+                  }`}
+                />
+                <span
+                  className={`mt-0.5 p-2.5 rounded-xl shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                    isActive ? tab.activeIcon : tab.inactiveIcon
                   }`}
                 >
                   <Icon className="w-4 h-4" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-xs md:text-[13px] font-bold leading-snug">
+                  <span
+                    className={`block text-xs md:text-[13px] font-extrabold leading-snug tracking-tight ${
+                      isActive ? 'text-white' : 'text-slate-900'
+                    }`}
+                  >
                     {tab.title}
                   </span>
                   <span
                     className={`block text-[11px] leading-snug mt-0.5 ${
-                      isActive ? 'text-teal-100' : 'text-slate-500'
+                      isActive ? tab.activeSubtitle : 'text-slate-600'
                     }`}
                   >
                     {tab.subtitle}
@@ -764,7 +820,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filtered.map((row, idx) => {
+                  {paginatedRows.map((row, idx) => {
                     const badge = getStatusBadge(row.statusAbk);
                     const meta = rowStatusMeta.map.get(row.id);
                     const hasOfficialOrSaved =
@@ -772,7 +828,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                     return (
                       <tr key={row.id} className="hover:bg-slate-50/80">
                         <td className="py-2.5 px-2.5 text-center font-mono tabular-nums text-slate-400">
-                          {idx + 1}
+                          {pageStart + idx + 1}
                         </td>
                         <td className="py-2.5 px-3 font-medium text-slate-800 max-w-[180px] leading-snug">
                           {row.unitName}
@@ -899,6 +955,18 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                               <Users className="w-3 h-3" />
                               {row.occupants.length + row.tubelOccupants.length}
                             </button>
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                onClick={() => setEditingRow(row)}
+                                aria-label={`Edit formasi ${row.jabatan} ${row.unitName}`}
+                                title="Edit Nama Jabatan / Unit / KL / ABK / Hapus"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-amber-300 bg-amber-50/80 text-amber-900 hover:bg-amber-100 text-[11px] font-semibold"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span className="hidden xl:inline">Edit</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => openWorksheet(row)}
@@ -978,6 +1046,56 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
                 </tfoot>
               </table>
             </div>
+            {filtered.length > 50 && (
+              <div className="no-print px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <div className="flex items-center gap-2 tabular-nums">
+                  <span>
+                    Menampilkan{' '}
+                    <strong className="text-slate-900">
+                      {pageStart + 1}–{Math.min(pageStart + paginatedRows.length, filtered.length)}
+                    </strong>{' '}
+                    dari <strong className="text-slate-900">{filtered.length}</strong> formasi
+                  </span>
+                  <select
+                    aria-label="Jumlah baris per halaman"
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setPage(1);
+                    }}
+                    className="px-2 py-1 text-xs border border-slate-300 rounded bg-white text-slate-800"
+                  >
+                    <option value={50}>50 / hal</option>
+                    <option value={100}>100 / hal</option>
+                    <option value={200}>200 / hal</option>
+                    <option value={0}>Semua</option>
+                  </select>
+                </div>
+                {pageSize > 0 && totalPages > 1 && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, Math.min(p, totalPages) - 1))}
+                      className="px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Sebelumnya
+                    </button>
+                    <span className="px-2 font-mono tabular-nums text-slate-800 font-semibold">
+                      {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Berikutnya
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {/* Collapsible SPPT Redistribution Engine */}
@@ -1045,7 +1163,9 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
           allRows={computedRows}
           employees={employees}
           assignedUnit={assignedUnit}
+          readOnly={readOnly}
           onOpenWorksheet={openWorksheet}
+          onEditRow={!readOnly ? (row) => setEditingRow(row) : undefined}
         />
       )}
 
@@ -1386,6 +1506,38 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
             setWorksheetVersion((v) => v + 1);
             setAnjabPreview(null);
           }}
+        />
+      )}
+      {/* Modal Edit Cepat & Hapus Formasi Jabatan */}
+      {editingRow && (
+        <EditFormasiModal
+          row={editingRow}
+          jabatanOptions={jabatanOptions}
+          assignedUnit={assignedUnit}
+          readOnly={readOnly}
+          onClose={() => setEditingRow(null)}
+          onOpenWorksheet={(row) => {
+            setEditingRow(null);
+            openWorksheet(row);
+          }}
+          onSave={(id, patch, options) => {
+            const ok = onUpdateAbk(id, patch, options);
+            if (ok !== false) {
+              setWorksheetVersion((v) => v + 1);
+            }
+            return ok;
+          }}
+          onDelete={
+            onDeleteAbk
+              ? (id, row) => {
+                  const ok = onDeleteAbk(id, row);
+                  if (ok !== false) {
+                    setWorksheetVersion((v) => v + 1);
+                  }
+                  return ok;
+                }
+              : undefined
+          }
         />
       )}
     </div>

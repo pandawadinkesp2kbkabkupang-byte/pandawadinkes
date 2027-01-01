@@ -1,5 +1,7 @@
 import { AbkPosition, AppState, ArticleItem, Employee, GalleryItem, UserAccount } from '../types';
 import { createSeedState } from '../data/seed';
+import { ensureOfficialPetaPositions } from '../data/petaJabatanResmi';
+import { loadDeletedOfficialAbkIds } from './deletedAbkStore';
 import { reconcileStateWithMasterEmployees } from './masterSync';
 
 const STORAGE_KEY = 'pandawa_dinkesp2kb_state_v2';
@@ -74,7 +76,12 @@ function normalizeAbkList(raw: unknown, fallback: AbkPosition[]): AbkPosition[] 
       kuotaKemenkes: Number.isFinite(Number(p.kuotaKemenkes)) ? Number(p.kuotaKemenkes) : 0,
       usulanFormasi: Number.isFinite(Number(p.usulanFormasi)) ? Number(p.usulanFormasi) : 0,
     }));
-  return list.length > 0 ? list : fallback;
+  if (list.length === 0) return fallback;
+  const hydrated = ensureOfficialPetaPositions(list);
+  const deletedOfficialIds = loadDeletedOfficialAbkIds();
+  return deletedOfficialIds.size > 0
+    ? hydrated.filter((p) => !deletedOfficialIds.has(p.id))
+    : hydrated;
 }
 
 function normalizeArticlesList(raw: unknown, fallback: ArticleItem[]): ArticleItem[] {

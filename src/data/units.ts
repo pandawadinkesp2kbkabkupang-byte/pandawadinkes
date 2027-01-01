@@ -170,6 +170,19 @@ export const EXTRA_DINKES_UNIT_OPTIONS: ExtraUnitOption[] = [
     aliases: ['sekretaris dinas kesehatan', 'sekretaris dinas', 'sekdin', 'sekdinkes'],
   },
   {
+    id: 'dk-dalduk',
+    name: 'Bidang Pengendalian Penduduk, Penyuluhan dan Penggerakan',
+    cluster: 'DINKES',
+    aliases: [
+      'bidang pengendalian penduduk penyuluhan dan penggerakan',
+      'kepala bidang pengendalian penduduk penyuluhan dan penggerakan',
+      'bidang pengendalian penduduk',
+      'bidang dalduk dan penyuluhan',
+      'bidang dalduk',
+      'dalduk',
+    ],
+  },
+  {
     id: 'dk-p2kb',
     name: 'Dinas Kesehatan Pengendalian Penduduk dan Keluarga Berencana',
     cluster: 'DINKES',

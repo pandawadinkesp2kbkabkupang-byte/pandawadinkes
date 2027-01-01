@@ -24,6 +24,7 @@ export interface AnjabPreviewItem {
   totalDesimal: number;
   rekapKebutuhan?: number | null;
   abkSource?: 'hitung_tugas' | 'rekap_baris' | 'template_6kolom' | 'peta_jabatan' | 'kosong';
+  petaModel?: 'model_1' | 'model_2';
   pembulatanAbk: number;
   kuotaKemenkes: number;
   timeUnit: AnjabTimeUnit;
@@ -607,7 +608,7 @@ function isIgnorablePetaTitle(raw: string): boolean {
   if (/^kelas\s*\d{1,2}$/i.test(t)) return true;
   if (/^(iv|iii|ii|i)\/[a-e]$/i.test(t)) return true;
   if (/^(xvii|xvi|xv|xiv|xiii|xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)$/i.test(t)) return true;
-  if (/^(nip\.?\s*|bupati|yosef lede|lampiran|keputusan|pemerintah kabupaten|oelamasi)/i.test(t)) return true;
+  if (/^(nip\.?\s*|bupati|wakil bupati|sekretaris daerah|lampiran|keputusan|pemerintah kabupaten|oelamasi)/i.test(t)) return true;
   const n = normKey(t);
   if (PETA_IGNORED_ROW_RE.test(n)) return true;
   if (/^(total|jumlah|rekapitulasi|kekuatan pegawai|peta jabatan)/.test(n)) return true;
@@ -702,7 +703,10 @@ interface PetaTableBlock {
   headerRow: number;
   colJab: number;
   colKl: number;
+  colB: number;
   colK: number;
+  colS: number;
+  hasSColumn: boolean;
   colEnd: number;
   sectionUnit: string;
   sectionLabel: string;
@@ -726,6 +730,12 @@ function isPetaAbkHeader(norm: string): boolean {
   return norm === 'K' || norm === 'ABK' || norm === 'KEB' || norm === 'KEBUTUHAN' || norm === 'ABK K';
 }
 
+function isGenericGroupLabel(raw: string): boolean {
+  return /^(kelompok\s+jabatan\s+fungsional|jabatan\s+fungsional|jabatan\s+pelaksana|jft|pelaksana)$/i.test(
+    raw.trim()
+  );
+}
+
 function findNearestSectionAbove(
   matrix: unknown[][],
   headerRow: number,
@@ -733,25 +743,42 @@ function findNearestSectionAbove(
   colEnd: number,
   fallbackUnit: string
 ): { unitName: string; label: string } {
-  for (let r = headerRow - 1; r >= Math.max(0, headerRow - 8); r--) {
+  let subLabel = '';
+  for (let r = headerRow - 1; r >= Math.max(0, headerRow - 40); r--) {
     const row = matrix[r] || [];
     for (let c = Math.max(0, colStart - 1); c <= Math.min(row.length - 1, colEnd + 1); c++) {
       const txt = cleanText(row[c]);
       if (!txt || txt.length < 4) continue;
-      if (isSectionBannerText(txt)) {
+
+      if (isGenericGroupLabel(txt)) {
+        if (!subLabel) subLabel = txt;
+        continue;
+      }
+
+      if (
+        /^(kepala\s+(bidang|sub\s*bagian|kasubag|uptd|puskesmas|dinas)|sekretaris(\s+dinas)?|uptd\.?\s+labkesda)/i.test(
+          txt
+        )
+      ) {
         const hit = findUnitOptionByName(txt);
+        const label = subLabel ? `${txt} · ${subLabel}` : txt;
         return {
           unitName: hit?.name || fallbackUnit,
-          label: txt,
+          label,
         };
       }
-      if (/^kepala\s+(bidang|sub\s*bagian|kasubag|uptd|puskesmas)/i.test(txt)) {
+
+      if (isSectionBannerText(txt)) {
         const hit = findUnitOptionByName(txt);
-        if (hit) return { unitName: hit.name, label: txt };
+        const label = subLabel ? `${txt} · ${subLabel}` : txt;
+        return {
+          unitName: hit?.name || fallbackUnit,
+          label,
+        };
       }
     }
   }
-  return { unitName: fallbackUnit, label: '' };
+  return { unitName: fallbackUnit, label: subLabel };
 }
 
 function parseSmallInt(raw: unknown, min: number, max: number): number | null {
@@ -792,7 +819,9 @@ export function parsePetaJabatanSheet(
       if (!isPetaJabHeader(n)) continue;
 
       let colKl = -1;
+      let colB = -1;
       let colK = -1;
+      let colS = -1;
       let colEnd = c;
       for (let off = 1; off <= 6 && c + off < row.length; off++) {
         const rightNorm = normKey(row[c + off]);
@@ -802,10 +831,14 @@ export function parsePetaJabatanSheet(
         if (colKl === -1 && isPetaKlHeader(rightNorm)) {
           colKl = c + off;
           colEnd = c + off;
+        } else if (colB === -1 && (rightNorm === 'B' || rightNorm === 'EKS' || rightNorm === 'EKSISTING')) {
+          colB = c + off;
+          colEnd = c + off;
         } else if (colK === -1 && isPetaAbkHeader(rightNorm)) {
           colK = c + off;
           colEnd = c + off;
-        } else if (rightNorm === 'B' || rightNorm === 'S' || rightNorm === 'EKS' || rightNorm === 'SELISIH') {
+        } else if (colS === -1 && (rightNorm === 'S' || rightNorm === 'SELISIH' || rightNorm === 'SLSH')) {
+          colS = c + off;
           colEnd = c + off;
         }
       }
@@ -816,7 +849,10 @@ export function parsePetaJabatanSheet(
           headerRow: r,
           colJab: c,
           colKl,
+          colB,
           colK,
+          colS,
+          hasSColumn: colS !== -1,
           colEnd,
           sectionUnit: assignedUnit || sectionInfo.unitName || docMeta.unitName,
           sectionLabel: sectionInfo.label,
@@ -831,7 +867,7 @@ export function parsePetaJabatanSheet(
   }
 
   const results: AnjabPreviewItem[] = [];
-  const seenKeys = new Set<string>();
+  const entryMap = new Map<string, { item: AnjabPreviewItem; hasS: boolean }>();
   let seq = 0;
 
   const pushEntry = (
@@ -839,7 +875,8 @@ export function parsePetaJabatanSheet(
     klVal: number | null,
     kVal: number | null,
     unitName: string,
-    sectionLabel: string
+    sectionLabel: string,
+    hasSColumn = false
   ) => {
     const cleanJab = cleanText(rawJabatan).replace(/^\d+[.)]\s*/, '').trim();
     if (!cleanJab || isIgnorablePetaTitle(cleanJab)) return;
@@ -853,23 +890,34 @@ export function parsePetaJabatanSheet(
     const kl = klVal ?? estimateKelasJabatan(cleanJab);
     const k = kVal !== null && kVal >= 0 ? kVal : 1;
     const dedupeKey = `${effectiveUnit.toLowerCase()}|${normalizeJabatan(cleanJab)}`;
-    if (seenKeys.has(dedupeKey)) {
-      // Update existing entry if this duplicate carries more explicit data
-      const existing = results.find(
-        (it) =>
-          it.unitName.toLowerCase() === effectiveUnit.toLowerCase() &&
-          normalizeJabatan(it.namaJabatan) === normalizeJabatan(cleanJab)
-      );
-      if (existing) {
-        if (klVal !== null) existing.kelasJabatan = klVal;
-        if (kVal !== null && kVal > existing.pembulatanAbk) {
-          existing.pembulatanAbk = kVal;
-          existing.totalDesimal = kVal;
+    const prev = entryMap.get(dedupeKey);
+    if (prev) {
+      // Model 2 (with column S) always wins over Model 1 (without column S) on stacked duplicates!
+      if (hasSColumn && !prev.hasS) {
+        prev.item.petaModel = 'model_2';
+        prev.hasS = true;
+        if (klVal !== null) prev.item.kelasJabatan = klVal;
+        if (kVal !== null) {
+          prev.item.pembulatanAbk = kVal;
+          prev.item.totalDesimal = kVal;
+          prev.item.rekapKebutuhan = kVal;
         }
+        if (sectionLabel) prev.item.detectedSection = sectionLabel;
+        return;
+      }
+      if (!hasSColumn && prev.hasS) {
+        // Ignore older Model 1 duplicate when Model 2 final version is already stored
+        return;
+      }
+      // Same model tier: update if duplicate carries explicit data
+      if (klVal !== null) prev.item.kelasJabatan = klVal;
+      if (kVal !== null && kVal >= prev.item.pembulatanAbk) {
+        prev.item.pembulatanAbk = kVal;
+        prev.item.totalDesimal = kVal;
+        prev.item.rekapKebutuhan = kVal;
       }
       return;
     }
-    seenKeys.add(dedupeKey);
     seq++;
 
     const warnings: string[] = [];
@@ -883,7 +931,7 @@ export function parsePetaJabatanSheet(
       warnings.push('Kolom K (ABK) kosong; diisi default 1 — silakan verifikasi.');
     }
 
-    results.push({
+    const newItem: AnjabPreviewItem = {
       previewId: `peta-${Date.now()}-${seq}-${Math.random().toString(36).slice(2, 6)}`,
       sourceFileName: fileName,
       sourceFolder,
@@ -895,6 +943,7 @@ export function parsePetaJabatanSheet(
       totalDesimal: k,
       rekapKebutuhan: kVal,
       abkSource: 'peta_jabatan',
+      petaModel: hasSColumn ? 'model_2' : 'model_1',
       pembulatanAbk: k,
       kuotaKemenkes: 0,
       timeUnit: 'PETA_JABATAN',
@@ -903,7 +952,9 @@ export function parsePetaJabatanSheet(
       warnings,
       include: true,
       ...(sectionLabel ? { detectedSection: sectionLabel } : {}),
-    });
+    };
+    entryMap.set(dedupeKey, { item: newItem, hasS: hasSColumn });
+    results.push(newItem);
   };
 
   // 1. Extract rows from every detected multi-column / 2-3 column table block
@@ -920,8 +971,9 @@ export function parsePetaJabatanSheet(
       // Stop this block if a recap/signature or another header starts in the same column
       if (
         normJab &&
-        (/^(TOTAL|JUMLAH|REKAPITULASI|KEKUATAN PEGAWAI|BUPATI KUPANG|YOSEF LEDE)/.test(normJab) ||
-          isPetaJabHeader(normJab))
+        (/^(TOTAL|JUMLAH|REKAPITULASI|KEKUATAN PEGAWAI|BUPATI KUPANG|WAKIL BUPATI|SEKRETARIS DAERAH|CATATAN)/.test(normJab) ||
+          isPetaJabHeader(normJab) ||
+          isGenericGroupLabel(rawJab))
       ) {
         break;
       }
@@ -946,7 +998,7 @@ export function parsePetaJabatanSheet(
 
       // Require at least KL or K to accept the row (skips stray descriptive prose)
       if (klVal === null && kVal === null) continue;
-      pushEntry(rawJab, klVal, kVal, activeUnit, activeSection);
+      pushEntry(rawJab, klVal, kVal, activeUnit, activeSection, blk.hasSColumn);
     }
   }
 
@@ -954,12 +1006,14 @@ export function parsePetaJabatanSheet(
   // and fallback rows in sheets where Peta Jabatan has no explicit header row
   const inRecapZone = new Set<number>();
   for (let r = 0; r < matrix.length; r++) {
-    const joined = normKey((matrix[r] || []).map(cleanText).join(' '));
-    if (
+    const row = matrix[r] || [];
+    const joined = normKey(row.map(cleanText).join(' '));
+    const hasRecapBanner =
       joined.includes('REKAPITULASI KELAS JABATAN') ||
-      joined.includes('KEKUATAN PEGAWAI')
-    ) {
-      for (let rr = r; rr < Math.min(matrix.length, r + 24); rr++) {
+      joined.includes('KEKUATAN PEGAWAI') ||
+      (joined.includes('KELAS JABATAN') && joined.includes('B') && joined.includes('K'));
+    if (hasRecapBanner) {
+      for (let rr = r; rr < Math.min(matrix.length, r + 16); rr++) {
         inRecapZone.add(rr);
       }
     }
@@ -1052,7 +1106,7 @@ export function parseAnjabWorksheet(
 
   // Try adaptive Peta Jabatan Lampiran II parser for multi-column & 2-3 column map sheets
   const petaItems = parsePetaJabatanSheet(matrix, fileName, sheetName, assignedUnit, sourceFolder);
-  if (petaItems.length >= 2) {
+  if (petaItems.length >= 1) {
     return petaItems;
   }
 

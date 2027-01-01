@@ -30,6 +30,7 @@ import {
 } from './utils/calculations';
 import { AnjabPreviewItem, mergeAnjabItemsIntoAbk } from './utils/anjabParser';
 import { saveExtractedWorksheetsBatch, syncSavedWorksheetKelas } from './utils/anjabWorksheet';
+import { markOfficialAbkDeleted, unmarkOfficialAbkDeleted } from './utils/deletedAbkStore';
 import { reconcileStateWithMasterEmployees } from './utils/masterSync';
 import {
   canAccessSection,
@@ -484,7 +485,12 @@ export default function App() {
       safePatch.jabatan.trim() !== '' &&
       normalizeJabatan(safePatch.jabatan) !== normalizeJabatan(existing.jabatan);
 
-    if (jabatanChanged) {
+    const unitChanged =
+      typeof safePatch.unitName === 'string' &&
+      safePatch.unitName.trim() !== '' &&
+      safePatch.unitName.trim().toLowerCase() !== existing.unitName.trim().toLowerCase();
+
+    if (jabatanChanged || unitChanged) {
       const targetUnitNorm = nextPos.unitName.trim().toLowerCase();
       const targetJabNorm = normalizeJabatan(nextPos.jabatan);
       const conflict = state.abkPositions.find(
@@ -528,18 +534,19 @@ export default function App() {
         ...prev,
         abkPositions: nextPositions,
         employees: nextEmps,
-        activityLogs: jabatanChanged
-          ? appendLog(
-              prev,
-              'Peta Jabatan & ABK',
-              'Ubah Formasi Jabatan',
-              `${existing.unitName}: "${existing.jabatan}" → "${nextPos.jabatan}"${
-                renameResult.updated.length > 0
-                  ? ` (${renameResult.updated.length} pegawai disinkronkan)`
-                  : ''
-              }`
-            )
-          : prev.activityLogs,
+        activityLogs:
+          jabatanChanged || unitChanged
+            ? appendLog(
+                prev,
+                'Peta Jabatan & ABK',
+                'Ubah Formasi Jabatan',
+                `${existing.unitName}: "${existing.jabatan}" → ${nextPos.unitName}: "${nextPos.jabatan}"${
+                  renameResult.updated.length > 0
+                    ? ` (${renameResult.updated.length} pegawai disinkronkan)`
+                    : ''
+                }`
+              )
+            : prev.activityLogs,
       };
     });
 
@@ -554,13 +561,39 @@ export default function App() {
       ]);
     }
 
-    if (jabatanChanged) {
+    if (jabatanChanged || unitChanged) {
       showToast(
         renameResult.updated.length > 0
           ? `Jabatan "${nextPos.jabatan}" disimpan & disinkronkan ke ${renameResult.updated.length} pegawai di Master Data.`
-          : `Formasi jabatan "${nextPos.jabatan}" pada Peta Jabatan & ABK berhasil diperbarui.`
+          : `Formasi jabatan "${nextPos.jabatan}" (${nextPos.unitName}) berhasil diperbarui.`
       );
     }
+    return true;
+  };
+
+  const handleDeleteAbk = (id: string, baseRow?: AbkPosition): boolean => {
+    if (!currentUser || !canEditAbk(currentUser.role)) {
+      showToast('Akses ditolak: peran Anda hanya memiliki izin baca pada Peta Jabatan & ABK.');
+      return false;
+    }
+    const existing = state.abkPositions.find((p) => p.id === id) || baseRow;
+    if (!existing) return false;
+    if (scopedUnit && !isUnitAllowed(currentUser, existing.unitName)) {
+      showToast(`Akses ditolak: Anda hanya dapat menghapus formasi milik ${scopedUnit}.`);
+      return false;
+    }
+    markOfficialAbkDeleted(id);
+    setState((prev) => ({
+      ...prev,
+      abkPositions: prev.abkPositions.filter((p) => p.id !== id),
+      activityLogs: appendLog(
+        prev,
+        'Peta Jabatan & ABK',
+        'Hapus Formasi Jabatan',
+        `${existing.unitName} · ${existing.jabatan} (KL ${existing.kelasJabatan})`
+      ),
+    }));
+    showToast(`Formasi "${existing.jabatan}" (${existing.unitName}) berhasil dihapus.`);
     return true;
   };
 
@@ -582,6 +615,7 @@ export default function App() {
       showToast(`Formasi "${pos.jabatan}" di ${pos.unitName} sudah tersedia di Peta Jabatan.`);
       return;
     }
+    unmarkOfficialAbkDeleted(pos.id);
     setState((prev) => ({
       ...prev,
       abkPositions: [...prev.abkPositions, pos],
@@ -1144,6 +1178,7 @@ export default function App() {
               initialSearch={abkInitialSearch}
               onAddAbk={handleAddAbk}
               onUpdateAbk={handleUpdateAbk}
+              onDeleteAbk={handleDeleteAbk}
               onImportAbk={handleImportAbk}
               onMergeImportAbk={handleMergeAnjabAbk}
               onProposeSppt={handleProposeSppt}

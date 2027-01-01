@@ -1,5 +1,6 @@
 import { AbkPosition, AppState, Employee } from '../types';
 import { DINKES_UNITS, PUSKESMAS_UNITS, UNITS } from './units';
+import { ensureOfficialPetaPositions } from './petaJabatanResmi';
 
 // Exact paths returned by generate_image in Phase 1
 export const ASSETS = {
@@ -770,14 +771,14 @@ function buildSeedAbk(): AbkPosition[] {
   const rows: AbkPosition[] = [];
   // Dinkes 9 units
   const dinkesDefs = [
-    { unit: DINKES_UNITS[0], jabatan: 'Kepala Dinas', kl: 12, k: 1, kuota: 1 },
+    { unit: DINKES_UNITS[0], jabatan: 'Kepala Dinas Kesehatan', kl: 14, k: 1, kuota: 1 },
     { unit: DINKES_UNITS[0], jabatan: 'Epidemiolog Kesehatan Madya', kl: 11, k: 2, kuota: 2 },
     { unit: DINKES_UNITS[1], jabatan: 'Analis Kepegawaian Muda', kl: 9, k: 2, kuota: 2 },
     { unit: DINKES_UNITS[1], jabatan: 'Pranata Komputer Pertama', kl: 8, k: 2, kuota: 2 },
     { unit: DINKES_UNITS[1], jabatan: 'Pengadministrasi Kepegawaian', kl: 5, k: 2, kuota: 1 },
     { unit: DINKES_UNITS[2], jabatan: 'Bendahara Gaji', kl: 7, k: 1, kuota: 1 },
     { unit: DINKES_UNITS[2], jabatan: 'Analis Keuangan', kl: 8, k: 2, kuota: 2 },
-    { unit: DINKES_UNITS[3], jabatan: 'Perencana Ahli Muda', kl: 9, k: 2, kuota: 2 },
+    { unit: DINKES_UNITS[3], jabatan: 'Perencana Ahli Muda', kl: 10, k: 2, kuota: 2 },
     { unit: DINKES_UNITS[4], jabatan: 'Kepala Bidang Kesehatan Masyarakat', kl: 11, k: 1, kuota: 1 },
     { unit: DINKES_UNITS[4], jabatan: 'Nutrisionis Pertama', kl: 8, k: 3, kuota: 2 },
     { unit: DINKES_UNITS[5], jabatan: 'Kepala Bidang P2P', kl: 11, k: 1, kuota: 1 },
@@ -803,7 +804,7 @@ function buildSeedAbk(): AbkPosition[] {
   // UPTD Labkesda
   const lab = UNITS.find((u) => u.cluster === 'LABKESDA')!;
   rows.push(
-    { id: 'abk-lab-0', unitId: lab.id, unitName: lab.name, cluster: 'LABKESDA', jabatan: 'Kepala UPTD Labkesda', kelasJabatan: 10, standarAbk: 1, kuotaKemenkes: 1, usulanFormasi: 0 },
+    { id: 'abk-lab-0', unitId: lab.id, unitName: lab.name, cluster: 'LABKESDA', jabatan: 'Kepala UPTD Labkesda', kelasJabatan: 9, standarAbk: 1, kuotaKemenkes: 1, usulanFormasi: 0 },
     { id: 'abk-lab-1', unitId: lab.id, unitName: lab.name, cluster: 'LABKESDA', jabatan: 'Pranata Laboratorium Kesehatan Terampil', kelasJabatan: 6, standarAbk: 3, kuotaKemenkes: 3, usulanFormasi: 2 },
     { id: 'abk-lab-2', unitId: lab.id, unitName: lab.name, cluster: 'LABKESDA', jabatan: 'Pranata Laboratorium Kesehatan Ahli Pertama', kelasJabatan: 8, standarAbk: 2, kuotaKemenkes: 2, usulanFormasi: 1 }
   );
@@ -860,7 +861,7 @@ function buildSeedAbk(): AbkPosition[] {
     );
   });
 
-  return rows;
+  return ensureOfficialPetaPositions(rows);
 }
 
 export function createSeedState(): AppState {

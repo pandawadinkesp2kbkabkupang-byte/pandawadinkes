@@ -1,6 +1,16 @@
 import { Employee } from '../types';
 import { DINKES_UNITS, PUSKESMAS_UNITS, UNITS } from '../data/units';
-import { ComputedAbkRow, normalizeJabatan } from './calculations';
+import {
+  ALL_OFFICIAL_PETA_ROWS,
+  mergeLiveWithOfficialPetaRows,
+  OFFICIAL_PETA_LABKESDA_ROWS,
+} from '../data/petaJabatanResmi';
+import {
+  isPuskesmasJfMadyaJabatan,
+  normPuskesmasTitle,
+  OFFICIAL_PUSKESMAS_ALL_TEMPLATE,
+} from '../data/petaJabatanPuskesmas';
+import { ComputedAbkRow, computeUsulanFormasi, normalizeJabatan } from './calculations';
 
 export interface OrgNodeCard {
   id: string;
@@ -23,6 +33,9 @@ export interface OrgGroupCard {
   subtitle?: string;
   headNode?: OrgNodeCard | null;
   rows: ComputedAbkRow[];
+  /** Pemisahan tabel bertumpuk resmi Lampiran II: Kelompok Jabatan Fungsional & Jabatan Pelaksana */
+  fungsionalRows?: ComputedAbkRow[];
+  pelaksanaRows?: ComputedAbkRow[];
   accent: 'teal' | 'sky' | 'amber' | 'slate';
 }
 
@@ -111,10 +124,12 @@ export function isStructuralJabatan(jabatan: string): boolean {
 }
 
 export function isPelaksanaJabatan(jabatan: string): boolean {
+  const raw = jabatan.trim();
+  if (/^(jf\.?|jabatan\s+fungsional)\s+/i.test(raw)) return false;
   const j = normalizeJabatan(jabatan);
   if (isStructuralJabatan(jabatan)) return false;
   return (
-    /(pengadministrasi|pengolah\s+data|operator|penelaah|penata\s+layanan|pengelola\s+layanan|pramu|pengemudi|sopir|petugas\s+keamanan|penjaga|bendahara|verifikator|analis\s+(keuangan|data|program|perencanaan|kepegawaian)|penyusun|pelaksana|administrasi\s+umum)/.test(
+    /(pengadministrasi|pengolah\s+data|operator|penelaah|penata\s+(?:layanan|kelola)|pengelola\s+layanan|pramu|pengemudi|sopir|petugas\s+keamanan|penjaga|bendahara|verifikator|analis\s+(keuangan|data|program|perencanaan|kepegawaian)|penyusun|pelaksana|administrasi\s+umum)/.test(
       j
     )
   );
@@ -216,9 +231,19 @@ export function computeKekuatanPegawaiSummary(
  * Rekapitulasi Kelas Jabatan resmi (Kelas 14 s/d Kelas 5) yang terhitung ulang otomatis
  * setiap kali nilai KL atau ABK (K) berubah di mana pun.
  */
-export function computeKelasJabatanRecap(rows: ComputedAbkRow[]): KelasJabatanRecap {
+export function computeKelasJabatanRecap(
+  rows: ComputedAbkRow[],
+  options?: {
+    minKelas?: number;
+    maxKelas?: number;
+    hideEmptyKelas13?: boolean;
+    hideEmptyAboveKelas?: number;
+  }
+): KelasJabatanRecap {
+  const minKelas = options?.minKelas ?? 5;
+  const maxKelas = options?.maxKelas ?? 14;
   const byKelas = new Map<number, { b: number; k: number; s: number }>();
-  for (let kl = 14; kl >= 5; kl--) {
+  for (let kl = maxKelas; kl >= minKelas; kl--) {
     byKelas.set(kl, { b: 0, k: 0, s: 0 });
   }
 
@@ -229,8 +254,8 @@ export function computeKelasJabatanRecap(rows: ComputedAbkRow[]): KelasJabatanRe
 
   for (const row of rows) {
     const kl = Math.max(1, Math.min(20, Math.round(Number(row.kelasJabatan) || 7)));
-    const bucketKl = kl >= 5 && kl <= 14 ? kl : kl > 14 ? 14 : 5;
-    if (kl < 5 || kl > 14) otherCount++;
+    const bucketKl = kl >= minKelas && kl <= maxKelas ? kl : kl > maxKelas ? maxKelas : minKelas;
+    if (kl < minKelas || kl > maxKelas) otherCount++;
     const cur = byKelas.get(bucketKl)!;
     cur.b += row.eksistingAktif;
     cur.k += row.standarAbk;
@@ -241,8 +266,26 @@ export function computeKelasJabatanRecap(rows: ComputedAbkRow[]): KelasJabatanRe
   }
 
   const recapRows: KelasJabatanRecapRow[] = [];
-  for (let kl = 14; kl >= 5; kl--) {
+  for (let kl = maxKelas; kl >= minKelas; kl--) {
     const cur = byKelas.get(kl)!;
+    if (
+      options?.hideEmptyKelas13 &&
+      kl === 13 &&
+      cur.b === 0 &&
+      cur.k === 0 &&
+      cur.s === 0
+    ) {
+      continue;
+    }
+    if (
+      typeof options?.hideEmptyAboveKelas === 'number' &&
+      kl > options.hideEmptyAboveKelas &&
+      cur.k === 0 &&
+      cur.b === 0 &&
+      cur.s === 0
+    ) {
+      continue;
+    }
     recapRows.push({
       kelas: kl,
       label: `Kelas ${kl}`,
@@ -285,10 +328,19 @@ export interface DinkesIndukTree {
   jfKadinkes: OrgGroupCard;
   sekretariatGroups: OrgGroupCard[];
   bidangGroups: OrgGroupCard[];
+  uptdLabkesda: UptdTree;
+  dinkesRecap: KelasJabatanRecap;
+  labkesdaRecap: KelasJabatanRecap;
 }
 
-export function buildDinkesIndukTree(allRows: ComputedAbkRow[]): DinkesIndukTree {
-  const dinkesRows = filterRowsForPetaUnit(allRows, 'DINKES_INDUK');
+export function buildDinkesIndukTree(
+  allRows: ComputedAbkRow[],
+  options?: { includeOfficialBaseline?: boolean }
+): DinkesIndukTree {
+  const effectiveRows = options?.includeOfficialBaseline
+    ? mergeLiveWithOfficialPetaRows(allRows, ALL_OFFICIAL_PETA_ROWS)
+    : allRows;
+  const dinkesRows = filterRowsForPetaUnit(effectiveRows, 'DINKES_INDUK');
 
   const findRow = (predicate: (r: ComputedAbkRow) => boolean) =>
     dinkesRows.find(predicate);
@@ -359,17 +411,30 @@ export function buildDinkesIndukTree(allRows: ComputedAbkRow[]): DinkesIndukTree
       r.unitName.toLowerCase().includes('pelayanan kesehatan') ||
       r.unitName.toLowerCase().includes('sumber daya kesehatan')
   );
-  const daldukRows = dinkesRows.filter(
-    (r) =>
-      r.unitName.toLowerCase().includes('pengendalian penduduk') ||
-      r.unitName.toLowerCase().includes('dalduk') ||
-      r.unitName.toLowerCase().includes('penyuluhan')
-  );
-  const kbRows = dinkesRows.filter(
-    (r) =>
-      (r.unitId === 'dk-kb' || r.unitName.toLowerCase().includes('bidang kb') || r.unitName.toLowerCase().includes('ketahanan')) &&
-      !r.unitName.toLowerCase().includes('dinas kesehatan pengendalian')
-  );
+  const daldukRows = dinkesRows.filter((r) => {
+    const u = r.unitName.toLowerCase();
+    if (u.includes('dinas kesehatan pengendalian') || u.includes('dinkes p2kb') || u.includes('dinkesp2kb')) {
+      return false;
+    }
+    return (
+      r.unitId === 'dk-dalduk' ||
+      u.includes('bidang pengendalian penduduk') ||
+      u.includes('dalduk') ||
+      u.includes('penyuluhan dan penggerakan')
+    );
+  });
+  const kbRows = dinkesRows.filter((r) => {
+    const u = r.unitName.toLowerCase();
+    if (u.includes('dinas kesehatan pengendalian') || u.includes('dinkes p2kb') || u.includes('dinkesp2kb')) {
+      return false;
+    }
+    return r.unitId === 'dk-kb' || u.includes('bidang kb') || u.includes('ketahanan') || u.includes('keluarga berencana');
+  });
+
+  const splitJfPelaksana = (rows: ComputedAbkRow[]) => ({
+    fungsionalRows: rows.filter((r) => !isPelaksanaJabatan(r.jabatan)),
+    pelaksanaRows: rows.filter((r) => isPelaksanaJabatan(r.jabatan)),
+  });
 
   const makeBidang = (
     id: string,
@@ -381,14 +446,32 @@ export function buildDinkesIndukTree(allRows: ComputedAbkRow[]): DinkesIndukTree
   ): OrgGroupCard => {
     const headRow = rows.find((r) => /kepala\s+bidang/i.test(r.jabatan));
     const memberRows = rows.filter((r) => r.id !== headRow?.id);
+    const { fungsionalRows, pelaksanaRows } = splitJfPelaksana(memberRows);
     return {
       id,
       title,
       headNode: makeNode(`${id}-head`, headTitle, 11, unitName, 'DINKES', headRow, 'Administrator'),
       rows: memberRows,
+      fungsionalRows,
+      pelaksanaRows,
       accent,
     };
   };
+
+  const pepSplit = splitJfPelaksana(pepRows);
+  const keuMembers = keuRows.filter((r) => r.id !== kasubagKeuRow?.id);
+  const umpegMembers = umpegRows.filter((r) => r.id !== kasubagUmpegRow?.id);
+  const labRows = filterRowsForPetaUnit(effectiveRows, 'UPTD_LABKESDA');
+  const uptdLabkesda = buildUptdTree(effectiveRows, 'UPTD_LABKESDA');
+  const dinkesRecap = computeKelasJabatanRecap(dinkesRows, {
+    minKelas: 5,
+    maxKelas: 14,
+    hideEmptyKelas13: true,
+  });
+  const labkesdaRecap = computeKelasJabatanRecap(
+    labRows.filter((r) => !/kepala\s+(uptd|sub\s*bagian|kasubag)/i.test(r.jabatan)),
+    { minKelas: 5, maxKelas: 9 }
+  );
 
   return {
     kepalaDinas,
@@ -398,76 +481,84 @@ export function buildDinkesIndukTree(allRows: ComputedAbkRow[]): DinkesIndukTree
       title: 'Kelompok Jabatan Fungsional',
       subtitle: 'Di bawah Kepala Dinas',
       rows: jfKadisRows,
+      fungsionalRows: jfKadisRows,
+      pelaksanaRows: [],
       accent: 'teal',
     },
     sekretariatGroups: [
       {
         id: 'grp-sek-pep',
-        title: 'JFT & Pelaksana Sekretariat',
-        subtitle: 'Perencanaan, Evaluasi & Pelaporan',
+        title: 'Sekretariat',
+        subtitle: 'Kelompok Jabatan Fungsional & Pelaksana',
         rows: pepRows,
-        accent: 'sky',
+        fungsionalRows: pepSplit.fungsionalRows,
+        pelaksanaRows: pepSplit.pelaksanaRows,
+        accent: 'slate',
       },
       {
         id: 'grp-sek-keu',
-        title: 'Sub Bagian Keuangan',
+        title: 'Jabatan Pelaksana',
         headNode: makeNode(
           'node-kasubag-keu',
-          'Kasubag Keuangan',
+          'Kepala Sub Bagian Keuangan',
           9,
           DINKES_UNITS[2].name,
           'DINKES',
           kasubagKeuRow,
           'Pengawas'
         ),
-        rows: keuRows.filter((r) => r.id !== kasubagKeuRow?.id),
-        accent: 'amber',
+        rows: keuMembers,
+        fungsionalRows: [],
+        pelaksanaRows: keuMembers,
+        accent: 'slate',
       },
       {
         id: 'grp-sek-umpeg',
-        title: 'Sub Bagian Umum & Kepegawaian',
+        title: 'Jabatan Pelaksana',
         headNode: makeNode(
           'node-kasubag-umpeg',
-          'Kasubag Umum & Kepegawaian',
+          'Kepala Sub Bagian Umum dan Kepegawaian',
           9,
           DINKES_UNITS[1].name,
           'DINKES',
           kasubagUmpegRow,
           'Pengawas'
         ),
-        rows: umpegRows.filter((r) => r.id !== kasubagUmpegRow?.id),
-        accent: 'teal',
+        rows: umpegMembers,
+        fungsionalRows: [],
+        pelaksanaRows: umpegMembers,
+        accent: 'slate',
       },
     ],
     bidangGroups: [
       makeBidang(
         'bid-kesmas',
-        'Bidang Kesmas',
+        'Bidang Kesehatan Masyarakat',
         'Kepala Bidang Kesehatan Masyarakat',
         DINKES_UNITS[4].name,
         kesmasRows,
-        'teal'
+        'slate'
       ),
       makeBidang(
         'bid-p2p',
         'Bidang P2P',
-        'Kepala Bidang P2P',
+        'Kepala Bidang Pencegahan dan Pengendalian Penyakit',
         DINKES_UNITS[5].name,
         p2pRows,
-        'sky'
+        'slate'
       ),
       makeBidang(
         'bid-yankes-sdk',
         'Bidang Yankes & SDK',
-        'Kepala Bidang Yankes & SDK',
+        'Kepala Bidang Pelayanan Kesehatan dan Sumber Daya Kesehatan',
         DINKES_UNITS[6].name,
         yankesSdkRows,
-        'amber'
+        'slate'
       ),
       makeBidang(
         'bid-dalduk',
         'Bidang Dalduk & Penyuluhan',
-        'Kepala Bidang Dalduk & Penyuluhan',
+        'Kepala Bidang Pengendalian Penduduk, Penyuluhan dan Penggerakan',
         'Bidang Pengendalian Penduduk, Penyuluhan dan Penggerakan',
         daldukRows,
         'slate'
@@ -475,12 +566,15 @@ export function buildDinkesIndukTree(allRows: ComputedAbkRow[]): DinkesIndukTree
       makeBidang(
         'bid-kb',
         'Bidang KB & Ketahanan',
-        'Kepala Bidang KB & Ketahanan',
+        'Kepala Bidang Keluarga Berencana, Ketahanan dan Kesejahteraan',
         DINKES_UNITS[8].name,
         kbRows,
-        'teal'
+        'slate'
       ),
     ],
+    uptdLabkesda,
+    dinkesRecap,
+    labkesdaRecap,
   };
 }
 
@@ -488,21 +582,67 @@ export interface UptdTree {
   kepalaDinas: OrgNodeCard;
   kepalaUptd: OrgNodeCard;
   kasubagTu: OrgNodeCard;
+  fungsionalMadyaGroup?: OrgGroupCard;
   fungsionalGroup: OrgGroupCard;
   pelaksanaGroup: OrgGroupCard;
 }
 
+function mergePuskesmasWithTemplate(
+  unitRows: ComputedAbkRow[],
+  unitId: string,
+  unitName: string
+): ComputedAbkRow[] {
+  const merged = [...unitRows];
+  const seen = new Set(unitRows.map((r) => normPuskesmasTitle(r.jabatan)));
+  for (const spec of OFFICIAL_PUSKESMAS_ALL_TEMPLATE) {
+    const norm = normPuskesmasTitle(spec.jabatan);
+    if (seen.has(norm)) continue;
+    const selisih = 0 - spec.defaultK;
+    merged.push({
+      id: `official-${unitId}-${spec.key}`,
+      unitId,
+      unitName,
+      cluster: 'PUSKESMAS',
+      jabatan: spec.jabatan,
+      kelasJabatan: spec.kelasJabatan,
+      standarAbk: spec.defaultK,
+      kuotaKemenkes: 0,
+      usulanFormasi: computeUsulanFormasi(selisih, 0),
+      eksistingAktif: 0,
+      jumlahTubel: 0,
+      selisih,
+      fillRate: spec.defaultK > 0 ? 0 : 100,
+      akanPensiun1Tahun: 0,
+      statusAbk: selisih < 0 ? 'Kurang' : 'Ideal',
+      occupants: [],
+      tubelOccupants: [],
+    });
+    seen.add(norm);
+  }
+  return merged;
+}
+
 export function buildUptdTree(
   allRows: ComputedAbkRow[],
-  selection: PetaUnitSelection
+  selection: PetaUnitSelection,
+  options?: { includeOfficialBaseline?: boolean }
 ): UptdTree {
   const isLab = selection === 'UPTD_LABKESDA';
+  const effectiveRows =
+    options?.includeOfficialBaseline && isLab
+      ? mergeLiveWithOfficialPetaRows(allRows, OFFICIAL_PETA_LABKESDA_ROWS)
+      : allRows;
   const unitObj = isLab
     ? UNITS.find((u) => u.cluster === 'LABKESDA')
     : PUSKESMAS_UNITS.find((u) => u.name === selection || u.id === selection);
+  const unitId = unitObj?.id || 'unit-pkm';
   const unitName = unitObj?.name || selection;
   const cluster: 'LABKESDA' | 'PUSKESMAS' = isLab ? 'LABKESDA' : 'PUSKESMAS';
-  const rows = filterRowsForPetaUnit(allRows, selection);
+  const rawRows = filterRowsForPetaUnit(effectiveRows, selection);
+  const rows =
+    !isLab && options?.includeOfficialBaseline
+      ? mergePuskesmasWithTemplate(rawRows, unitId, unitName)
+      : rawRows;
 
   const kadisRow = allRows.find(
     (r) => r.cluster === 'DINKES' && normalizeJabatan(r.jabatan).includes('kepala dinas')
@@ -518,17 +658,23 @@ export function buildUptdTree(
     (r) => r.id !== kepalaUptdRow?.id && r.id !== kasubagRow?.id
   );
   const pelaksanaRows = rest.filter((r) => isPelaksanaJabatan(r.jabatan));
-  const fungsionalRows = rest.filter((r) => !isPelaksanaJabatan(r.jabatan));
+  const jfAllRows = rest.filter((r) => !isPelaksanaJabatan(r.jabatan));
+  const fungsionalMadyaRows = isLab
+    ? []
+    : jfAllRows.filter((r) => isPuskesmasJfMadyaJabatan(r.jabatan));
+  const fungsionalUtamaRows = isLab
+    ? jfAllRows
+    : jfAllRows.filter((r) => !isPuskesmasJfMadyaJabatan(r.jabatan));
 
   return {
     kepalaDinas: makeNode(
       'uptd-kadis',
-      'Kepala Dinas Kesehatan, P2KB',
+      isLab ? 'Kepala Dinas Kesehatan, P2KB' : 'Kepala Dinas Kesehatan',
       14,
       'Dinas Kesehatan',
       'DINKES',
       kadisRow,
-      'JPT Pratama'
+      isLab ? 'JPT Pratama' : 'IV/c - S1'
     ),
     kepalaUptd: makeNode(
       `uptd-head-${unitObj?.id || 'unit'}`,
@@ -537,7 +683,7 @@ export function buildUptdTree(
       unitName,
       cluster,
       kepalaUptdRow,
-      'Pengawas / Kepala UPTD'
+      isLab ? 'Pengawas / Kepala UPTD' : 'III/b - D3/S1'
     ),
     kasubagTu: makeNode(
       `uptd-tu-${unitObj?.id || 'unit'}`,
@@ -546,13 +692,24 @@ export function buildUptdTree(
       unitName,
       cluster,
       kasubagRow,
-      'Pengawas'
+      isLab ? 'Pengawas' : 'IV/b - D3'
     ),
+    ...(!isLab
+      ? {
+          fungsionalMadyaGroup: {
+            id: `uptd-jfm-${unitObj?.id || 'unit'}`,
+            title: 'Kelompok Jabatan Fungsional Ahli Madya',
+            subtitle: `${fungsionalMadyaRows.length} jenis jabatan`,
+            rows: fungsionalMadyaRows,
+            accent: 'sky' as const,
+          },
+        }
+      : {}),
     fungsionalGroup: {
       id: `uptd-jf-${unitObj?.id || 'unit'}`,
-      title: 'Kelompok Jabatan Fungsional',
-      subtitle: `${fungsionalRows.length} jenis jabatan`,
-      rows: fungsionalRows,
+      title: isLab ? 'Kelompok Jabatan Fungsional' : 'Kelompok Jabatan Fungsional Utama',
+      subtitle: `${fungsionalUtamaRows.length} jenis jabatan`,
+      rows: fungsionalUtamaRows,
       accent: 'teal',
     },
     pelaksanaGroup: {
