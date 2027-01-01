@@ -10,6 +10,37 @@ const AUTO_BACKUP_KEY = 'pandawa_dinkesp2kb_autobackup_v2';
 const asStr = (v: unknown, fallback = ''): string =>
   typeof v === 'string' ? v : v === null || v === undefined ? fallback : String(v);
 
+const REMOVED_NAME_RE = /yohanis\s*b\.?\s*neno|fransiskus\s*x\.?\s*oematan/i;
+const REMOVED_LOG_RE = /yohanis\s*b\.?\s*neno|fransiskus\s*x\.?\s*oematan|822\.3\/014\/umpeg-dinkes\/2026/i;
+
+function scrubEmployees(list: Employee[]): Employee[] {
+  return list.filter((e) => !REMOVED_NAME_RE.test(e.nama || ''));
+}
+
+function scrubActivityLogs<T extends { pengguna?: string; detail?: string; aksi?: string }>(
+  logs: T[]
+): T[] {
+  return logs.filter(
+    (log) =>
+      !REMOVED_LOG_RE.test(log.pengguna || '') &&
+      !REMOVED_LOG_RE.test(log.detail || '') &&
+      !REMOVED_LOG_RE.test(log.aksi || '')
+  );
+}
+
+function scrubSettings<T extends Record<string, unknown>>(settings: T): T {
+  const next: Record<string, unknown> = { ...settings };
+  if (REMOVED_NAME_RE.test(asStr(next.namaKasubag))) {
+    next.namaKasubag = '';
+    next.nipKasubag = '';
+  }
+  if (REMOVED_NAME_RE.test(asStr(next.namaBendahara))) {
+    next.namaBendahara = '';
+    next.nipBendahara = '';
+  }
+  return next as T;
+}
+
 export function normalizeStoredEmployee(raw: unknown, idx = 0): Employee | null {
   if (!raw || typeof raw !== 'object') return null;
   const e = raw as Partial<Employee>;
@@ -119,10 +150,20 @@ function normalizeUsersList(raw: unknown, fallback: UserAccount[]): UserAccount[
   const list = raw
     .filter((item): item is Partial<UserAccount> => Boolean(item && typeof item === 'object'))
     .map((u, idx) => {
-      const migrated =
+      let migrated =
         u.username === 'superadmin' && u.nama === 'Melkisedek M. Timate, S.Kom'
           ? { ...u, nama: 'Maryati', jabatan: 'Super Admin Kepegawaian' }
           : u;
+      if (REMOVED_NAME_RE.test(asStr(migrated.nama))) {
+        migrated = {
+          ...migrated,
+          nama:
+            migrated.role === 'keuangan'
+              ? 'Bendahara Gaji / Keuangan'
+              : 'Admin Kepegawaian',
+          nip: '-',
+        };
+      }
       const username = asStr(migrated.username);
       const rawPass = asStr(migrated.password).trim();
       const seedMatch = fallback.find(
@@ -157,10 +198,12 @@ export function loadState(): AppState {
     const migratedUsers = normalizeUsersList(parsed.users, seed.users);
     const hasSavedEmployees = Array.isArray(parsed.employees);
     const rawEmployees = hasSavedEmployees ? normalizeEmployeeList(parsed.employees) : seed.employees;
-    const migratedEmployees = rawEmployees.map((e) =>
-      e.id?.startsWith('emp-pkm-') && e.statusKepegawaian !== 'Non-ASN' && /^\d{17}$/.test(e.nip || '')
-        ? { ...e, nip: `${e.nip.slice(0, 15)}0${e.nip.slice(15)}` }
-        : e
+    const migratedEmployees = scrubEmployees(
+      rawEmployees.map((e) =>
+        e.id?.startsWith('emp-pkm-') && e.statusKepegawaian !== 'Non-ASN' && /^\d{17}$/.test(e.nip || '')
+          ? { ...e, nip: `${e.nip.slice(0, 15)}0${e.nip.slice(15)}` }
+          : e
+      )
     );
     const reconciled = reconcileStateWithMasterEmployees({
       employees: migratedEmployees,
@@ -192,13 +235,20 @@ export function loadState(): AppState {
       cutiRecords: reconciled.cutiRecords,
       mutasiRecords: reconciled.mutasiRecords,
       kpLogs: reconciled.kpLogs,
-      kgbRecords: reconciled.kgbRecords,
+      kgbRecords: reconciled.kgbRecords.filter(
+        (k) => !/822\.3\/014\/umpeg-dinkes\/2026/i.test(k.nomorNota || '')
+      ),
       abkPositions: normalizeAbkList(parsed.abkPositions, seed.abkPositions),
       articles: normalizeArticlesList(parsed.articles, seed.articles),
       gallery: normalizeGalleryList(parsed.gallery, seed.gallery),
       users: migratedUsers,
-      activityLogs: Array.isArray(parsed.activityLogs) ? parsed.activityLogs : seed.activityLogs,
-      settings: { ...seed.settings, ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}) },
+      activityLogs: scrubActivityLogs(
+        Array.isArray(parsed.activityLogs) ? parsed.activityLogs : seed.activityLogs
+      ),
+      settings: scrubSettings({
+        ...seed.settings,
+        ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
+      }),
     };
   } catch {
     return createSeedState();
@@ -253,7 +303,7 @@ export async function parseJsonBackup(file: File): Promise<AppState> {
     throw new Error('Format berkas JSON backup tidak valid (tidak ditemukan daftar pegawai).');
   }
   const seed = createSeedState();
-  const normalizedEmployees = normalizeEmployeeList(candidate.employees);
+  const normalizedEmployees = scrubEmployees(normalizeEmployeeList(candidate.employees));
   const reconciled = reconcileStateWithMasterEmployees({
     employees: normalizedEmployees,
     cutiRecords: Array.isArray(candidate.cutiRecords) ? candidate.cutiRecords : [],
@@ -268,13 +318,18 @@ export async function parseJsonBackup(file: File): Promise<AppState> {
     cutiRecords: reconciled.cutiRecords,
     mutasiRecords: reconciled.mutasiRecords,
     kpLogs: reconciled.kpLogs,
-    kgbRecords: reconciled.kgbRecords,
+    kgbRecords: reconciled.kgbRecords.filter(
+      (k) => !/822\.3\/014\/umpeg-dinkes\/2026/i.test(k.nomorNota || '')
+    ),
     abkPositions: normalizeAbkList(candidate.abkPositions, seed.abkPositions),
     articles: normalizeArticlesList(candidate.articles, seed.articles),
     gallery: normalizeGalleryList(candidate.gallery, seed.gallery),
     users: normalizeUsersList(candidate.users, seed.users),
-    activityLogs: Array.isArray(candidate.activityLogs) ? candidate.activityLogs : [],
-    settings: { ...seed.settings, ...(candidate.settings && typeof candidate.settings === 'object' ? candidate.settings : {}) },
+    activityLogs: scrubActivityLogs(Array.isArray(candidate.activityLogs) ? candidate.activityLogs : []),
+    settings: scrubSettings({
+      ...seed.settings,
+      ...(candidate.settings && typeof candidate.settings === 'object' ? candidate.settings : {}),
+    }),
   };
 }
 
