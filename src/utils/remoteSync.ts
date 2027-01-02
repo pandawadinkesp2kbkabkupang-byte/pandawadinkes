@@ -2,6 +2,7 @@ import { AppState } from '../types';
 import { DELETED_OFFICIAL_ABK_KEY } from './deletedAbkStore';
 import { WORKSHEET_STORAGE_KEY } from './anjabWorksheet';
 import {
+  getLocalStateRev,
   getLocalStateUpdatedAt,
   hasPersistedState,
   parseStateFromRawJson,
@@ -10,6 +11,7 @@ import {
 
 const PENDING_SYNC_KEY = 'pandawa_dinkesp2kb_pending_sync_v2';
 const PENDING_FORCE_KEY = 'pandawa_dinkesp2kb_pending_force_v2';
+export const AUX_CHANGED_EVENT = 'pandawa:aux-changed';
 
 interface RemoteSyncEntry {
   value: string;
@@ -18,14 +20,20 @@ interface RemoteSyncEntry {
 
 interface RemoteSyncGetResponse {
   ok?: boolean;
+  rev?: number;
   data?: Record<string, RemoteSyncEntry>;
   serverTime?: number;
+}
+
+export interface PullRemoteOptions {
+  forceApply?: boolean;
 }
 
 export interface PullRemoteResult {
   available: boolean;
   applied: boolean;
   state?: AppState;
+  rev?: number;
   updatedAt?: number;
   cleanedLegacySeed?: boolean;
 }
@@ -91,12 +99,17 @@ function applyAuxItemsFromRemote(data: Record<string, RemoteSyncEntry>): void {
     if (typeof localStorage === 'undefined') return;
     const deletedAbkEntry = data[DELETED_OFFICIAL_ABK_KEY];
     if (deletedAbkEntry && typeof deletedAbkEntry.value === 'string') {
-      localStorage.setItem(DELETED_OFFICIAL_ABK_KEY, deletedAbkEntry.value);
+      if (localStorage.getItem(DELETED_OFFICIAL_ABK_KEY) !== deletedAbkEntry.value) {
+        localStorage.setItem(DELETED_OFFICIAL_ABK_KEY, deletedAbkEntry.value);
+      }
     }
     const worksheetEntry = data[WORKSHEET_STORAGE_KEY];
     if (worksheetEntry && typeof worksheetEntry.value === 'string') {
-      localStorage.setItem(WORKSHEET_STORAGE_KEY, worksheetEntry.value);
-      window.dispatchEvent(new StorageEvent('storage', { key: WORKSHEET_STORAGE_KEY }));
+      if (localStorage.getItem(WORKSHEET_STORAGE_KEY) !== worksheetEntry.value) {
+        localStorage.setItem(WORKSHEET_STORAGE_KEY, worksheetEntry.value);
+        // Hanya StorageEvent untuk invalidasi cache lokal — bukan AUX_CHANGED_EVENT agar tidak echo-push
+        window.dispatchEvent(new StorageEvent('storage', { key: WORKSHEET_STORAGE_KEY }));
+      }
     }
   } catch {
     // Abaikan quota localStorage secara aman
@@ -120,10 +133,10 @@ async function safeJsonFetch<T>(url: string, init?: RequestInit): Promise<T | nu
 
 /**
  * Mengambil state terbaru dari server (/api/sync pada Cloudflare D1).
+ * Menggunakan nomor revisi monotonik dari server agar kebal perbedaan jam perangkat (clock skew).
  * Aman dipanggil di lingkungan lokal/preview tanpa D1 (gagal senyap tanpa reload).
- * Tidak pernah menimpa server dengan data seed/kosong saat perangkat baru dibuka.
  */
-export async function pullRemoteState(): Promise<PullRemoteResult> {
+export async function pullRemoteState(options?: PullRemoteOptions): Promise<PullRemoteResult> {
   const res = await safeJsonFetch<RemoteSyncGetResponse>('/api/sync');
   if (!res || res.ok !== true || !res.data || typeof res.data !== 'object') {
     return { available: false, applied: false };
@@ -131,20 +144,28 @@ export async function pullRemoteState(): Promise<PullRemoteResult> {
 
   const entry = res.data[STORAGE_KEY];
   if (!entry || typeof entry.value !== 'string' || !entry.value.trim()) {
-    return { available: true, applied: false };
+    return { available: true, applied: false, rev: Number(res.rev) || 0 };
   }
 
+  const remoteRev =
+    typeof res.rev === 'number' && Number.isFinite(res.rev) && res.rev > 0
+      ? Math.floor(res.rev)
+      : 0;
   const remoteUpdatedAt =
     typeof entry.updated_at === 'number' && Number.isFinite(entry.updated_at) && entry.updated_at > 0
       ? Math.floor(entry.updated_at)
-      : 0;
+      : remoteRev;
 
-  const localHasData = hasPersistedState();
-  const localUpdatedAt = getLocalStateUpdatedAt();
+  if (!options?.forceApply && hasPersistedState()) {
+    const localRev = getLocalStateRev();
+    const localUpdatedAt = getLocalStateUpdatedAt();
 
-  // Jika perangkat lokal punya perubahan yang lebih baru atau sama, jangan timpa dengan data server.
-  if (localHasData && localUpdatedAt > 0 && remoteUpdatedAt > 0 && localUpdatedAt >= remoteUpdatedAt) {
-    return { available: true, applied: false, updatedAt: remoteUpdatedAt };
+    if (remoteRev > 0 && localRev > 0 && localRev >= remoteRev) {
+      return { available: true, applied: false, rev: remoteRev, updatedAt: remoteUpdatedAt };
+    }
+    if (remoteRev === 0 && localUpdatedAt > 0 && remoteUpdatedAt > 0 && localUpdatedAt >= remoteUpdatedAt) {
+      return { available: true, applied: false, rev: 0, updatedAt: remoteUpdatedAt };
+    }
   }
 
   // Terapkan daftar ABK resmi yang dihapus & lembar kerja Anjab terlebih dahulu sebelum parsing state
@@ -152,13 +173,14 @@ export async function pullRemoteState(): Promise<PullRemoteResult> {
 
   const parsed = parseStateFromRawJson(entry.value);
   if (!parsed) {
-    return { available: true, applied: false };
+    return { available: true, applied: false, rev: remoteRev };
   }
 
   return {
     available: true,
     applied: true,
     state: parsed.state,
+    rev: remoteRev || remoteUpdatedAt || 0,
     updatedAt: remoteUpdatedAt || Date.now(),
     cleanedLegacySeed: parsed.hadLegacySeed,
   };
@@ -166,22 +188,30 @@ export async function pullRemoteState(): Promise<PullRemoteResult> {
 
 export interface PushRemoteOptions {
   clientUpdatedAt: number;
+  baseRev?: number;
   force?: boolean;
 }
 
 export interface PushRemoteResult {
   available: boolean;
   ok: boolean;
+  conflict?: boolean;
   skippedStale?: boolean;
+  latestRev?: number;
   latestUpdatedAt?: number;
 }
 
 function buildSyncPayload(state: AppState, options: PushRemoteOptions) {
+  const baseRev =
+    typeof options.baseRev === 'number' && Number.isFinite(options.baseRev) && options.baseRev >= 0
+      ? Math.floor(options.baseRev)
+      : getLocalStateRev();
   return {
     items: {
       [STORAGE_KEY]: JSON.stringify(state),
       ...buildAuxItems(),
     },
+    baseRev,
     clientUpdatedAt: Math.floor(options.clientUpdatedAt || Date.now()),
     force: Boolean(options.force),
   };
@@ -189,7 +219,7 @@ function buildSyncPayload(state: AppState, options: PushRemoteOptions) {
 
 /**
  * Mengirim perubahan eksplisit pengguna ke server (/api/sync).
- * Dilindungi timestamp agar perangkat lama tidak pernah menimpa data baru.
+ * Dilindungi revisi monotonik server (baseRev) agar perangkat lama/jam melenceng tidak pernah menimpa data baru.
  */
 export async function pushRemoteState(
   state: AppState,
@@ -214,18 +244,29 @@ export async function pushRemoteState(
     }
     const data = (await res.json()) as {
       ok?: boolean;
+      conflict?: boolean;
       saved?: number;
       skippedStale?: number;
+      latestRev?: number;
       latestUpdatedAt?: number;
     };
     if (!res.ok || data?.ok !== true) {
       return { available: true, ok: false };
     }
+    const isConflict = Boolean(data.conflict) || (data.skippedStale || 0) > 0;
+    const latestRev =
+      typeof data.latestRev === 'number' && Number.isFinite(data.latestRev) && data.latestRev > 0
+        ? Math.floor(data.latestRev)
+        : typeof data.latestUpdatedAt === 'number' && Number.isFinite(data.latestUpdatedAt) && data.latestUpdatedAt > 0
+          ? Math.floor(data.latestUpdatedAt)
+          : undefined;
     return {
       available: true,
       ok: true,
-      skippedStale: (data.skippedStale || 0) > 0,
-      latestUpdatedAt: data.latestUpdatedAt,
+      conflict: isConflict,
+      skippedStale: isConflict,
+      latestRev,
+      latestUpdatedAt: data.latestUpdatedAt ?? latestRev,
     };
   } catch {
     return { available: true, ok: false };
@@ -253,3 +294,4 @@ export function pushRemoteStateKeepalive(
     // Abaikan error saat halaman sedang ditutup
   }
 }
+

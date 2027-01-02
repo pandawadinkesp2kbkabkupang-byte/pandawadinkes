@@ -14,12 +14,19 @@ export function loadDeletedOfficialAbkIds(): Set<string> {
   }
 }
 
+function notifyAuxChanged(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('pandawa:aux-changed', { detail: { key: DELETED_OFFICIAL_ABK_KEY } }));
+}
+
 export function markOfficialAbkDeleted(id: string): void {
   if (typeof localStorage === 'undefined' || !id.startsWith('official-')) return;
   try {
     const set = loadDeletedOfficialAbkIds();
+    if (set.has(id)) return;
     set.add(id);
     localStorage.setItem(DELETED_OFFICIAL_ABK_KEY, JSON.stringify(Array.from(set)));
+    notifyAuxChanged();
   } catch {
     // Ignore storage quota issues gracefully
   }
@@ -31,6 +38,7 @@ export function unmarkOfficialAbkDeleted(id: string): void {
     const set = loadDeletedOfficialAbkIds();
     if (!set.delete(id)) return;
     localStorage.setItem(DELETED_OFFICIAL_ABK_KEY, JSON.stringify(Array.from(set)));
+    notifyAuxChanged();
   } catch {
     // Ignore storage quota issues gracefully
   }

@@ -18,16 +18,19 @@ import {
   WorkspaceSection,
 } from './types';
 import {
+  getLocalStateRev,
   getLocalStateUpdatedAt,
   hasPersistedState,
   loadState,
   parseStateFromRawJson,
   resetToSeedState,
   saveState,
+  setLocalStateRev,
   setLocalStateUpdatedAt,
   STORAGE_KEY,
 } from './utils/storage';
 import {
+  AUX_CHANGED_EVENT,
   clearPendingRemoteSync,
   hasPendingRemoteSync,
   isPendingRemoteForce,
@@ -187,6 +190,7 @@ export default function App() {
     const runPush = () => {
       remoteSyncTimerRef.current = null;
       void pushRemoteState(latestStateRef.current, {
+        baseRev: getLocalStateRev(),
         clientUpdatedAt: savedAt || Date.now(),
         force: forcePush,
       }).then((res) => {
@@ -197,20 +201,25 @@ export default function App() {
         }
         syncUnavailableRef.current = false;
         if (res.ok) {
-          if (res.latestUpdatedAt) {
-            setLocalStateUpdatedAt(res.latestUpdatedAt);
-          }
-          clearPendingRemoteSync();
-          if (res.skippedStale) {
-            void pullRemoteState().then((pulled) => {
+          if (res.conflict || res.skippedStale) {
+            clearPendingRemoteSync();
+            void pullRemoteState({ forceApply: true }).then((pulled) => {
               if (pulled.applied && pulled.state) {
-                saveState(pulled.state, { updatedAt: pulled.updatedAt });
+                saveState(pulled.state, { updatedAt: pulled.updatedAt, rev: pulled.rev });
                 isApplyingRemoteRef.current = true;
                 setRawState(pulled.state);
                 showToast('Data terbaru dari perangkat lain dimuat otomatis.');
               }
             });
+            return;
           }
+          if (res.latestRev) {
+            setLocalStateRev(res.latestRev);
+          }
+          if (res.latestUpdatedAt) {
+            setLocalStateUpdatedAt(res.latestUpdatedAt);
+          }
+          clearPendingRemoteSync();
         } else {
           // Server D1 aktif tetapi gagal menyimpan: pertahankan flag pending untuk dicoba ulang saat koneksi pulih
           showToast('Perubahan tersimpan di perangkat ini dan akan disinkronkan ulang saat koneksi stabil.');
@@ -236,11 +245,25 @@ export default function App() {
   // Jika ada perubahan lokal yang belum terkirim (pending sync), kirim ulang lebih dulu.
   useEffect(() => {
     let active = true;
+    let auxTimer: number | null = null;
+
+    const applyPulledState = (
+      pulledState: AppState,
+      updatedAt?: number,
+      rev?: number
+    ) => {
+      saveState(pulledState, { updatedAt, rev });
+      isApplyingRemoteRef.current = true;
+      setRawState(pulledState);
+    };
 
     const reconcileWithRemote = async (isInitial: boolean) => {
+      let forcePullAfterConflict = false;
+
       if (hasPendingRemoteSync() && hasPersistedState() && !syncUnavailableRef.current) {
         const pendingTs = getLocalStateUpdatedAt() || Date.now();
         const pushRes = await pushRemoteState(latestStateRef.current, {
+          baseRev: getLocalStateRev(),
           clientUpdatedAt: pendingTs,
           force: isPendingRemoteForce(),
         });
@@ -250,12 +273,15 @@ export default function App() {
           clearPendingRemoteSync();
           return;
         }
+        syncUnavailableRef.current = false;
         if (pushRes.ok) {
-          if (pushRes.latestUpdatedAt) {
-            setLocalStateUpdatedAt(pushRes.latestUpdatedAt);
-          }
-          clearPendingRemoteSync();
-          if (!pushRes.skippedStale) {
+          if (pushRes.conflict || pushRes.skippedStale) {
+            clearPendingRemoteSync();
+            forcePullAfterConflict = true;
+          } else {
+            if (pushRes.latestRev) setLocalStateRev(pushRes.latestRev);
+            if (pushRes.latestUpdatedAt) setLocalStateUpdatedAt(pushRes.latestUpdatedAt);
+            clearPendingRemoteSync();
             return;
           }
         } else {
@@ -265,7 +291,7 @@ export default function App() {
 
       const hadLocal = hasPersistedState();
       const prevCount = latestStateRef.current.employees.length;
-      const pulled = await pullRemoteState();
+      const pulled = await pullRemoteState({ forceApply: forcePullAfterConflict });
       if (!active) return;
       if (!pulled.available) {
         syncUnavailableRef.current = true;
@@ -273,26 +299,41 @@ export default function App() {
       }
       syncUnavailableRef.current = false;
       if (!pulled.applied || !pulled.state) return;
-      if (remoteSyncTimerRef.current !== null) return;
-      const currentLocalTs = getLocalStateUpdatedAt();
-      if (
-        hasPersistedState() &&
-        currentLocalTs > 0 &&
-        pulled.updatedAt &&
-        currentLocalTs >= pulled.updatedAt
-      ) {
-        return;
+      if (!forcePullAfterConflict && remoteSyncTimerRef.current !== null) return;
+
+      if (!forcePullAfterConflict && hasPersistedState()) {
+        const currentLocalRev = getLocalStateRev();
+        const currentLocalTs = getLocalStateUpdatedAt();
+        if (pulled.rev && currentLocalRev > 0 && currentLocalRev >= pulled.rev) {
+          return;
+        }
+        if (!pulled.rev && currentLocalTs > 0 && pulled.updatedAt && currentLocalTs >= pulled.updatedAt) {
+          return;
+        }
       }
-      saveState(pulled.state, { updatedAt: pulled.updatedAt });
-      isApplyingRemoteRef.current = true;
-      setRawState(pulled.state);
+
+      applyPulledState(pulled.state, pulled.updatedAt, pulled.rev);
+
       // Jika server masih menyimpan baris dummy seed lama, bersihkan permanen dari D1.
       if (pulled.cleanedLegacySeed) {
         const cleanTs = Math.max(Date.now(), (pulled.updatedAt || 0) + 1);
-        setLocalStateUpdatedAt(cleanTs);
-        void pushRemoteState(pulled.state, { clientUpdatedAt: cleanTs, force: true });
+        markPendingRemoteSync(true);
+        void pushRemoteState(pulled.state, {
+          baseRev: pulled.rev || getLocalStateRev(),
+          clientUpdatedAt: cleanTs,
+          force: true,
+        }).then((cleanRes) => {
+          if (cleanRes.ok && !cleanRes.conflict) {
+            if (cleanRes.latestRev) setLocalStateRev(cleanRes.latestRev);
+            if (cleanRes.latestUpdatedAt) setLocalStateUpdatedAt(cleanRes.latestUpdatedAt);
+            clearPendingRemoteSync();
+          }
+        });
       }
-      if (!isInitial && hadLocal && pulled.state.employees.length !== prevCount) {
+
+      if (forcePullAfterConflict) {
+        showToast('Data terbaru dari perangkat lain dimuat otomatis.');
+      } else if (!isInitial && hadLocal && pulled.state.employees.length !== prevCount) {
         showToast('Data pegawai disinkronkan dari perangkat lain.');
       }
     };
@@ -314,18 +355,69 @@ export default function App() {
       if (e.key !== STORAGE_KEY || !e.newValue) return;
       const parsed = parseStateFromRawJson(e.newValue);
       if (!parsed) return;
+      if (remoteSyncTimerRef.current !== null) {
+        window.clearTimeout(remoteSyncTimerRef.current);
+        remoteSyncTimerRef.current = null;
+      }
+      pendingForceSyncRef.current = false;
+      pendingImmediateSyncRef.current = false;
       isApplyingRemoteRef.current = true;
       setRawState(parsed.state);
+    };
+    // Sinkronisasi otomatis perubahan Lembar Kerja 17 Butir Anjab / penghapusan ABK resmi
+    const onAuxChanged = () => {
+      if (syncUnavailableRef.current) return;
+      markPendingRemoteSync(false);
+      if (auxTimer !== null) {
+        window.clearTimeout(auxTimer);
+      }
+      auxTimer = window.setTimeout(() => {
+        auxTimer = null;
+        if (!active || remoteSyncTimerRef.current !== null || syncUnavailableRef.current) return;
+        const ts = getLocalStateUpdatedAt() || Date.now();
+        void pushRemoteState(latestStateRef.current, {
+          baseRev: getLocalStateRev(),
+          clientUpdatedAt: ts,
+          force: false,
+        }).then((res) => {
+          if (!res.available) {
+            syncUnavailableRef.current = true;
+            clearPendingRemoteSync();
+            return;
+          }
+          if (res.ok) {
+            if (res.conflict || res.skippedStale) {
+              clearPendingRemoteSync();
+              void pullRemoteState({ forceApply: true }).then((pulled) => {
+                if (pulled.applied && pulled.state) {
+                  applyPulledState(pulled.state, pulled.updatedAt, pulled.rev);
+                  showToast('Data terbaru dari perangkat lain dimuat otomatis.');
+                }
+              });
+              return;
+            }
+            if (res.latestRev) setLocalStateRev(res.latestRev);
+            if (res.latestUpdatedAt) setLocalStateUpdatedAt(res.latestUpdatedAt);
+            clearPendingRemoteSync();
+          }
+        });
+      }, 300);
     };
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('online', onOnline);
     window.addEventListener('storage', onStorage);
+    window.addEventListener(AUX_CHANGED_EVENT, onAuxChanged);
     return () => {
       active = false;
+      if (auxTimer !== null) {
+        window.clearTimeout(auxTimer);
+        auxTimer = null;
+      }
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener(AUX_CHANGED_EVENT, onAuxChanged);
     };
   }, [showToast]);
 
@@ -336,6 +428,7 @@ export default function App() {
       saveState(latestStateRef.current, { updatedAt: ts });
       if (!syncUnavailableRef.current && (remoteSyncTimerRef.current !== null || hasPendingRemoteSync())) {
         pushRemoteStateKeepalive(latestStateRef.current, {
+          baseRev: getLocalStateRev(),
           clientUpdatedAt: ts,
           force: isPendingRemoteForce(),
         });
@@ -612,6 +705,7 @@ export default function App() {
       updatedEmployees,
       UNITS
     );
+    pendingImmediateSyncRef.current = true;
     setState((prev) => {
       const abkRec = reconcileAbkPositionsWithEmployees(prev.abkPositions, updatedEmployees, UNITS);
       return {
@@ -791,6 +885,7 @@ export default function App() {
       return false;
     }
     markOfficialAbkDeleted(id);
+    pendingImmediateSyncRef.current = true;
     setState((prev) => ({
       ...prev,
       abkPositions: prev.abkPositions.filter((p) => p.id !== id),

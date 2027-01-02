@@ -6,6 +6,7 @@ import { reconcileStateWithMasterEmployees } from './masterSync';
 
 export const STORAGE_KEY = 'pandawa_dinkesp2kb_state_v2';
 export const STATE_UPDATED_AT_KEY = 'pandawa_dinkesp2kb_state_updated_at_v2';
+export const STATE_REV_KEY = 'pandawa_dinkesp2kb_state_rev_v2';
 const AUTO_BACKUP_KEY = 'pandawa_dinkesp2kb_autobackup_v2';
 
 const asStr = (v: unknown, fallback = ''): string =>
@@ -49,6 +50,50 @@ export function setLocalStateUpdatedAt(timestamp: number): void {
   } catch {
     // Ignore storage quota issues gracefully
   }
+}
+
+export function getLocalStateRev(): number {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const raw = localStorage.getItem(STATE_REV_KEY);
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function setLocalStateRev(rev: number): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (Number.isFinite(rev) && rev > 0) {
+      localStorage.setItem(STATE_REV_KEY, String(Math.floor(rev)));
+    }
+  } catch {
+    // Ignore storage quota issues gracefully
+  }
+}
+
+function stripHeavyThumbnailsForQuota(state: AppState): AppState {
+  let changed = false;
+  const employees = state.employees.map((emp) => {
+    if (!Array.isArray(emp.dokumenPendukung) || emp.dokumenPendukung.length === 0) {
+      return emp;
+    }
+    let docsChanged = false;
+    const cleanedDocs = emp.dokumenPendukung.map((doc) => {
+      if (doc && typeof doc.previewThumbDataUrl === 'string' && doc.previewThumbDataUrl.length > 0) {
+        docsChanged = true;
+        const { previewThumbDataUrl: _omit, ...rest } = doc;
+        return rest;
+      }
+      return doc;
+    });
+    if (!docsChanged) return emp;
+    changed = true;
+    return { ...emp, dokumenPendukung: cleanedDocs };
+  });
+  return changed ? { ...state, employees } : state;
 }
 
 function scrubEmployees(list: Employee[]): Employee[] {
@@ -325,6 +370,7 @@ export function loadState(): AppState {
 export interface SaveStateOptions {
   bumpTimestamp?: boolean;
   updatedAt?: number;
+  rev?: number;
 }
 
 export function saveState(state: AppState, options?: SaveStateOptions): number {
@@ -334,6 +380,19 @@ export function saveState(state: AppState, options?: SaveStateOptions): number {
       : options?.bumpTimestamp
         ? Date.now()
         : getLocalStateUpdatedAt();
+  const nextRev =
+    typeof options?.rev === 'number' && Number.isFinite(options.rev) && options.rev > 0
+      ? Math.floor(options.rev)
+      : 0;
+
+  const commitMeta = () => {
+    if (nextTs > 0) {
+      setLocalStateUpdatedAt(nextTs);
+    }
+    if (nextRev > 0) {
+      setLocalStateRev(nextRev);
+    }
+  };
 
   try {
     const serialized = JSON.stringify(state);
@@ -346,19 +405,22 @@ export function saveState(state: AppState, options?: SaveStateOptions): number {
         abkCount: state.abkPositions.length,
       })
     );
-    if (nextTs > 0) {
-      setLocalStateUpdatedAt(nextTs);
-    }
+    commitMeta();
   } catch {
-    // Fallback: remove legacy oversized backup snapshot if quota is tight and retry main key
+    // Fallback 1: remove legacy auto-backup metadata snapshot if quota is tight and retry main key
     try {
       localStorage.removeItem(AUTO_BACKUP_KEY);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (nextTs > 0) {
-        setLocalStateUpdatedAt(nextTs);
-      }
+      commitMeta();
     } catch {
-      // Ignore storage quota issues gracefully
+      // Fallback 2: strip embedded base64 preview thumbnails (keep Drive links, scan results, & all metadata)
+      try {
+        const compactState = stripHeavyThumbnailsForQuota(state);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(compactState));
+        commitMeta();
+      } catch {
+        // Ignore storage quota issues gracefully — state remains intact in memory & syncs to D1
+      }
     }
   }
   return nextTs;

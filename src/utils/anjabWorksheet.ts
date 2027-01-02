@@ -314,6 +314,9 @@ export function persistWorksheetMap(map: Record<string, AnjabWorksheetData>): vo
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(WORKSHEET_STORAGE_KEY, JSON.stringify(map));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pandawa:aux-changed', { detail: { key: WORKSHEET_STORAGE_KEY } }));
+    }
   } catch {
     // Abaikan quota localStorage secara aman
   }
