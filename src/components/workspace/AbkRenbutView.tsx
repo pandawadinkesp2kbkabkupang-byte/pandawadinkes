@@ -127,8 +127,8 @@ const SUB_TABS: Array<{
   },
   {
     id: 'katalog',
-    title: `Katalog Dokumen Anjab-ABK (${DATABASE_ANJAB_ASLI_ENTRIES.length} Jabatan)`,
-    subtitle: 'Arsip & kalkulator beban kerja 17 butir per jabatan.',
+    title: 'Katalog Dokumen Anjab-ABK (Per Unit)',
+    subtitle: 'Tersinkron per unit kerja (Dinkes, Labkesda & 26 Puskesmas).',
     icon: BookOpen,
     activeCard:
       'bg-gradient-to-br from-amber-800 via-amber-700 to-orange-700 text-white border-amber-800 shadow-lg shadow-amber-900/20',
@@ -499,7 +499,7 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
             )}
             {activeSubTab === 'katalog' && (
               <>
-                Arsip resmi <strong>{DATABASE_ANJAB_ASLI_ENTRIES.length}</strong> uraian jabatan lengkap 17 butir ({OFFICIAL_ANJAB_DECREE_REF}).
+                Tersinkron langsung per unit kerja dari Peta Jabatan &amp; <strong>{DATABASE_ANJAB_ASLI_ENTRIES.length}</strong> uraian resmi 17 butir ({OFFICIAL_ANJAB_DECREE_REF}).
               </>
             )}
           </p>
@@ -1170,10 +1170,12 @@ export const AbkRenbutView: React.FC<AbkRenbutViewProps> = ({
         />
       )}
 
-      {/* SUB-TAB 3: KATALOG DOKUMEN ANJAB-ABK (191 JABATAN) */}
+      {/* SUB-TAB 3: KATALOG DOKUMEN ANJAB-ABK (PER UNIT KERJA) */}
       {activeSubTab === 'katalog' && (
         <AnjabCatalogTab
           computedRows={computedRows}
+          assignedUnit={assignedUnit}
+          worksheetVersion={worksheetVersion}
           onOpenWorksheet={openWorksheet}
         />
       )}
