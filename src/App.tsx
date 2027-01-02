@@ -31,13 +31,17 @@ import {
 } from './utils/storage';
 import {
   AUX_CHANGED_EVENT,
+  clearPendingImportedEmployees,
   clearPendingRemoteSync,
   hasPendingRemoteSync,
   isPendingRemoteForce,
+  loadPendingImportedEmployees,
   markPendingRemoteSync,
+  mergePendingEmployeesIntoState,
   pullRemoteState,
   pushRemoteState,
   pushRemoteStateKeepalive,
+  queuePendingImportedEmployees,
 } from './utils/remoteSync';
 import { UNITS } from './data/units';
 import {
@@ -97,16 +101,20 @@ export default function App() {
   const pendingForceSyncRef = useRef(false);
   const pendingImmediateSyncRef = useRef(false);
   const remoteSyncTimerRef = useRef<number | null>(null);
-  const syncUnavailableRef = useRef(false);
+  const syncUnavailableUntilRef = useRef<number>(0);
 
-  // Wrapper untuk semua perubahan eksplisit pengguna (tidak terpanggil saat boot awal atau pull remote).
-  const setState = useCallback(
-    (updater: AppState | ((prev: AppState) => AppState)) => {
-      hasUserMutatedRef.current = true;
-      setRawState(updater);
-    },
+  const isSyncTemporarilyPaused = useCallback(
+    () => Date.now() < syncUnavailableUntilRef.current,
     []
   );
+
+  const markSyncTemporarilyUnavailable = useCallback(() => {
+    syncUnavailableUntilRef.current = Date.now() + 15_000;
+  }, []);
+
+  const markSyncAvailable = useCallback(() => {
+    syncUnavailableUntilRef.current = 0;
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -118,6 +126,70 @@ export default function App() {
       toastTimerRef.current = null;
     }, 4200);
   }, []);
+
+  const resolveConflictWithMerge = useCallback(async () => {
+    const pulled = await pullRemoteState({ forceApply: true });
+    if (!pulled.available) {
+      markSyncTemporarilyUnavailable();
+      return false;
+    }
+    markSyncAvailable();
+    if (!pulled.applied || !pulled.state) return false;
+
+    const pendingImports = loadPendingImportedEmployees();
+    if (pendingImports.length > 0) {
+      const merged = mergePendingEmployeesIntoState(pulled.state.employees, pendingImports);
+      if (merged.addedCount > 0) {
+        const abkRec = reconcileAbkPositionsWithEmployees(
+          pulled.state.abkPositions,
+          merged.employees,
+          UNITS
+        );
+        const mergedState: AppState = {
+          ...pulled.state,
+          employees: merged.employees,
+          abkPositions: abkRec.positions,
+        };
+        const mergeTs = Math.max(Date.now(), (pulled.updatedAt || 0) + 1);
+        saveState(mergedState, { updatedAt: mergeTs, rev: pulled.rev });
+        isApplyingRemoteRef.current = true;
+        setRawState(mergedState);
+        markPendingRemoteSync(false);
+        const mergePush = await pushRemoteState(mergedState, {
+          baseRev: pulled.rev || getLocalStateRev(),
+          clientUpdatedAt: mergeTs,
+          force: false,
+        });
+        if (mergePush.ok && !mergePush.conflict && !mergePush.skippedStale) {
+          if (mergePush.latestRev) setLocalStateRev(mergePush.latestRev);
+          if (mergePush.latestUpdatedAt) setLocalStateUpdatedAt(mergePush.latestUpdatedAt);
+          clearPendingRemoteSync();
+          clearPendingImportedEmployees();
+          showToast(`${merged.addedCount} pegawai baru digabungkan & tersimpan ke server.`);
+          return true;
+        }
+        showToast('Perubahan sedang menunggu sinkronisasi ulang ke server.');
+        return true;
+      }
+      clearPendingImportedEmployees();
+    }
+
+    saveState(pulled.state, { updatedAt: pulled.updatedAt, rev: pulled.rev });
+    isApplyingRemoteRef.current = true;
+    setRawState(pulled.state);
+    clearPendingRemoteSync();
+    showToast('Data terbaru dari perangkat lain dimuat otomatis.');
+    return true;
+  }, [markSyncAvailable, markSyncTemporarilyUnavailable, showToast]);
+
+  // Wrapper untuk semua perubahan eksplisit pengguna (tidak terpanggil saat boot awal atau pull remote).
+  const setState = useCallback(
+    (updater: AppState | ((prev: AppState) => AppState)) => {
+      hasUserMutatedRef.current = true;
+      setRawState(updater);
+    },
+    []
+  );
 
   const appendLog = useCallback(
     (prev: AppState, modul: string, aksi: string, detail: string) => {
@@ -195,22 +267,13 @@ export default function App() {
         force: forcePush,
       }).then((res) => {
         if (!res.available) {
-          syncUnavailableRef.current = true;
-          clearPendingRemoteSync();
+          markSyncTemporarilyUnavailable();
           return;
         }
-        syncUnavailableRef.current = false;
+        markSyncAvailable();
         if (res.ok) {
           if (res.conflict || res.skippedStale) {
-            clearPendingRemoteSync();
-            void pullRemoteState({ forceApply: true }).then((pulled) => {
-              if (pulled.applied && pulled.state) {
-                saveState(pulled.state, { updatedAt: pulled.updatedAt, rev: pulled.rev });
-                isApplyingRemoteRef.current = true;
-                setRawState(pulled.state);
-                showToast('Data terbaru dari perangkat lain dimuat otomatis.');
-              }
-            });
+            void resolveConflictWithMerge();
             return;
           }
           if (res.latestRev) {
@@ -220,6 +283,7 @@ export default function App() {
             setLocalStateUpdatedAt(res.latestUpdatedAt);
           }
           clearPendingRemoteSync();
+          clearPendingImportedEmployees();
         } else {
           // Server D1 aktif tetapi gagal menyimpan: pertahankan flag pending untuk dicoba ulang saat koneksi pulih
           showToast('Perubahan tersimpan di perangkat ini dan akan disinkronkan ulang saat koneksi stabil.');
@@ -239,7 +303,7 @@ export default function App() {
         remoteSyncTimerRef.current = null;
       }
     };
-  }, [syncedState, showToast]);
+  }, [syncedState, showToast, markSyncAvailable, markSyncTemporarilyUnavailable, resolveConflictWithMerge]);
 
   // Pull latest state from Cloudflare D1 (/api/sync) on mount, tab focus, & online recovery.
   // Jika ada perubahan lokal yang belum terkirim (pending sync), kirim ulang lebih dulu.
@@ -258,9 +322,7 @@ export default function App() {
     };
 
     const reconcileWithRemote = async (isInitial: boolean) => {
-      let forcePullAfterConflict = false;
-
-      if (hasPendingRemoteSync() && hasPersistedState() && !syncUnavailableRef.current) {
+      if (hasPendingRemoteSync() && hasPersistedState()) {
         const pendingTs = getLocalStateUpdatedAt() || Date.now();
         const pushRes = await pushRemoteState(latestStateRef.current, {
           baseRev: getLocalStateRev(),
@@ -269,21 +331,20 @@ export default function App() {
         });
         if (!active) return;
         if (!pushRes.available) {
-          syncUnavailableRef.current = true;
-          clearPendingRemoteSync();
+          markSyncTemporarilyUnavailable();
           return;
         }
-        syncUnavailableRef.current = false;
+        markSyncAvailable();
         if (pushRes.ok) {
           if (pushRes.conflict || pushRes.skippedStale) {
-            clearPendingRemoteSync();
-            forcePullAfterConflict = true;
-          } else {
-            if (pushRes.latestRev) setLocalStateRev(pushRes.latestRev);
-            if (pushRes.latestUpdatedAt) setLocalStateUpdatedAt(pushRes.latestUpdatedAt);
-            clearPendingRemoteSync();
+            await resolveConflictWithMerge();
             return;
           }
+          if (pushRes.latestRev) setLocalStateRev(pushRes.latestRev);
+          if (pushRes.latestUpdatedAt) setLocalStateUpdatedAt(pushRes.latestUpdatedAt);
+          clearPendingRemoteSync();
+          clearPendingImportedEmployees();
+          return;
         } else {
           return;
         }
@@ -291,17 +352,17 @@ export default function App() {
 
       const hadLocal = hasPersistedState();
       const prevCount = latestStateRef.current.employees.length;
-      const pulled = await pullRemoteState({ forceApply: forcePullAfterConflict });
+      const pulled = await pullRemoteState();
       if (!active) return;
       if (!pulled.available) {
-        syncUnavailableRef.current = true;
+        markSyncTemporarilyUnavailable();
         return;
       }
-      syncUnavailableRef.current = false;
+      markSyncAvailable();
       if (!pulled.applied || !pulled.state) return;
-      if (!forcePullAfterConflict && remoteSyncTimerRef.current !== null) return;
+      if (remoteSyncTimerRef.current !== null) return;
 
-      if (!forcePullAfterConflict && hasPersistedState()) {
+      if (hasPersistedState()) {
         const currentLocalRev = getLocalStateRev();
         const currentLocalTs = getLocalStateUpdatedAt();
         if (pulled.rev && currentLocalRev > 0 && currentLocalRev >= pulled.rev) {
@@ -331,9 +392,7 @@ export default function App() {
         });
       }
 
-      if (forcePullAfterConflict) {
-        showToast('Data terbaru dari perangkat lain dimuat otomatis.');
-      } else if (!isInitial && hadLocal && pulled.state.employees.length !== prevCount) {
+      if (!isInitial && hadLocal && pulled.state.employees.length !== prevCount) {
         showToast('Data pegawai disinkronkan dari perangkat lain.');
       }
     };
@@ -342,11 +401,13 @@ export default function App() {
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible' && !remoteSyncTimerRef.current) {
+        syncUnavailableUntilRef.current = 0;
         void reconcileWithRemote(false);
       }
     };
     const onOnline = () => {
       if (!remoteSyncTimerRef.current) {
+        syncUnavailableUntilRef.current = 0;
         void reconcileWithRemote(false);
       }
     };
@@ -366,14 +427,14 @@ export default function App() {
     };
     // Sinkronisasi otomatis perubahan Lembar Kerja 17 Butir Anjab / penghapusan ABK resmi
     const onAuxChanged = () => {
-      if (syncUnavailableRef.current) return;
       markPendingRemoteSync(false);
+      if (isSyncTemporarilyPaused()) return;
       if (auxTimer !== null) {
         window.clearTimeout(auxTimer);
       }
       auxTimer = window.setTimeout(() => {
         auxTimer = null;
-        if (!active || remoteSyncTimerRef.current !== null || syncUnavailableRef.current) return;
+        if (!active || remoteSyncTimerRef.current !== null || isSyncTemporarilyPaused()) return;
         const ts = getLocalStateUpdatedAt() || Date.now();
         void pushRemoteState(latestStateRef.current, {
           baseRev: getLocalStateRev(),
@@ -381,24 +442,19 @@ export default function App() {
           force: false,
         }).then((res) => {
           if (!res.available) {
-            syncUnavailableRef.current = true;
-            clearPendingRemoteSync();
+            markSyncTemporarilyUnavailable();
             return;
           }
+          markSyncAvailable();
           if (res.ok) {
             if (res.conflict || res.skippedStale) {
-              clearPendingRemoteSync();
-              void pullRemoteState({ forceApply: true }).then((pulled) => {
-                if (pulled.applied && pulled.state) {
-                  applyPulledState(pulled.state, pulled.updatedAt, pulled.rev);
-                  showToast('Data terbaru dari perangkat lain dimuat otomatis.');
-                }
-              });
+              void resolveConflictWithMerge();
               return;
             }
             if (res.latestRev) setLocalStateRev(res.latestRev);
             if (res.latestUpdatedAt) setLocalStateUpdatedAt(res.latestUpdatedAt);
             clearPendingRemoteSync();
+            clearPendingImportedEmployees();
           }
         });
       }, 300);
@@ -419,14 +475,14 @@ export default function App() {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener(AUX_CHANGED_EVENT, onAuxChanged);
     };
-  }, [showToast]);
+  }, [showToast, isSyncTemporarilyPaused, markSyncAvailable, markSyncTemporarilyUnavailable, resolveConflictWithMerge]);
 
   useEffect(() => {
     const flush = () => {
       if (!hasUserMutatedRef.current && !hasPendingRemoteSync()) return;
       const ts = getLocalStateUpdatedAt() || Date.now();
       saveState(latestStateRef.current, { updatedAt: ts });
-      if (!syncUnavailableRef.current && (remoteSyncTimerRef.current !== null || hasPendingRemoteSync())) {
+      if (!isSyncTemporarilyPaused() && (remoteSyncTimerRef.current !== null || hasPendingRemoteSync())) {
         pushRemoteStateKeepalive(latestStateRef.current, {
           baseRev: getLocalStateRev(),
           clientUpdatedAt: ts,
@@ -517,6 +573,8 @@ export default function App() {
       nextEmployees,
       UNITS
     );
+    queuePendingImportedEmployees([safeEmp]);
+    pendingImmediateSyncRef.current = true;
     setState((prev) => {
       const mergedEmps = [safeEmp, ...prev.employees].map((e, i) => ({ ...e, no: i + 1 }));
       const rec = reconcileAbkPositionsWithEmployees(prev.abkPositions, mergedEmps, UNITS);
@@ -650,6 +708,7 @@ export default function App() {
     const mutasiToDelete = state.mutasiRecords.map((r) => r.id);
     const kpToDelete = state.kpLogs.map((r) => r.id);
     const kgbToDelete = state.kgbRecords.map((r) => r.id);
+    clearPendingImportedEmployees();
     pendingForceSyncRef.current = true;
     pendingImmediateSyncRef.current = true;
     setState((prev) => ({
@@ -739,6 +798,7 @@ export default function App() {
       merged,
       UNITS
     );
+    queuePendingImportedEmployees(allowedList);
     pendingImmediateSyncRef.current = true;
     setState((prev) => {
       const mergedEmps = [...prev.employees, ...allowedList].map((e, i) => ({ ...e, no: i + 1 }));
@@ -1560,6 +1620,7 @@ export default function App() {
                   kpLogs: linked.kpLogs,
                   kgbRecords: linked.kgbRecords,
                 };
+                clearPendingImportedEmployees();
                 pendingForceSyncRef.current = true;
                 pendingImmediateSyncRef.current = true;
                 setState(cleanNext);
@@ -1572,6 +1633,7 @@ export default function App() {
               }}
               onResetState={() => {
                 const seed = resetToSeedState();
+                clearPendingImportedEmployees();
                 pendingForceSyncRef.current = true;
                 pendingImmediateSyncRef.current = true;
                 setState(seed);

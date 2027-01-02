@@ -1,4 +1,4 @@
-import { AppState } from '../types';
+import { AppState, Employee } from '../types';
 import { DELETED_OFFICIAL_ABK_KEY } from './deletedAbkStore';
 import { WORKSHEET_STORAGE_KEY } from './anjabWorksheet';
 import {
@@ -11,6 +11,7 @@ import {
 
 const PENDING_SYNC_KEY = 'pandawa_dinkesp2kb_pending_sync_v2';
 const PENDING_FORCE_KEY = 'pandawa_dinkesp2kb_pending_force_v2';
+const PENDING_IMPORTS_KEY = 'pandawa_dinkesp2kb_pending_imports_v2';
 export const AUX_CHANGED_EVENT = 'pandawa:aux-changed';
 
 interface RemoteSyncEntry {
@@ -74,6 +75,81 @@ export function clearPendingRemoteSync(): void {
   } catch {
     // Abaikan quota localStorage secara aman
   }
+}
+
+export function loadPendingImportedEmployees(): Employee[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(PENDING_IMPORTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Employee[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function queuePendingImportedEmployees(added: Employee[]): void {
+  if (!Array.isArray(added) || added.length === 0) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const existing = loadPendingImportedEmployees();
+    const seenIds = new Set(existing.map((e) => e.id));
+    const merged = [...existing];
+    for (const emp of added) {
+      if (emp?.id && !seenIds.has(emp.id)) {
+        seenIds.add(emp.id);
+        merged.push(emp);
+      }
+    }
+    localStorage.setItem(PENDING_IMPORTS_KEY, JSON.stringify(merged));
+  } catch {
+    // Abaikan quota localStorage secara aman
+  }
+}
+
+export function clearPendingImportedEmployees(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(PENDING_IMPORTS_KEY);
+  } catch {
+    // Abaikan quota localStorage secara aman
+  }
+}
+
+/**
+ * Menggabungkan pegawai baru hasil impor/tambah yang sempat bentrok revisi ke dalam state terbaru server,
+ * tanpa membuat duplikasi ID maupun NIP valid.
+ */
+export function mergePendingEmployeesIntoState(
+  remoteEmployees: Employee[],
+  pendingEmployees: Employee[]
+): { employees: Employee[]; addedCount: number } {
+  if (pendingEmployees.length === 0) {
+    return { employees: remoteEmployees, addedCount: 0 };
+  }
+  const existingIds = new Set(remoteEmployees.map((e) => e.id));
+  const existingNips = new Set(
+    remoteEmployees
+      .map((e) => String(e.nip || '').replace(/\D+/g, ''))
+      .filter((n) => n.length >= 10)
+  );
+  const toAppend: Employee[] = [];
+  for (const emp of pendingEmployees) {
+    if (!emp?.id || existingIds.has(emp.id)) continue;
+    const cleanNip = String(emp.nip || '').replace(/\D+/g, '');
+    if (cleanNip.length >= 10 && existingNips.has(cleanNip)) continue;
+    existingIds.add(emp.id);
+    if (cleanNip.length >= 10) existingNips.add(cleanNip);
+    toAppend.push(emp);
+  }
+  if (toAppend.length === 0) {
+    return { employees: remoteEmployees, addedCount: 0 };
+  }
+  return {
+    employees: [...remoteEmployees, ...toAppend].map((e, i) => ({ ...e, no: i + 1 })),
+    addedCount: toAppend.length,
+  };
 }
 
 function buildAuxItems(): Record<string, string> {

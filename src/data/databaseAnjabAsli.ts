@@ -201,11 +201,14 @@ export function normalizeAnjabMatchKey(raw: string): string {
     .replace(/\badminkes\b/g, 'administrator kesehatan')
     .replace(/\bsanitarian\b/g, 'sanitasi lingkungan')
     .replace(/\btenaga\s+sanitasi\s+lingkungan\b/g, 'sanitasi lingkungan')
+    .replace(/\btenaga\s+promosi\s+(?:ilmu\s+)?kesehatan\s+dan\s+(?:ilmu\s+)?pr(?:i|e)laku\b/g, 'promosi kesehatan dan ilmu perilaku')
     .replace(/\btenaga\s+promosi\s+kesehatan\s+dan\s+ilmu\s+perilaku\b/g, 'promosi kesehatan dan ilmu perilaku')
     .replace(/\bpenyuluh\s+kesmas\b/g, 'promosi kesehatan dan ilmu perilaku')
-    .replace(/\bpromosi\s+ilmu\s+kesehatan\s+dan\s+prilaku\b/g, 'promosi kesehatan dan ilmu perilaku')
+    .replace(/\bpromkes(?:\s+(?:dan\s+)?ilmu\s+perilaku)?\b/g, 'promosi kesehatan dan ilmu perilaku')
+    .replace(/\bpromosi\s+ilmu\s+kesehatan\s+dan\s+pr(?:i|e)laku\b/g, 'promosi kesehatan dan ilmu perilaku')
     .replace(/\bpromosi\s+ilmu\s+kesehatan\s+dan\s+perilaku\b/g, 'promosi kesehatan dan ilmu perilaku')
-    .replace(/\bpranata\s+lab(?:oratorium)?(?:\s+kesehatan)?\b/g, 'pranata laboratorium kesehatan')
+    .replace(/\bpranata\s+lab(?:kes|oratorium)?(?:\s+kesehatan)?\b/g, 'pranata laboratorium kesehatan')
+    .replace(/\bnutrisionis\s+kesehatan\b/g, 'nutrisionis')
     .replace(/\bterapis\s+gigi(?:\s+dan\s+mulut)?\b/g, 'terapis gigi dan mulut')
     .replace(/\bpsikologi\s+klinis\b/g, 'psikolog klinis')
     .replace(/\belectromedis\b/g, 'elektromedis')
@@ -216,8 +219,8 @@ export function normalizeAnjabMatchKey(raw: string): string {
     .replace(/\bprilaku\b/g, 'perilaku')
     .replace(/\bpemyelia\b/g, 'penyelia')
     .replace(/\bdokter\s+umum\b/g, 'dokter')
-    .replace(/\bepidemiolog(?!\s+kesehatan)\b/g, 'epidemiolog kesehatan')
-    .replace(/\bentomolog(?!\s+kesehatan)\b/g, 'entomolog kesehatan')
+    .replace(/\bepidemiolog(?:i)?(?!\s+kesehatan)\b/g, 'epidemiolog kesehatan')
+    .replace(/\bentomolog(?:i)?(?!\s+kesehatan)\b/g, 'entomolog kesehatan')
     .replace(/\btata\s+usaha\s+uptd\s+puskesmas\b/g, 'tata usaha puskesmas')
     .replace(/\bsat\b/g, ' ')
     .replace(/\s+/g, ' ')
@@ -382,12 +385,28 @@ export function findOfficialAnjabEntry(
   if (tokenBucket) {
     for (const item of tokenBucket) recordCandidate(item, 920);
   }
+  const isPuskesmasContext =
+    targetNorm.includes('puskesmas') || targetUnitNorm.includes('puskesmas');
+
   if (
-    targetNorm.includes('kepala') &&
-    targetNorm.includes('puskesmas') &&
-    (targetNorm.includes('fatukanutu') || targetUnitNorm.includes('fatukanutu'))
+    isPuskesmasContext &&
+    (targetNorm === 'kepala uptd puskesmas' ||
+      targetNorm === 'kepala puskesmas' ||
+      targetNorm === 'kepala uptd')
   ) {
-    for (const item of OFFICIAL_KEPALA_UPTD) recordCandidate(item, 880);
+    for (const item of OFFICIAL_KEPALA_UPTD) recordCandidate(item, 900);
+  }
+  if (
+    isPuskesmasContext &&
+    (targetNorm === 'kepala sub bagian tata usaha' ||
+      targetNorm === 'kepala sub bagian tata usaha uptd' ||
+      targetNorm === 'kasubag tata usaha' ||
+      targetNorm === 'kasubag tu')
+  ) {
+    const kasubagPkmBucket = OFFICIAL_BY_NORM.get('kepala sub bagian tata usaha puskesmas');
+    if (kasubagPkmBucket) {
+      for (const item of kasubagPkmBucket) recordCandidate(item, 900);
+    }
   }
 
   let best: { entry: OfficialAnjabEntry; score: number } | null = null;
