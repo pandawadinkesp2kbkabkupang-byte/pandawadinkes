@@ -1,4 +1,4 @@
-const DELETED_OFFICIAL_ABK_KEY = 'pandawa_deleted_official_abk_v1';
+export const DELETED_OFFICIAL_ABK_KEY = 'pandawa_deleted_official_abk_v1';
 
 export function loadDeletedOfficialAbkIds(): Set<string> {
   if (typeof localStorage === 'undefined') return new Set();

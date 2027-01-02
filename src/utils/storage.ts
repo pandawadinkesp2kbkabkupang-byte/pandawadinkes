@@ -4,7 +4,8 @@ import { ensureOfficialPetaPositions } from '../data/petaJabatanResmi';
 import { loadDeletedOfficialAbkIds } from './deletedAbkStore';
 import { reconcileStateWithMasterEmployees } from './masterSync';
 
-const STORAGE_KEY = 'pandawa_dinkesp2kb_state_v2';
+export const STORAGE_KEY = 'pandawa_dinkesp2kb_state_v2';
+export const STATE_UPDATED_AT_KEY = 'pandawa_dinkesp2kb_state_updated_at_v2';
 const AUTO_BACKUP_KEY = 'pandawa_dinkesp2kb_autobackup_v2';
 
 const asStr = (v: unknown, fallback = ''): string =>
@@ -12,16 +13,56 @@ const asStr = (v: unknown, fallback = ''): string =>
 
 const REMOVED_NAME_RE = /yohanis\s*b\.?\s*neno|fransiskus\s*x\.?\s*oematan/i;
 const REMOVED_LOG_RE = /yohanis\s*b\.?\s*neno|fransiskus\s*x\.?\s*oematan|822\.3\/014\/umpeg-dinkes\/2026/i;
+const LEGACY_DUMMY_EMPLOYEE_ID_RE = /^(emp-0\d{2}|emp-pkm-\d+-\d+|emp-surplus-\d+)$/;
+const LEGACY_DUMMY_KADIS_RE = /drg\.?\s*yoel\s*laitabun/i;
+const LEGACY_DUMMY_LOG_IDS = new Set(['log-3']);
 
-function scrubEmployees(list: Employee[]): Employee[] {
-  return list.filter((e) => !REMOVED_NAME_RE.test(e.nama || ''));
+export function isLegacySeedEmployeeId(id: string | undefined | null): boolean {
+  return LEGACY_DUMMY_EMPLOYEE_ID_RE.test(asStr(id).trim());
 }
 
-function scrubActivityLogs<T extends { pengguna?: string; detail?: string; aksi?: string }>(
+export function hasPersistedState(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function getLocalStateUpdatedAt(): number {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const raw = localStorage.getItem(STATE_UPDATED_AT_KEY);
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function setLocalStateUpdatedAt(timestamp: number): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (Number.isFinite(timestamp) && timestamp > 0) {
+      localStorage.setItem(STATE_UPDATED_AT_KEY, String(Math.floor(timestamp)));
+    }
+  } catch {
+    // Ignore storage quota issues gracefully
+  }
+}
+
+function scrubEmployees(list: Employee[]): Employee[] {
+  return list.filter(
+    (e) => !REMOVED_NAME_RE.test(e.nama || '') && !isLegacySeedEmployeeId(e.id)
+  );
+}
+
+function scrubActivityLogs<T extends { id?: string; pengguna?: string; detail?: string; aksi?: string }>(
   logs: T[]
 ): T[] {
   return logs.filter(
     (log) =>
+      !LEGACY_DUMMY_LOG_IDS.has(asStr(log.id).trim()) &&
       !REMOVED_LOG_RE.test(log.pengguna || '') &&
       !REMOVED_LOG_RE.test(log.detail || '') &&
       !REMOVED_LOG_RE.test(log.aksi || '')
@@ -37,6 +78,12 @@ function scrubSettings<T extends Record<string, unknown>>(settings: T): T {
   if (REMOVED_NAME_RE.test(asStr(next.namaBendahara))) {
     next.namaBendahara = '';
     next.nipBendahara = '';
+  }
+  if (LEGACY_DUMMY_KADIS_RE.test(asStr(next.namaKadis))) {
+    next.namaKadis = '';
+    if (asStr(next.nipKadis).trim() === '196704121996031004') {
+      next.nipKadis = '';
+    }
   }
   return next as T;
 }
@@ -164,6 +211,13 @@ function normalizeUsersList(raw: unknown, fallback: UserAccount[]): UserAccount[
           nip: '-',
         };
       }
+      if (migrated.username === 'pimpinan' && LEGACY_DUMMY_KADIS_RE.test(asStr(migrated.nama))) {
+        migrated = {
+          ...migrated,
+          nama: 'Kepala Dinas Kesehatan P2KB',
+          nip: '-',
+        };
+      }
       const username = asStr(migrated.username);
       const rawPass = asStr(migrated.password).trim();
       const seedMatch = fallback.find(
@@ -188,74 +242,99 @@ function normalizeUsersList(raw: unknown, fallback: UserAccount[]): UserAccount[
   return list.length > 0 ? list : fallback;
 }
 
+export function normalizeParsedState(parsed: Partial<AppState>): {
+  state: AppState;
+  hadLegacySeed: boolean;
+} {
+  const seed = createSeedState();
+  const migratedUsers = normalizeUsersList(parsed.users, seed.users);
+  const hasSavedEmployees = Array.isArray(parsed.employees);
+  const rawEmployees = hasSavedEmployees ? normalizeEmployeeList(parsed.employees) : seed.employees;
+  const legacyCountBefore = rawEmployees.filter((e) => isLegacySeedEmployeeId(e.id)).length;
+  const migratedEmployees = scrubEmployees(
+    rawEmployees.map((e) =>
+      e.id?.startsWith('emp-pkm-') && e.statusKepegawaian !== 'Non-ASN' && /^\d{17}$/.test(e.nip || '')
+        ? { ...e, nip: `${e.nip.slice(0, 15)}0${e.nip.slice(15)}` }
+        : e
+    )
+  );
+  const reconciled = reconcileStateWithMasterEmployees({
+    employees: migratedEmployees,
+    cutiRecords: Array.isArray(parsed.cutiRecords) ? parsed.cutiRecords : [],
+    mutasiRecords: Array.isArray(parsed.mutasiRecords) ? parsed.mutasiRecords : [],
+    kpLogs: Array.isArray(parsed.kpLogs) ? parsed.kpLogs : [],
+    kgbRecords: Array.isArray(parsed.kgbRecords) ? parsed.kgbRecords : [],
+  });
+  const state: AppState = {
+    ...seed,
+    ...parsed,
+    employees: migratedEmployees,
+    cutiRecords: reconciled.cutiRecords,
+    mutasiRecords: reconciled.mutasiRecords,
+    kpLogs: reconciled.kpLogs,
+    kgbRecords: reconciled.kgbRecords.filter(
+      (k) => !/822\.3\/014\/umpeg-dinkes\/2026/i.test(k.nomorNota || '')
+    ),
+    abkPositions: normalizeAbkList(parsed.abkPositions, seed.abkPositions),
+    articles: normalizeArticlesList(parsed.articles, seed.articles),
+    gallery: normalizeGalleryList(parsed.gallery, seed.gallery),
+    users: migratedUsers,
+    activityLogs: scrubActivityLogs(
+      Array.isArray(parsed.activityLogs) ? parsed.activityLogs : []
+    ),
+    settings: scrubSettings({
+      ...seed.settings,
+      ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
+    }),
+  };
+  return {
+    state,
+    hadLegacySeed: legacyCountBefore > 0,
+  };
+}
+
+export function parseStateFromRawJson(raw: string): {
+  state: AppState;
+  hadLegacySeed: boolean;
+} | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<AppState> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return normalizeParsedState(parsed);
+  } catch {
+    return null;
+  }
+}
+
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createSeedState();
-    const parsed = JSON.parse(raw) as Partial<AppState> | null;
-    if (!parsed || typeof parsed !== 'object') return createSeedState();
-    const seed = createSeedState();
-    const migratedUsers = normalizeUsersList(parsed.users, seed.users);
-    const hasSavedEmployees = Array.isArray(parsed.employees);
-    const rawEmployees = hasSavedEmployees ? normalizeEmployeeList(parsed.employees) : seed.employees;
-    const migratedEmployees = scrubEmployees(
-      rawEmployees.map((e) =>
-        e.id?.startsWith('emp-pkm-') && e.statusKepegawaian !== 'Non-ASN' && /^\d{17}$/.test(e.nip || '')
-          ? { ...e, nip: `${e.nip.slice(0, 15)}0${e.nip.slice(15)}` }
-          : e
-      )
-    );
-    const reconciled = reconcileStateWithMasterEmployees({
-      employees: migratedEmployees,
-      cutiRecords: Array.isArray(parsed.cutiRecords)
-        ? parsed.cutiRecords
-        : hasSavedEmployees
-          ? []
-          : seed.cutiRecords,
-      mutasiRecords: Array.isArray(parsed.mutasiRecords)
-        ? parsed.mutasiRecords
-        : hasSavedEmployees
-          ? []
-          : seed.mutasiRecords,
-      kpLogs: Array.isArray(parsed.kpLogs)
-        ? parsed.kpLogs
-        : hasSavedEmployees
-          ? []
-          : seed.kpLogs,
-      kgbRecords: Array.isArray(parsed.kgbRecords)
-        ? parsed.kgbRecords
-        : hasSavedEmployees
-          ? []
-          : seed.kgbRecords,
-    });
-    return {
-      ...seed,
-      ...parsed,
-      employees: migratedEmployees,
-      cutiRecords: reconciled.cutiRecords,
-      mutasiRecords: reconciled.mutasiRecords,
-      kpLogs: reconciled.kpLogs,
-      kgbRecords: reconciled.kgbRecords.filter(
-        (k) => !/822\.3\/014\/umpeg-dinkes\/2026/i.test(k.nomorNota || '')
-      ),
-      abkPositions: normalizeAbkList(parsed.abkPositions, seed.abkPositions),
-      articles: normalizeArticlesList(parsed.articles, seed.articles),
-      gallery: normalizeGalleryList(parsed.gallery, seed.gallery),
-      users: migratedUsers,
-      activityLogs: scrubActivityLogs(
-        Array.isArray(parsed.activityLogs) ? parsed.activityLogs : seed.activityLogs
-      ),
-      settings: scrubSettings({
-        ...seed.settings,
-        ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
-      }),
-    };
+    const result = parseStateFromRawJson(raw);
+    if (!result) return createSeedState();
+    // Jika ditemukan baris dummy seed lama yang tersisa di cache browser, bersihkan permanen
+    if (result.hadLegacySeed) {
+      saveState(result.state, { bumpTimestamp: false });
+    }
+    return result.state;
   } catch {
     return createSeedState();
   }
 }
 
-export function saveState(state: AppState): void {
+export interface SaveStateOptions {
+  bumpTimestamp?: boolean;
+  updatedAt?: number;
+}
+
+export function saveState(state: AppState, options?: SaveStateOptions): number {
+  const nextTs =
+    typeof options?.updatedAt === 'number' && Number.isFinite(options.updatedAt) && options.updatedAt > 0
+      ? Math.floor(options.updatedAt)
+      : options?.bumpTimestamp
+        ? Date.now()
+        : getLocalStateUpdatedAt();
+
   try {
     const serialized = JSON.stringify(state);
     localStorage.setItem(STORAGE_KEY, serialized);
@@ -267,15 +346,22 @@ export function saveState(state: AppState): void {
         abkCount: state.abkPositions.length,
       })
     );
+    if (nextTs > 0) {
+      setLocalStateUpdatedAt(nextTs);
+    }
   } catch {
     // Fallback: remove legacy oversized backup snapshot if quota is tight and retry main key
     try {
       localStorage.removeItem(AUTO_BACKUP_KEY);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (nextTs > 0) {
+        setLocalStateUpdatedAt(nextTs);
+      }
     } catch {
       // Ignore storage quota issues gracefully
     }
   }
+  return nextTs;
 }
 
 export function exportJsonBackup(state: AppState): void {
@@ -335,6 +421,6 @@ export async function parseJsonBackup(file: File): Promise<AppState> {
 
 export function resetToSeedState(): AppState {
   const seed = createSeedState();
-  saveState(seed);
+  saveState(seed, { bumpTimestamp: true });
   return seed;
 }

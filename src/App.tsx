@@ -17,7 +17,25 @@ import {
   UserAccount,
   WorkspaceSection,
 } from './types';
-import { loadState, resetToSeedState, saveState } from './utils/storage';
+import {
+  getLocalStateUpdatedAt,
+  hasPersistedState,
+  loadState,
+  parseStateFromRawJson,
+  resetToSeedState,
+  saveState,
+  setLocalStateUpdatedAt,
+  STORAGE_KEY,
+} from './utils/storage';
+import {
+  clearPendingRemoteSync,
+  hasPendingRemoteSync,
+  isPendingRemoteForce,
+  markPendingRemoteSync,
+  pullRemoteState,
+  pushRemoteState,
+  pushRemoteStateKeepalive,
+} from './utils/remoteSync';
 import { UNITS } from './data/units';
 import {
   applyJabatanRenameToEmployees,
@@ -52,7 +70,7 @@ import { KeuanganView } from './components/workspace/KeuanganView';
 import { PengaturanCmsView } from './components/workspace/PengaturanCmsView';
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => loadState());
+  const [state, setRawState] = useState<AppState>(() => loadState());
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
     if (typeof window !== 'undefined' && window.location.search.includes('autostart=1')) {
       const loaded = loadState();
@@ -63,7 +81,7 @@ export default function App() {
   const [showLogin, setShowLogin] = useState(false);
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('dashboard');
   const [serviceSubTab, setServiceSubTab] = useState<ServiceSubTab>('kp');
-  const [cutOffDate, setCutOffDate] = useState('2026-12-29');
+  const [cutOffDate, setCutOffDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [pegawaiInitialSearch, setPegawaiInitialSearch] = useState('');
   const [abkInitialSearch, setAbkInitialSearch] = useState('');
   const [keuanganInitialSearch, setKeuanganInitialSearch] = useState('');
@@ -71,6 +89,21 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const latestStateRef = useRef<AppState>(state);
+  const hasUserMutatedRef = useRef(false);
+  const isApplyingRemoteRef = useRef(false);
+  const pendingForceSyncRef = useRef(false);
+  const pendingImmediateSyncRef = useRef(false);
+  const remoteSyncTimerRef = useRef<number | null>(null);
+  const syncUnavailableRef = useRef(false);
+
+  // Wrapper untuk semua perubahan eksplisit pengguna (tidak terpanggil saat boot awal atau pull remote).
+  const setState = useCallback(
+    (updater: AppState | ((prev: AppState) => AppState)) => {
+      hasUserMutatedRef.current = true;
+      setRawState(updater);
+    },
+    []
+  );
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -127,18 +160,186 @@ export default function App() {
     [state, syncedMasterResult]
   );
 
-  // Keep latest state ref fresh and persist asynchronously (debounced) so clicks stay instantaneous
+  // Keep latest state ref fresh and persist ONLY on explicit user mutations.
+  // Never auto-write initial/seed state on mount so fresh devices never overwrite server data.
   useEffect(() => {
     latestStateRef.current = syncedState;
-    const timer = window.setTimeout(() => {
-      saveState(syncedState);
-    }, 280);
-    return () => window.clearTimeout(timer);
-  }, [syncedState]);
+    if (isApplyingRemoteRef.current) {
+      isApplyingRemoteRef.current = false;
+      return;
+    }
+    if (!hasUserMutatedRef.current) {
+      return;
+    }
+    const forcePush = pendingForceSyncRef.current;
+    const immediatePush = pendingImmediateSyncRef.current;
+    pendingForceSyncRef.current = false;
+    pendingImmediateSyncRef.current = false;
+
+    const savedAt = saveState(syncedState, { bumpTimestamp: true });
+    markPendingRemoteSync(forcePush);
+
+    if (remoteSyncTimerRef.current !== null) {
+      window.clearTimeout(remoteSyncTimerRef.current);
+      remoteSyncTimerRef.current = null;
+    }
+
+    const runPush = () => {
+      remoteSyncTimerRef.current = null;
+      void pushRemoteState(latestStateRef.current, {
+        clientUpdatedAt: savedAt || Date.now(),
+        force: forcePush,
+      }).then((res) => {
+        if (!res.available) {
+          syncUnavailableRef.current = true;
+          clearPendingRemoteSync();
+          return;
+        }
+        syncUnavailableRef.current = false;
+        if (res.ok) {
+          if (res.latestUpdatedAt) {
+            setLocalStateUpdatedAt(res.latestUpdatedAt);
+          }
+          clearPendingRemoteSync();
+          if (res.skippedStale) {
+            void pullRemoteState().then((pulled) => {
+              if (pulled.applied && pulled.state) {
+                saveState(pulled.state, { updatedAt: pulled.updatedAt });
+                isApplyingRemoteRef.current = true;
+                setRawState(pulled.state);
+                showToast('Data terbaru dari perangkat lain dimuat otomatis.');
+              }
+            });
+          }
+        } else {
+          // Server D1 aktif tetapi gagal menyimpan: pertahankan flag pending untuk dicoba ulang saat koneksi pulih
+          showToast('Perubahan tersimpan di perangkat ini dan akan disinkronkan ulang saat koneksi stabil.');
+        }
+      });
+    };
+
+    if (immediatePush) {
+      runPush();
+    } else {
+      remoteSyncTimerRef.current = window.setTimeout(runPush, 300);
+    }
+
+    return () => {
+      if (remoteSyncTimerRef.current !== null) {
+        window.clearTimeout(remoteSyncTimerRef.current);
+        remoteSyncTimerRef.current = null;
+      }
+    };
+  }, [syncedState, showToast]);
+
+  // Pull latest state from Cloudflare D1 (/api/sync) on mount, tab focus, & online recovery.
+  // Jika ada perubahan lokal yang belum terkirim (pending sync), kirim ulang lebih dulu.
+  useEffect(() => {
+    let active = true;
+
+    const reconcileWithRemote = async (isInitial: boolean) => {
+      if (hasPendingRemoteSync() && hasPersistedState() && !syncUnavailableRef.current) {
+        const pendingTs = getLocalStateUpdatedAt() || Date.now();
+        const pushRes = await pushRemoteState(latestStateRef.current, {
+          clientUpdatedAt: pendingTs,
+          force: isPendingRemoteForce(),
+        });
+        if (!active) return;
+        if (!pushRes.available) {
+          syncUnavailableRef.current = true;
+          clearPendingRemoteSync();
+          return;
+        }
+        if (pushRes.ok) {
+          if (pushRes.latestUpdatedAt) {
+            setLocalStateUpdatedAt(pushRes.latestUpdatedAt);
+          }
+          clearPendingRemoteSync();
+          if (!pushRes.skippedStale) {
+            return;
+          }
+        } else {
+          return;
+        }
+      }
+
+      const hadLocal = hasPersistedState();
+      const prevCount = latestStateRef.current.employees.length;
+      const pulled = await pullRemoteState();
+      if (!active) return;
+      if (!pulled.available) {
+        syncUnavailableRef.current = true;
+        return;
+      }
+      syncUnavailableRef.current = false;
+      if (!pulled.applied || !pulled.state) return;
+      if (remoteSyncTimerRef.current !== null) return;
+      const currentLocalTs = getLocalStateUpdatedAt();
+      if (
+        hasPersistedState() &&
+        currentLocalTs > 0 &&
+        pulled.updatedAt &&
+        currentLocalTs >= pulled.updatedAt
+      ) {
+        return;
+      }
+      saveState(pulled.state, { updatedAt: pulled.updatedAt });
+      isApplyingRemoteRef.current = true;
+      setRawState(pulled.state);
+      // Jika server masih menyimpan baris dummy seed lama, bersihkan permanen dari D1.
+      if (pulled.cleanedLegacySeed) {
+        const cleanTs = Math.max(Date.now(), (pulled.updatedAt || 0) + 1);
+        setLocalStateUpdatedAt(cleanTs);
+        void pushRemoteState(pulled.state, { clientUpdatedAt: cleanTs, force: true });
+      }
+      if (!isInitial && hadLocal && pulled.state.employees.length !== prevCount) {
+        showToast('Data pegawai disinkronkan dari perangkat lain.');
+      }
+    };
+
+    void reconcileWithRemote(true);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !remoteSyncTimerRef.current) {
+        void reconcileWithRemote(false);
+      }
+    };
+    const onOnline = () => {
+      if (!remoteSyncTimerRef.current) {
+        void reconcileWithRemote(false);
+      }
+    };
+    // Sinkronisasi antar-tab di browser yang sama agar tab lama tidak menimpa tab baru
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      const parsed = parseStateFromRawJson(e.newValue);
+      if (!parsed) return;
+      isApplyingRemoteRef.current = true;
+      setRawState(parsed.state);
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [showToast]);
 
   useEffect(() => {
     const flush = () => {
-      saveState(latestStateRef.current);
+      if (!hasUserMutatedRef.current && !hasPendingRemoteSync()) return;
+      const ts = getLocalStateUpdatedAt() || Date.now();
+      saveState(latestStateRef.current, { updatedAt: ts });
+      if (!syncUnavailableRef.current && (remoteSyncTimerRef.current !== null || hasPendingRemoteSync())) {
+        pushRemoteStateKeepalive(latestStateRef.current, {
+          clientUpdatedAt: ts,
+          force: isPendingRemoteForce(),
+        });
+      }
     };
     window.addEventListener('pagehide', flush);
     window.addEventListener('beforeunload', flush);
@@ -147,6 +348,9 @@ export default function App() {
       window.removeEventListener('beforeunload', flush);
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+      }
+      if (remoteSyncTimerRef.current !== null) {
+        window.clearTimeout(remoteSyncTimerRef.current);
       }
     };
   }, []);
@@ -309,6 +513,7 @@ export default function App() {
     const totalCascade =
       cutiToDelete.length + mutasiToDelete.length + kpToDelete.length + kgbToDelete.length;
 
+    pendingImmediateSyncRef.current = true;
     setState((prev) => {
       const filteredEmps = prev.employees
         .filter((e) => !idSet.has(e.id))
@@ -352,6 +557,8 @@ export default function App() {
     const mutasiToDelete = state.mutasiRecords.map((r) => r.id);
     const kpToDelete = state.kpLogs.map((r) => r.id);
     const kgbToDelete = state.kgbRecords.map((r) => r.id);
+    pendingForceSyncRef.current = true;
+    pendingImmediateSyncRef.current = true;
     setState((prev) => ({
       ...prev,
       employees: [],
@@ -438,6 +645,7 @@ export default function App() {
       merged,
       UNITS
     );
+    pendingImmediateSyncRef.current = true;
     setState((prev) => {
       const mergedEmps = [...prev.employees, ...allowedList].map((e, i) => ({ ...e, no: i + 1 }));
       const rec = reconcileAbkPositionsWithEmployees(prev.abkPositions, mergedEmps, UNITS);
@@ -1257,8 +1465,10 @@ export default function App() {
                   kpLogs: linked.kpLogs,
                   kgbRecords: linked.kgbRecords,
                 };
+                pendingForceSyncRef.current = true;
+                pendingImmediateSyncRef.current = true;
                 setState(cleanNext);
-                saveState(cleanNext);
+                saveState(cleanNext, { bumpTimestamp: true });
                 setPegawaiInitialSearch('');
                 setAbkInitialSearch('');
                 setKeuanganInitialSearch('');
@@ -1267,12 +1477,14 @@ export default function App() {
               }}
               onResetState={() => {
                 const seed = resetToSeedState();
+                pendingForceSyncRef.current = true;
+                pendingImmediateSyncRef.current = true;
                 setState(seed);
                 setPegawaiInitialSearch('');
                 setAbkInitialSearch('');
                 setKeuanganInitialSearch('');
                 setLayananInitialSearch('');
-                showToast('Basis data telah dipulihkan ke data acuan instansi.');
+                showToast('Basis data pegawai telah dikosongkan dan struktur 36 unit kerja siap dipakai.');
               }}
               onToast={showToast}
             />

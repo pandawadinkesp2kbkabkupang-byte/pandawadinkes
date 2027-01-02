@@ -21,7 +21,7 @@ import { normalizeJabatan } from './calculations';
 
 export const WKE_JAM = 1250;
 export const WKE_MENIT = 75000;
-const WORKSHEET_STORAGE_KEY = 'pandawa_anjab_worksheets_v1';
+export const WORKSHEET_STORAGE_KEY = 'pandawa_anjab_worksheets_v1';
 
 export function getWkeForTimeUnit(unit: AnjabTimeUnitMode): number {
   return unit === 'JAM' ? WKE_JAM : WKE_MENIT;

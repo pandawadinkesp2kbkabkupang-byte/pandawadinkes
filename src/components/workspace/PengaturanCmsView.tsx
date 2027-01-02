@@ -293,9 +293,9 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">Pulihkan Data Acuan</h3>
+            <h3 className="text-sm font-bold text-slate-900">Reset Bersih Struktur Instansi</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kembalikan basis data 36 unit kerja Kabupaten Kupang ke data acuan instansi.
+              Mengosongkan seluruh daftar pegawai &amp; riwayat layanan (tanpa data contoh/dummy) serta mempertahankan struktur resmi 36 unit kerja Peta Jabatan.
             </p>
             <button
               type="button"
@@ -306,7 +306,7 @@ export const PengaturanCmsView: React.FC<PengaturanCmsViewProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50"
             >
               <RotateCcw className="w-4 h-4" />
-              Pulihkan Data Acuan
+              Reset Bersih
             </button>
           </div>
         </section>

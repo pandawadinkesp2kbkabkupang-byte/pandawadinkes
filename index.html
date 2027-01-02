@@ -1,52 +1,6 @@
 <!doctype html>
 <html lang="id">
   <head>
-<script>
-(function(){
-  if (window.__PANDAWA_D1_SYNC__) return;
-  window.__PANDAWA_D1_SYNC__ = true;
-  const origSet = localStorage.setItem.bind(localStorage);
-  let queue = {}, timer = null;
-  function flush(){
-    if (!Object.keys(queue).length) return;
-    const payload = queue; queue = {};
-    fetch("/api/sync", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({items: payload}) }).catch(()=>{});
-  }
-  localStorage.setItem = function(k, v){
-    origSet(k, v);
-    if (k && !k.startsWith("__")) {
-      queue[k] = v;
-      clearTimeout(timer);
-      timer = setTimeout(flush, 600);
-    }
-  };
-  fetch("/api/sync").then(r=>r.json()).then(res=>{
-    if (res && res.ok && res.data) {
-      let changed = false;
-      const keys = Object.keys(res.data);
-      if (keys.length === 0 && localStorage.length > 0) {
-        for (let i = 0; i < localStorage.length; i++) {
-          const lk = localStorage.key(i);
-          if (lk && !lk.startsWith("__")) queue[lk] = localStorage.getItem(lk);
-        }
-        flush();
-      } else {
-        for (const k of keys) {
-          const remoteVal = res.data[k].value;
-          if (localStorage.getItem(k) !== remoteVal) {
-            origSet(k, remoteVal);
-            changed = true;
-          }
-        }
-        if (changed && !sessionStorage.getItem("__d1_reloaded")) {
-          sessionStorage.setItem("__d1_reloaded", "1");
-          location.reload();
-        }
-      }
-    }
-  }).catch(()=>{});
-})();
-</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PANDAWA-DINKESP2KB · Kabupaten Kupang</title>
